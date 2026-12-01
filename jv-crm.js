@@ -170,11 +170,26 @@ function memRows(){const s=C.S.mem;const t=TODAY();let L=C.M.slice();
   const f=s.f;if(f==='due')L=L.filter(m=>m.next&&m.next<=t);if(f==='req')L=L.filter(m=>m.openR);if(f==='warn')L=L.filter(m=>m.warn.length);
   if(f==='newbie')L=L.filter(m=>m.newbie);if(f==='idle')L=L.filter(m=>m.ago==null||m.ago>=15);if(f==='nocall')L=L.filter(m=>!m.lastC||m.lastC<addD(t,-60));if(f==='nolearn')L=L.filter(m=>!m.lm);
   return sortBy(L,s,(m,k)=>k==='ago'?(m.ago==null?99999:m.ago):(k==='name'?m.name:m[k]));}
+/* ★ [2026-12-01] 검색 중 한글 입력 보호 — 검색창에 커서가 있으면 검색창(input)은 그대로 두고 나머지만 바꿔 끼운다.
+   (종전: 0.3초마다 검색창까지 새로 그려 한글 조합이 끊기며 자모가 분리·누락됨) */
+function crmPutMem(pg,html){
+  const oq=$c('crm-q');
+  if(!oq||document.activeElement!==oq||!oq.parentNode||oq.parentNode.parentNode!==pg){pg.innerHTML=html;return;}
+  const tmp=document.createElement('div');tmp.innerHTML=html;
+  const nq=tmp.querySelector('#crm-q');if(!nq||nq.parentNode.parentNode!==tmp){pg.innerHTML=html;return;}
+  const of=oq.parentNode,nf=nq.parentNode;
+  Array.from(pg.childNodes).forEach(n=>{if(n!==of)n.remove();});
+  Array.from(of.childNodes).forEach(n=>{if(n!==oq)n.remove();});
+  const fk=Array.from(nf.childNodes),qi=fk.indexOf(nq);
+  fk.slice(0,qi).forEach(n=>of.insertBefore(n,oq));fk.slice(qi+1).forEach(n=>of.appendChild(n));
+  const pk=Array.from(tmp.childNodes),fi=pk.indexOf(nf);
+  pk.slice(0,fi).forEach(n=>pg.insertBefore(n,of));pk.slice(fi+1).forEach(n=>pg.appendChild(n));
+}
 function renderMem(){
   const s=C.S.mem,L=memRows();C.view=L.map(m=>m.id);const P=L.slice((s.p-1)*s.ps,s.p*s.ps);const t=TODAY();const isCrm=C.me.role==='crm';
   const F=[['all','전체'],['due','오늘 연락'],['req','요청 진행중'],['warn','⚠ 주의'],['idle','15일 이상 미접속'],['nocall','60일 이상 소통 없음'],['nolearn','이번 달 학습 없음'],['newbie','신규']];
   const unassigned=C.M.filter(m=>!m.mgrId).length;
-  $c('crm-page').innerHTML=`<div class="crm-fbar"><input type="search" id="crm-q" placeholder="이름·아이디·소속·전화번호 검색" value="${esc(s.q)}">
+  crmPutMem($c('crm-page'),`<div class="crm-fbar"><input type="search" id="crm-q" placeholder="이름·아이디·소속·전화번호 검색" value="${esc(s.q)}">
    <select id="crm-mg">${mgrOpts(s.mg,true)}</select>
    <div class="crm-chips">${F.map(x=>`<button class="crm-chip ${s.f===x[0]?'on':''}" data-f="${x[0]}">${x[1]}</button>`).join('')}</div>
    <div class="sp"><button class="crm-btn sec sm" id="crm-csv">📥 엑셀(CSV)</button>${L.length?`<button class="crm-btn grn sm" id="crm-start">▶ 이 목록 첫 회원부터</button>`:''}</div></div>
@@ -190,8 +205,8 @@ function renderMem(){
      <td data-l="마지막 접속"><span><i class="dot d-${dot}"></i>${agoTxt(m.ago)}</span></td><td class="r" data-l="30일 접속">${m.d30==null?'…':m.d30+'일'}</td><td class="r" data-l="30일 기능 이용">${m.f30==null?'…':fmt(m.f30)+'회'}</td>
      <td class="r" data-l="이번 달 학습">${m.lm?hm(m.lm):'<span class="sub">0분</span>'}</td><td data-l="최근 소통">${m.lastC?md(m.lastC):'<span class="sub">없음</span>'}</td><td class="r" data-l="소통 수">${m.nCnt}</td>
      <td data-l="다음 연락">${nx}</td><td class="r" data-l="진행 요청">${m.openR?`<span class="bdg req">${m.openR}</span>`:'-'}</td>
-     <td data-l="상태">${m.warn.length?`<span class="bdg warn" title="${esc(m.warn.join(' · '))}">⚠ 주의</span>`:''}${m.newbie?'<span class="bdg new">신규</span>':''}</td></tr>`;}).join(''):`<tr><td colspan="14" class="crm-empty">조건에 맞는 회원이 없습니다.</td></tr>`}</tbody></table></div>${pager(L.length,s)}`;
-  const q=$c('crm-q');q.oninput=()=>{s.q=q.value.trim();s.p=1;clearTimeout(renderMem.t);renderMem.t=setTimeout(()=>{renderMem();const q2=$c('crm-q');if(q2){q2.focus();q2.setSelectionRange(q2.value.length,q2.value.length);}},300);};
+     <td data-l="상태">${m.warn.length?`<span class="bdg warn" title="${esc(m.warn.join(' · '))}">⚠ 주의</span>`:''}${m.newbie?'<span class="bdg new">신규</span>':''}</td></tr>`;}).join(''):`<tr><td colspan="14" class="crm-empty">조건에 맞는 회원이 없습니다.</td></tr>`}</tbody></table></div>${pager(L.length,s)}`);
+  const q=$c('crm-q');q.oncompositionstart=()=>{renderMem.ime=true;};q.oncompositionend=()=>{renderMem.ime=false;};q.oninput=()=>{s.q=q.value.trim();s.p=1;clearTimeout(renderMem.t);renderMem.t=setTimeout(()=>{renderMem();const q2=$c('crm-q');if(q2&&!renderMem.ime){q2.focus();q2.setSelectionRange(q2.value.length,q2.value.length);}},300);};
   $c('crm-mg').value=s.mg;$c('crm-mg').onchange=e=>{s.mg=e.target.value;s.p=1;C.quick='';renderToday();renderMem();};
   C.root.querySelectorAll('#crm-page .crm-chip').forEach(b=>b.onclick=()=>{s.f=b.dataset.f;s.p=1;C.quick=['due','req','warn','newbie','nolearn'].includes(s.f)?s.f:'';renderToday();renderMem();});
   C.root.querySelectorAll('#crm-page tbody tr[data-i]').forEach(r=>r.onclick=()=>openD(+r.dataset.i));

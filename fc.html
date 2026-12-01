@@ -14930,7 +14930,7 @@ function mpcRenderList(){var rows=$("mpcListRows"),lctl=$("mpcLctl");if(!rows)re
   window.__mrRefresh=function(){try{mpcRenderList();if(map){mpcDrawMarkers(true);mpcUpdateCount();}}catch(_e){}};   /* ★ 월간 리포트 타깃 필터 재렌더 훅 (2026-07-24) */
   window.__mpCustOpen=function(){
     /* ★ [2026-09-03] ① 드라이브 게이트 — 통과 못 하면 고객 화면을 열지 않는다 */
-    if(!mpcGateFresh()){mpcDriveGate().then(function(r){if(r==="ok"){window.__mpCustOpen();return;}mpcGateOpen(r,function(){window.__mpCustOpen();},function(){window.__mpCustOpen();});});return;}
+    if(!mpcGateFresh()){mpcBusyOn("구글 드라이브 연결을 확인하는 중…","잠시만 기다려 주세요");mpcDriveGate().then(function(r){if(r==="ok"){window.__mpCustOpen();return;}mpcBusyOff();mpcGateOpen(r,function(){window.__mpCustOpen();},function(){window.__mpCustOpen();});});return;}
     mpcLoadCustomRels();mpcBusyOn("회원님 구글 드라이브에서 고객 정보를 불러오는 중…","연락처·주소·메모·출생연도는 회원님 개인 드라이브에만 암호화 저장됩니다 — 직접 내려받는 중이라 잠시 걸려요");(mpcSyncBusy?(mpcLoadErr=null,Promise.resolve(customers)):custLoad())
     /* ★ [2026-09-03] ② 표시 전에 드라이브 꼬리표 확인 — 같으면 즉시, 다르면 내려받은 뒤. 기기 사본을 확인 없이 보여주지 않는다.
        (종전: 기기 목록을 먼저 보여주고 확인 창 뒤에서 드라이브를 맞췄다 → 옛 목록이 잠깐 보였다) */
@@ -15763,6 +15763,8 @@ function mpcRenderList(){var rows=$("mpcListRows"),lctl=$("mpcLctl");if(!rows)re
      성공은 5분 기억. "이 기기로 계속" 선택지는 없다 — 기기 데이터는 정본이 아니다. */
   var mpcGateLast="",mpcGateAt=0;
   function mpcGateFresh(){return mpcGateLast==="ok"&&(Date.now()-mpcGateAt)<5*60000;}
+  /* ★ [2026-12-01] 드라이브 대기 시간 제한 — 응답이 없으면 무한 로딩 대신 'timeout' 으로 끝내 [다시 시도] 안내로 넘긴다 */
+  function mpcTO(p,ms){return new Promise(function(res,rej){var t=setTimeout(function(){rej(new Error("timeout"));},ms);Promise.resolve(p).then(function(v){clearTimeout(t);res(v);},function(e){clearTimeout(t);rej(e);});});}
   function mpcDriveGate(force){
     return (async function(){
       try{
@@ -15770,7 +15772,7 @@ function mpcRenderList(){var rows=$("mpcListRows"),lctl=$("mpcLctl");if(!rows)re
         if(!force&&mpcGateFresh())return "ok";
         var _off=false;try{_off=!!(window.ccSync&&window.ccSync.knownOff&&window.ccSync.knownOff());}catch(_e){}
         if(_off){mpcGateLast="connect";return "connect";}
-        await window.ccStorage.token();
+        await mpcTO(window.ccStorage.token(),15000);   /* ★ [2026-12-01] 15초 제한 */
         mpcGateLast="ok";mpcGateAt=Date.now();return "ok";
       }catch(e){
         var m=String((e&&(e.message||e.code))||"");
@@ -16013,19 +16015,19 @@ function mpcRenderList(){var rows=$("mpcListRows"),lctl=$("mpcLctl");if(!rows)re
              드라이브가 연결된 컨설턴트인데도 고객 상세 풀이 시작조차 못 하던 문제(이름·생일만 나오고 연락처·위치 비는 증상).
              서버 보관 리프레시 토큰으로 무음 확인(token()) — 성공 시 token()이 스스로 기기 플래그를 세운다(기존 L5712 무음복구).
              명시적 연결해제(isOff) 상태에서는 플래그가 세워지지 않아 기존대로 풀 생략 — 해제 의사 존중. */
-          try{await window.ccStorage.token();}catch(_e0){}
+          try{await mpcTO(window.ccStorage.token(),15000);}catch(_e0){}   /* ★ [2026-12-01] 15초 제한 */
           if(!mpcGdOn()){mpcGdPullLast="off";cb&&cb(false);return;}
         }
         /* ★ [2026-09-03] 꼬리표 확인 — 드라이브 수정시각이 마지막 확인과 같고, 기기에 미백업 편집이 없으면 내려받지 않는다.
            같음 = 기기 사본이 드라이브와 동일하므로 그대로 보여줘도 된다(정본 원칙 유지). 확인 자체가 실패하면 'fail'. */
         var _dirty0=false;try{_dirty0=localStorage.getItem("mpc_dirty")==="1";}catch(_e){}
-        var _meta=null;try{_meta=await mpcGdMeta();}catch(_e){_meta=null;mpcGdPullWhy=mpcGdWhy(_e,"meta");mpcGdPullLast="fail";cb&&cb(false);return;}
+        var _meta=null;try{_meta=await mpcTO(mpcGdMeta(),15000);}catch(_e){_meta=null;mpcGdPullWhy=mpcGdWhy(_e,"meta");mpcGdPullLast="fail";cb&&cb(false);return;}
         if(_meta&&_meta.mt&&!_dirty0&&customers.length&&_meta.mt===mpcGdStampGet()){mpcGdPullLast="same";cb&&cb(true);return;}
         var d=null;
         if(_meta&&_meta.id){
           /* ★ [2026-09-03] 드라이브에서 직접 내려받는다. ccStorage.loadJson 은 기기 캐시(localStorage 'cc_v_*')가 있으면 캐시를 즉시 돌려주고
              드라이브는 뒤에서만 읽어 캐시만 갱신한다(이 화면은 그 갱신을 듣지 않음) → 다른 기기의 변경이 "다음번 열 때"에야 보이던 근본 원인. */
-          try{var _bytes=await window.ccStorage.download(_meta.id);d=JSON.parse(new TextDecoder().decode(await window.ccStorage.dec(_bytes)));
+          try{var _bytes=await mpcTO(window.ccStorage.download(_meta.id),20000);d=JSON.parse(new TextDecoder().decode(await window.ccStorage.dec(_bytes)));
               try{localStorage.setItem('cc_v_'+(window.ccVaultId?window.ccVaultId():'')+'_내고객',JSON.stringify(d));}catch(_e){}}   /* 기기 캐시(ccStorage.loadJson 이 쓰는 키)도 방금 받은 것으로 맞춘다 */
           catch(_e){d=null;}
           if(d===null){mpcGdPullWhy="download";mpcGdPullLast="fail";cb&&cb(false);return;}   /* 파일은 있는데 못 내려받음 → 실패로 판정(기기 사본 표시 금지) */
