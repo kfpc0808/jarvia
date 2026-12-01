@@ -21799,9 +21799,32 @@ window.mrFbSave=async function(id){
   }catch(e){toast('저장 실패: '+e.message,'error');}
 };
 function mrMonth(){const m=($('mr-month').value||'').trim();if(!/^20\d{4}$/.test(m)){toast('발행월을 YYYYMM 형식으로 입력하세요 (예: 202608)','error');return null;}return m;}
+/* ★ [2026-12-01] 화면 안 확인 창 — 브라우저 confirm 은 탭을 옮기면 저절로 닫히고(취소 처리) 버튼 이름도 못 바꿔서 대체.
+   btns:[{t:'버튼 글',v:'값',main:true}] → 누른 버튼의 v (바깥·닫기는 null) */
+function mrAsk(title,html,btns){
+  return new Promise(res=>{
+    const ov=document.createElement('div');
+    ov.style.cssText='position:fixed;inset:0;z-index:10050;background:rgba(15,27,51,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+    ov.innerHTML='<div style="background:#fff;border-radius:16px;max-width:460px;width:100%;max-height:90vh;overflow:auto;padding:22px 20px;box-shadow:0 12px 40px rgba(0,0,0,.25);word-break:keep-all;overflow-wrap:anywhere">'
+      +'<div style="font-size:16px;font-weight:800;color:#15294A;line-height:1.5">'+title+'</div>'
+      +'<div style="font-size:13.5px;color:#4A5568;line-height:1.7;margin-top:10px">'+html+'</div>'
+      +'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:18px">'+btns.map((b,i)=>'<button type="button" data-i="'+i+'" style="flex:1 1 160px;min-height:44px;border-radius:10px;font-size:14px;font-weight:800;cursor:pointer;'+(b.main?'border:0;background:#1B3A5C;color:#fff':'border:1px solid #CBD5E1;background:#fff;color:#1B3A5C')+'">'+b.t+'</button>').join('')+'</div></div>';
+    ov.addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;ov.remove();res(btns[+b.dataset.i].v);});
+    document.body.appendChild(ov);
+  });
+}
 window.mrUploadHtml=async function(){
   const m=mrMonth();if(!m)return;
   const f=$('mr-html').files[0];if(!f)return toast('리포트 HTML 파일을 선택하세요','error');
+  /* ★ [2026-12-01] 업로드 전 호수 확인 — 파일 이름의 연월과 다르면 경고 (2026-12-01 12월호 파일이 202701 에 올라간 일 방지) */
+  {const nm=f.name,mk=nm.match(/(20\d{2})년\s*(\d{1,2})월/),mn=nm.match(/(20\d{2})(0[1-9]|1[0-2])(?!\d)/);
+   const fym=mk?mk[1]+String(mk[2]).padStart(2,'0'):(mn?mn[1]+mn[2]:'');
+   const ex=await getDoc(doc(db,'monthly_reports',m)).catch(()=>null);
+   const warn=(fym&&fym!==m)?'<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:#FDECEA;color:#C0392B;font-weight:700">⚠ 파일 이름은 '+fym.slice(0,4)+'년 '+(+fym.slice(4))+'월호인데, 선택한 발행월은 '+m+'입니다. 발행월을 확인해 주세요.</div>':'';
+   const ok=await mrAsk('<b style="color:#C0392B">'+m+'호</b>에 리포트를 올립니다',
+     '파일: <b>'+esc(nm)+'</b><br>'+(ex&&ex.exists()?'이미 있는 '+m+'호의 리포트 파일이 이 파일로 바뀝니다 (게시 상태는 유지).':'새 '+m+'호로 등록됩니다.')+warn,
+     [{t:'올리지 않음',v:false},{t:m+'호에 올리기',v:true,main:!warn}]);
+   if(!ok)return;}
   const st=$('mr-html-stat');st.textContent='업로드 중...';
   try{
     const sR=stRef(storage,`monthly-reports/${m}/report.html`);
@@ -21816,7 +21839,14 @@ window.mrUploadHtml=async function(){
     st.textContent='✅ 완료';toast(prev.exists()?'리포트 재업로드 완료 — 기존 게시 상태 유지':'리포트 업로드 완료');mrLoad();
     /* ★ [2026-08-04] 문서 확정 → 요약본 재생성 + 대본 생성 자동 실행.
        plan.json 이 아니라 방금 올린 확정 report.html 을 소스로 쓴다. */
-    mrBuildScripts(m,1);
+    /* ★ [2026-12-01] 대본 재생성 여부를 화면 안 창으로 — 「취소」 대신 무엇이 되는지 분명한 버튼 이름
+       이미 대본이 있으면 「파일만 교체」가 기본, 처음이면 「대본 만들기」가 기본 */
+    const hasSc=prev.exists()&&Object.keys(prev.data().scriptUrls||{}).length>0;
+    const act=await mrAsk('✅ '+m+'호 리포트 파일을 올렸습니다',
+      '대본·음성도 새 파일 기준으로 다시 만들까요?<br><span style="color:#888">다시 만들면 기존 대본이 교체되고 5~10분 걸립니다 (창을 닫아도 서버에서 계속 진행). 요약본 수동본은 보존됩니다.</span>',
+      [{t:'파일만 교체 (대본·음성 유지)',v:'keep',main:hasSc},{t:'대본도 새로 만들기',v:'build',main:!hasSc}]);
+    if(act==='build')mrBuildScripts(m,0);
+    else toast(hasSc?'리포트 파일만 교체했습니다 — 대본·음성은 그대로입니다':'리포트만 올렸습니다 — 대본은 목록의 [대본생성]으로 만들 수 있습니다');
   }catch(e){st.textContent='';toast('업로드 실패: '+e.message,'error');console.error(e);}
 };
 /* ★ [2026-08-04] 확정 문서 기준 요약본·대본 생성 트리거.
