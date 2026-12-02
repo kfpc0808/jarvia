@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>보험·제도 변경 달력 관리 — JARVIA</title>
+<!-- ═══════════════════════════════════════════════════════════
+     📅 보험·제도 변경 달력 관리 (pb-change-admin.html) — 2026-12-02 신규 · 관리자 전용
+     · 본사 담당자가 「언제 무엇이 바뀌나」를 확인해서 넣는 화면 → 마이PB(고객)·MyJai(회원)에 함께 보인다
+     · 저장은 함수 pbChangeCal(관리자 계정 @javia-admin.internal 만) · 출처 없이는 저장되지 않는다
+     · 세율·한도 같은 세법 숫자는 여기 넣지 않는다(법령 기준값 장부가 맡음)
+     · 모바일 390px 가로 잘림 없음 · 입력 16px
+     ═══════════════════════════════════════════════════════════ -->
+<style>
+:root{--navy:#1B3A5C;--ink:#16202C;--sub:#5A6484;--mut:#94A3B8;--line:#E5EAF1;--soft:#F3F5F9;--gold:#8A6420;
+  --font:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Pretendard','Malgun Gothic','Noto Sans KR',sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--soft);color:var(--ink);font-family:var(--font);word-break:keep-all;overflow-wrap:anywhere}
+.wrap{max-width:720px;margin:0 auto;padding:14px 14px 40px}
+h1{font-size:19px;color:var(--navy);margin:4px 0 4px}
+.lead{font-size:13px;color:var(--sub);line-height:1.6;margin:0 0 12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+.card h2{font-size:15px;margin:0 0 10px;color:var(--navy)}
+label{display:block;font-size:12.5px;font-weight:700;color:var(--sub);margin:10px 0 4px}
+input,select,textarea{width:100%;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;color:var(--ink)}
+textarea{min-height:72px;resize:vertical}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (max-width:420px){.row{grid-template-columns:1fr}}
+.who{display:flex;flex-wrap:wrap;gap:6px}
+.who label{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:600;font-size:13px;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:6px 10px;min-height:36px}
+.who input{width:auto;margin:0}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;font-weight:800;font-size:14px}
+.pri{background:var(--navy);color:#fff}.line{background:#fff;border:1px solid var(--line);color:var(--navy)}.del{background:#fff;border:1px solid #F3C9C2;color:#B4321F}
+.it{border-top:1px solid var(--line);padding:10px 0;display:flex;gap:10px;align-items:flex-start}
+.it:first-child{border-top:0}
+.it .d{flex:none;font-size:12.5px;font-weight:800;color:var(--navy);min-width:84px}
+.it .t{flex:1;min-width:0;font-size:13.5px;line-height:1.55}
+.it .t small{display:block;color:var(--mut);font-size:12px}
+.tag{display:inline-block;font-size:11px;font-weight:800;border-radius:999px;padding:1px 7px;margin-right:4px;background:var(--soft);color:var(--sub)}
+.tag.pub{background:#E7F6EC;color:#1E7B3C}.tag.dr{background:#FFF4D6;color:#7A5214}
+.it button{min-height:36px;padding:0 10px;font-size:12.5px}
+.gate{text-align:center;padding:30px 10px;font-size:14px;line-height:1.7}
+.note{font-size:12px;color:var(--mut);line-height:1.6;margin:8px 0 0}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#16202C;color:#fff;font-size:14px;padding:10px 16px;border-radius:999px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📅 보험·제도 변경 달력</h1>
+  <p class="lead">확인한 변화만 넣어 주세요. 게시하면 고객(마이PB)에게는 「바뀌기 전에 점검하세요」, 회원(MyJai)에게는 「연락할 이유」로 보여요. 세율·한도 같은 세법 숫자는 법령 기준값 장부가 따로 맡아요.</p>
+  <div class="gate card hide" id="gate"></div>
+
+  <div id="app" class="hide">
+    <section class="card" id="formCard">
+      <h2 id="fTitle">새로 넣기</h2>
+      <div class="row">
+        <div><label for="fDate">바뀌는 날(시행일)</label><input id="fDate" type="date"></div>
+        <div><label for="fCat">분야</label><select id="fCat"></select></div>
+      </div>
+      <label for="fTitleIn">제목 (고객에게 보이는 한 줄)</label><input id="fTitleIn" maxlength="60" placeholder="예: 실손보험 갱신 보험료 조정">
+      <label for="fWhat">무엇이 바뀌나 (쉬운 말 1~2문장)</label><textarea id="fWhat" maxlength="300"></textarea>
+      <label for="fAct">바뀌기 전에 점검할 것</label><textarea id="fAct" maxlength="200" placeholder="예: 갱신 전 보장 내용과 보험료를 담당 PB와 확인해 보세요."></textarea>
+      <label>해당되는 사람 (최대 5개)</label><div class="who" id="fWho"></div>
+      <div class="row">
+        <div><label for="fSrc">출처 (필수 — 확인한 근거)</label><input id="fSrc" maxlength="120" placeholder="예: 금융위원회 보도자료(2026.11.20)"></div>
+        <div><label for="fUrl">출처 주소 (https, 선택)</label><input id="fUrl" type="url" maxlength="300" placeholder="https://"></div>
+      </div>
+      <label for="fStatus">상태</label><select id="fStatus"><option value="draft">초안 (보이지 않음)</option><option value="published">게시</option></select>
+      <div class="btns"><button type="button" class="pri" id="save">저장</button><button type="button" class="line hide" id="cancel">새로 넣기로</button></div>
+      <p class="note">게시 전에 날짜·대상·출처를 한 번 더 확인해 주세요. 특정 상품의 가입·해지를 권하는 문장은 넣지 않아요.</p>
+    </section>
+
+    <section class="card">
+      <h2>목록 <small id="cnt" style="font-size:12px;color:var(--mut)"></small></h2>
+      <div id="list"><div class="note">불러오는 중…</div></div>
+    </section>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module">
+const $=(id)=>document.getElementById(id);
+const esc=(s)=>String(s==null?'':s).replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2400);}
+const DEMO=/[?&]demo=1\b/.test(location.search)||/^(localhost|127\.0\.0\.1)$/.test(location.hostname)||location.protocol==='file:';
+let call,CATS=['보험','세금','연금','금융','제도'],WHO=['누구나','직장인','개인사업자','법인 대표','은퇴·기타','보험 가입자','자동차 보유','주택 보유','자녀·부모'],ITEMS=[],EDIT='';
+
+function drawForm(it){
+  it=it||{};EDIT=it.id||'';
+  $('fTitle').textContent=EDIT?'고치기':'새로 넣기';$('cancel').classList.toggle('hide',!EDIT);
+  $('fDate').value=it.date||'';$('fTitleIn').value=it.title||'';$('fWhat').value=it.what||'';$('fAct').value=it.todo||'';
+  $('fSrc').value=it.source||'';$('fUrl').value=it.sourceUrl||'';$('fStatus').value=it.status||'draft';
+  $('fCat').innerHTML=CATS.map((c)=>`<option${c===(it.category||'보험')?' selected':''}>${esc(c)}</option>`).join('');
+  const w=it.who||[];$('fWho').innerHTML=WHO.map((x)=>`<label><input type="checkbox" value="${esc(x)}"${w.includes(x)?' checked':''}>${esc(x)}</label>`).join('');
+}
+function drawList(){
+  $('cnt').textContent=ITEMS.length+'건';
+  $('list').innerHTML=ITEMS.length?ITEMS.map((x)=>`<div class="it"><span class="d">${esc(x.date)}</span><span class="t"><span class="tag ${x.status==='published'?'pub':'dr'}">${x.status==='published'?'게시':'초안'}</span><span class="tag">${esc(x.category)}</span><b>${esc(x.title)}</b><small>${esc((x.who||[]).join(' · '))} · 출처 ${esc(x.source)}</small></span><span style="display:flex;flex-direction:column;gap:4px"><button type="button" class="line" data-ed="${esc(x.id)}">고치기</button><button type="button" class="del" data-rm="${esc(x.id)}">지우기</button></span></div>`).join(''):'<div class="note">아직 넣은 변화가 없어요.</div>';
+  $('list').querySelectorAll('[data-ed]').forEach((b)=>b.onclick=()=>{drawForm(ITEMS.find((x)=>x.id===b.dataset.ed));window.scrollTo({top:0,behavior:'smooth'});});
+  $('list').querySelectorAll('[data-rm]').forEach((b)=>b.onclick=async()=>{if(!confirm('이 항목을 지울까요? 되돌릴 수 없어요.'))return;try{await call({action:'remove',id:b.dataset.rm});toast('지웠어요');await load();}catch(e){toast(e.message);}});
+}
+async function load(){const r=await call({action:'list'});CATS=r.cats||CATS;WHO=r.who||WHO;ITEMS=r.items||[];drawList();if(!EDIT)drawForm();}
+$('cancel').onclick=()=>drawForm();
+$('save').onclick=async()=>{
+  const d={action:'save',id:EDIT||undefined,date:$('fDate').value,category:$('fCat').value,title:$('fTitleIn').value.trim(),what:$('fWhat').value,todo:$('fAct').value,
+    who:[...$('fWho').querySelectorAll('input:checked')].map((x)=>x.value),source:$('fSrc').value.trim(),sourceUrl:$('fUrl').value.trim(),status:$('fStatus').value};
+  if(!d.date){toast('날짜를 골라 주세요');return;}if(!d.title){toast('제목을 적어 주세요');return;}if(!d.source){toast('출처를 적어 주세요');return;}
+  if(d.who.length>5){toast('해당되는 사람은 5개까지 골라 주세요');return;}
+  if(d.status==='published'&&!confirm('게시하면 고객과 회원에게 바로 보여요. 날짜·대상·출처를 확인하셨나요?'))return;
+  const b=$('save');b.disabled=true;
+  try{await call(d);}catch(e){b.disabled=false;toast(e.message);return;}
+  b.disabled=false;toast('저장했어요');EDIT='';await load();
+};
+
+if(DEMO){
+  let store=[{id:'demo01',date:'2027-04-01',category:'보험',title:'일부 보험사 보험료 조정 예정',what:'4월에 예정이율 조정으로 보험료가 바뀌는 상품이 있어요.',todo:'가입을 고민 중이면 바뀌기 전에 담당 PB와 비교해 보세요.',who:['보험 가입자'],source:'예시',sourceUrl:'',status:'draft'}];
+  call=async(d)=>{if(d.action==='list')return{cats:CATS,who:WHO,items:store};if(d.action==='save'){const {action,...it0}=d;const it={...it0,id:d.id||'demo'+Date.now().toString(36)};store=store.filter((x)=>x.id!==it.id).concat([it]);return{ok:true};}if(d.action==='remove'){store=store.filter((x)=>x.id!==d.id);return{ok:true};}};
+  $('app').classList.remove('hide');load();
+}else{
+  const [{initializeApp},{getAuth,onAuthStateChanged,setPersistence,browserLocalPersistence},{getFunctions,httpsCallable}]=await Promise.all([
+    import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js'),
+    import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js'),
+    import('https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js')]);
+  const app=initializeApp({apiKey:"AIzaSyBD9p-bf162RiiD1Y3BsY-NvbYjpOSrzmg",authDomain:"jarvia-platform.firebaseapp.com",projectId:"jarvia-platform",storageBucket:"jarvia-platform.firebasestorage.app",messagingSenderId:"388025068900",appId:"1:388025068900:web:09ba8e12e9e9e2ec49de71"});
+  const auth=getAuth(app);setPersistence(auth,browserLocalPersistence).catch(()=>{});
+  const fn=httpsCallable(getFunctions(app,'asia-northeast3'),'pbChangeCal');
+  call=async(d)=>(await fn(d)).data;
+  onAuthStateChanged(auth,async(u)=>{
+    if(!u||!String(u.email||'').endsWith('@javia-admin.internal')){$('gate').classList.remove('hide');$('gate').innerHTML='관리자 계정으로 <b>admin.html</b>에 로그인한 뒤 열어 주세요.<br><a href="admin.html">관리자 화면으로</a>';return;}
+    $('app').classList.remove('hide');try{await load();}catch(e){$('list').innerHTML='<div class="note">'+esc(e.message)+'</div>';}
+  });
+}
+</script>
+</body>
+</html>
