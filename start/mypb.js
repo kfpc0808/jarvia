@@ -296,6 +296,16 @@
   });
 
   /* ★ [2026-12-02] 정기 소식 신청 시트 — ① 번호(저장된 번호면 생략, 아니면 인증번호) ② 성함(비워 두고 실명 안내) ③ 동의 한 줄 */
+  /* ★ [2026-12-02] 카카오톡 안 브라우저 → 휴대폰 기본 브라우저(로그인 계정이 섞이지 않게) · Claude 열기 주소 */
+  var IN_KAKAO = /KAKAOTALK/i.test(navigator.userAgent || "");
+  function ext(url) { return IN_KAKAO ? "kakaotalk://web/openExternal?url=" + encodeURIComponent(url) : url; }
+  var CLAUDE_START = "https://claude.ai/new?q=" + encodeURIComponent("마이PB 시작");
+  /* 홈 화면 추가 — 크롬은 한 번에 설치 창, 그 밖은 안내 */
+  var installEv = null;
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); installEv = e; document.dispatchEvent(new Event("mypb-installable")); });
+  function canInstall() { return !!installEv; }
+  function install() { if (!installEv) return Promise.resolve(false); var e = installEv; installEv = null; e.prompt(); return e.userChoice.then(function (r) { return r && r.outcome === "accepted"; }).catch(function () { return false; }); }
+  var STANDALONE = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
   /* ★ [2026-12-02] 직접 입력(하는 일·관심) — 글자만 15자, 숫자·기호는 빼요(서버도 같은 규칙) */
   function ownWord(v) { return String(v || "").replace(/[^가-힣a-zA-Z ·()]/g, "").replace(/\(\s*\)/g, "").replace(/\s+/g, " ").trim().slice(0, 15).trim(); }
   function askOwn(title, cur, onOk) {
@@ -359,5 +369,5 @@
   }
 
   window.MyPB = { state: function () { return state; }, set: set, api: api, ready: ready, code: code, demo: DEMO, $: $, $$: $$, esc: esc, query: query, toast: toast, copy: copy, sheet: sheet,
-    wheel: wheel, calendar: calendar, range: range, aside: aside, I: I, subSheet: subSheet, askOwn: askOwn, ownWord: ownWord, nextSangryeong: nextSangryeong, fmtMD: fmtMD, dday: dday, dim: dim };
+    wheel: wheel, calendar: calendar, range: range, aside: aside, I: I, subSheet: subSheet, askOwn: askOwn, ownWord: ownWord, inKakao: IN_KAKAO, ext: ext, claudeStart: CLAUDE_START, canInstall: canInstall, install: install, standalone: STANDALONE, nextSangryeong: nextSangryeong, fmtMD: fmtMD, dday: dday, dim: dim };
 })();
