@@ -299,7 +299,7 @@
   /* ★ [2026-12-02] 카카오톡 안 브라우저 → 휴대폰 기본 브라우저(로그인 계정이 섞이지 않게) · Claude 열기 주소 */
   var IN_KAKAO = /KAKAOTALK/i.test(navigator.userAgent || "");
   function ext(url) { return IN_KAKAO ? "kakaotalk://web/openExternal?url=" + encodeURIComponent(url) : url; }
-  var CLAUDE_START = "https://claude.ai/new?q=" + encodeURIComponent("마이PB 시작");
+  var CLAUDE_START = "https://claude.ai/new?q=" + encodeURIComponent("마이PB 시작 — ↑ 보내기를 누르시고 귀하께 맞는 소식을 받아 보세요");   /* ★ [2026-12-02] 받자마자 보내고 싶게 — 「마이PB 시작」으로 시작해야 Claude가 바로 알아본다 */
   /* 홈 화면 추가 — 크롬은 한 번에 설치 창, 그 밖은 안내 */
   var installEv = null;
   window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); installEv = e; document.dispatchEvent(new Event("mypb-installable")); });
