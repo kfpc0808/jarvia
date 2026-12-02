@@ -296,6 +296,16 @@
   });
 
   /* ★ [2026-12-02] 정기 소식 신청 시트 — ① 번호(저장된 번호면 생략, 아니면 인증번호) ② 성함(비워 두고 실명 안내) ③ 동의 한 줄 */
+  /* ★ [2026-12-02] 직접 입력(하는 일·관심) — 글자만 15자, 숫자·기호는 빼요(서버도 같은 규칙) */
+  function ownWord(v) { return String(v || "").replace(/[^가-힣a-zA-Z ·()]/g, "").replace(/\(\s*\)/g, "").replace(/\s+/g, " ").trim().slice(0, 15).trim(); }
+  function askOwn(title, cur, onOk) {
+    sheet('<h2 class="h2" style="font-size:20px">' + esc(title) + '</h2><input class="input mt16" id="ownIn" type="text" maxlength="15" placeholder="예: 프리랜서" value="' + esc(cur || "") + '"><p class="tiny mt8" style="margin-bottom:0">글자만 15자까지 넣을 수 있어요. 숫자는 저장되지 않아요.</p><button class="btn btn-gold mt16" id="ownOk" type="button">확인</button><button class="btn btn-line mt8" data-close type="button">닫기</button>', function (sh, close) {
+      var inp = sh.querySelector("#ownIn");
+      function ok() { var v = ownWord(inp.value); if (!v) { toast("글자로 넣어 주세요"); return; } close(); onOk(v); }
+      sh.querySelector("#ownOk").addEventListener("click", ok);
+      inp.addEventListener("keydown", function (e) { if (e.key === "Enter") ok(); });
+    });
+  }
   function subSheet(onDone) {
     return api.subInfo().then(function (inf) {
       var useAlim = !!inf.alimMask, verified = false, timer = null;
@@ -349,5 +359,5 @@
   }
 
   window.MyPB = { state: function () { return state; }, set: set, api: api, ready: ready, code: code, demo: DEMO, $: $, $$: $$, esc: esc, query: query, toast: toast, copy: copy, sheet: sheet,
-    wheel: wheel, calendar: calendar, range: range, aside: aside, I: I, subSheet: subSheet, nextSangryeong: nextSangryeong, fmtMD: fmtMD, dday: dday, dim: dim };
+    wheel: wheel, calendar: calendar, range: range, aside: aside, I: I, subSheet: subSheet, askOwn: askOwn, ownWord: ownWord, nextSangryeong: nextSangryeong, fmtMD: fmtMD, dday: dday, dim: dim };
 })();
