@@ -296,6 +296,16 @@
   });
 
   /* ★ [2026-12-02] 정기 소식 신청 시트 — ① 번호(저장된 번호면 생략, 아니면 인증번호) ② 성함(비워 두고 실명 안내) ③ 동의 한 줄 */
+  /* ★ [2026-12-02] mypb.kr 공지 한 줄 — 관리자 「마이PB › 약관·공지」에서 켠 것만, 화면 맨 위에 */
+  if (!DEMO) document.addEventListener("DOMContentLoaded", function () {
+    fetch("/api/notice", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (n) {
+      var pg = document.querySelector(".page"); if (!n || !n.text || !pg) return;
+      var d = document.createElement("div"); d.setAttribute("role", "status");
+      d.style.cssText = "margin:8px 0 4px;padding:10px 14px;border-radius:12px;font-size:13.5px;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere;" + (n.level === "warn" ? "background:#FDECEC;color:#9B1C1C;border:1px solid #F5C2C2" : "background:#FBF2DF;color:#7A5214;border:1px solid #E4CC97");
+      d.textContent = "📢 " + n.text;
+      var tb = pg.querySelector(".topbar"); if (tb && tb.parentNode === pg) pg.insertBefore(d, tb.nextSibling); else pg.insertBefore(d, pg.firstChild);
+    }).catch(function () {});
+  });
   /* ★ [2026-12-02] 카카오톡 안 브라우저 → 휴대폰 기본 브라우저(로그인 계정이 섞이지 않게) · Claude 열기 주소 */
   var IN_KAKAO = /KAKAOTALK/i.test(navigator.userAgent || "");
   function ext(url) { return IN_KAKAO ? "kakaotalk://web/openExternal?url=" + encodeURIComponent(url) : url; }
