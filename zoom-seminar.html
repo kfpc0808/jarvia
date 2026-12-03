@@ -82,6 +82,7 @@ a{color:inherit}
 .dp .k{display:block;font-size:10.5px;font-weight:600;color:rgba(255,255,255,.62)}
 .dp.past{opacity:.42}
 .dp.past .k::after{content:' 종료'}
+.dp.cx{opacity:.42}.dp.cx .d{text-decoration:line-through}.dp.cx .k::after{content:' 휴강'}   /* ★ [2026-12-03] 취소 회차 */
 
 .hmeta{border-top:1px solid rgba(255,255,255,.13);padding-top:14px;display:grid;gap:7px}
 .hmeta div{display:grid;grid-template-columns:58px 1fr;font-size:13px;line-height:1.6}
@@ -782,7 +783,7 @@ function normalize(d){
     var date=String(it.date||'').trim();
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date))continue;
     var no=parseInt(it.no,10); if(!(no>=1&&no<=4))no=out.length+1;
-    out.push({no:no,date:date,time:String(it.time||'').trim()});
+    out.push({no:no,date:date,time:String(it.time||'').trim(),canceled:it.canceled===true});   /* ★ [2026-12-03] */
   }
   out.sort(function(a,b){return a.date<b.date?-1:(a.date>b.date?1:0);});
   /* 날짜순으로 1~4 재부여 — 규칙(sessions ⊆ [1,2,3,4])과 주차 제목 매칭을 동시에 보장 */
@@ -797,7 +798,7 @@ function normalize(d){
   };
 }
 function isPast(ymd){return endOf(ymd).getTime()<Date.now();}
-function openSessions(){if(!SEM)return[];var r=[];for(var i=0;i<SEM.sessions.length;i++){if(!isPast(SEM.sessions[i].date))r.push(SEM.sessions[i]);}return r;}
+function openSessions(){if(!SEM)return[];var r=[];for(var i=0;i<SEM.sessions.length;i++){if(!isPast(SEM.sessions[i].date)&&!SEM.sessions[i].canceled)r.push(SEM.sessions[i]);}return r;}   /* ★ [2026-12-03] 휴강 제외 */
 function closedReason(){
   if(!SEM||!SEM.isActive||!SEM.sessions.length||!SEM.monthKey)return'준비중';
   if(!openSessions().length)return'종료';
@@ -808,7 +809,7 @@ function closedReason(){
 /* 회차별 요일이 서로 다를 수 있으므로(예: 1~3회 수요일 · 4회 월요일)
    모두 같을 때만 '매주 X요일', 다르면 실제 날짜를 나열한다 */
 function scheduleLine(){
-  var ss=SEM.sessions;
+  var ss=[];for(var q=0;q<SEM.sessions.length;q++)if(!SEM.sessions[q].canceled)ss.push(SEM.sessions[q]);   /* ★ [2026-12-03] 휴강 제외 */
   if(!ss.length)return '';
   var days={},order=[];
   for(var i=0;i<ss.length;i++){var w=wkOf(ss[i].date);if(!days[w]){days[w]=1;order.push(w);}}
@@ -831,11 +832,11 @@ function renderHead(){
   for(var i=0;i<SEM.sessions.length;i++){
     var s=SEM.sessions[i];
     var el=document.createElement('div');
-    el.className='dp'+(isPast(s.date)?' past':'');
+    el.className='dp'+(s.canceled?' cx':(isPast(s.date)?' past':''));
     el.innerHTML='<span class="w">'+s.no+'주차</span><span class="d">'+md(s.date)+'</span><span class="k">'+wkOf(s.date)+'</span>';
     g.appendChild(el);
     var dt=document.querySelector('[data-wkdt="'+s.no+'"]');
-    if(dt)dt.textContent=md(s.date)+'('+wkOf(s.date)+') '+((s.time||SEM.timeLabel)||'');
+    if(dt)dt.textContent=s.canceled?(md(s.date)+'('+wkOf(s.date)+') 휴강'):(md(s.date)+'('+wkOf(s.date)+') '+((s.time||SEM.timeLabel)||''));
   }
 }
 
@@ -844,15 +845,15 @@ function renderSessions(){
   box.innerHTML='';
   for(var i=0;i<SEM.sessions.length;i++){
     (function(s){
-      var past=isPast(s.date);
+      var past=isPast(s.date), cx=s.canceled===true;   /* ★ [2026-12-03] 휴강 회차는 선택 불가 */
       var b=document.createElement('button');
       b.type='button'; b.className='ss'; b.setAttribute('aria-pressed','false');
-      if(past)b.disabled=true;
+      if(past||cx)b.disabled=true;
       b.innerHTML='<span class="box">✓</span>'
         +'<span class="tt"><b>'+s.no+'주차 · '+(WK_TITLE[s.no]||'')+'</b>'
-        +'<span>'+(past?'지난 회차입니다':((s.time||SEM.timeLabel)||'시간 안내 예정'))+'</span></span>'
+        +'<span>'+(cx?'휴강 — 이번 달은 진행하지 않습니다':(past?'지난 회차입니다':((s.time||SEM.timeLabel)||'시간 안내 예정')))+'</span></span>'
         +'<span class="dd">'+md(s.date)+'<br>('+wkOf(s.date)+')</span>';
-      if(!past)b.addEventListener('click',function(){
+      if(!past&&!cx)b.addEventListener('click',function(){
         sel[s.no]=!sel[s.no];
         b.classList.toggle('on',!!sel[s.no]);
         b.setAttribute('aria-pressed',sel[s.no]?'true':'false');
@@ -877,7 +878,8 @@ function renderAllLabel(){
     if(sub)sub.textContent='누르면 아래 '+tot+'개가 모두 선택됩니다';
   }else{
     if(tx)tx.textContent='남은 '+op.length+'회차 전체 참석';
-    if(sub)sub.textContent='지난 '+(tot-op.length)+'회차 제외 · 누르면 남은 '+op.length+'개가 선택됩니다';
+    var hasCx=false;for(var c=0;c<SEM.sessions.length;c++)if(SEM.sessions[c].canceled)hasCx=true;   /* ★ [2026-12-03] */
+    if(sub)sub.textContent=(hasCx?'지난·휴강 ':'지난 ')+(tot-op.length)+'회차 제외 · 누르면 남은 '+op.length+'개가 선택됩니다';
   }
 }
 
