@@ -7163,7 +7163,7 @@ function _dxBill(paidNow,ok){
 function _dxF(v,withTime){const d=v&&v.getTime?v:_dxD(v);if(!d)return '-';const s=_asYmd(d);return withTime?s+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):s;}
 const _dxFee=['월이용료',x=>fmt(x.x.fee)+'원'];
 const _dxLD={
-  idle:{t:'30일 미사용 · 미접속 회원',d:'최근 30일 기준 · 미사용 = 메인 접속은 있으나 버튼 클릭(기능 사용) 없음 · 미접속 = 메인 접속도 없음(가입 30일 경과 회원만) · 관리자·직원 제외',go:['p-access-stats','접속통계로 이동'],filters:true,
+  idle:{t:'30일 미사용 · 미접속 회원',d:'최근 30일 기준 · 미사용 = 메인 접속은 있으나 버튼 클릭(기능 사용) 없음 · 미접속 = 메인 접속도 없음(가입 30일 경과 회원만) · MyJai(Claude) 사용 회원은 활동으로 보고 제외 · 관리자·직원 제외',go:['p-access-stats','접속통계로 이동'],filters:true,
     cols:[['상태',x=>x.x.st==='미사용'?'<span class="warn">미사용</span>':'미접속'],['메인 접속일수',x=>x.x.m30?x.x.m30+'일':'-'],['마지막 메인 접속',x=>x.x.mLast||'-'],['최근 로그인',x=>_dxF(x.u.lastLoginAt)],['가입일',x=>_dxF(x.u.createdAt)],['멤버십 전환일',x=>x.u.role==='jarvia_member'?_dxF(x.u.membershipGrantedAt):'-'],['결제카드',x=>x.u.role!=='jarvia_member'||x.x.card==null?'-':(x.x.card?'등록':'<span class="warn">미등록</span>')]]},
   wau:{t:'최근 7일 접속 회원',d:'접속통계와 같은 기준(관리자·직원 제외) · 접속일수 많은 순',go:['p-access-stats','접속통계로 이동'],cols:[['접속일수',x=>x.x.days+'일'],['이벤트',x=>fmt(x.x.ev)],['최근 접속일',x=>x.x.last||'-']]},
   mau:{t:'최근 30일 접속 회원',d:'접속통계와 같은 기준(관리자·직원 제외) · 접속일수 많은 순',go:['p-access-stats','접속통계로 이동'],cols:[['접속일수',x=>x.x.days+'일'],['이벤트',x=>fmt(x.x.ev)],['최근 접속일',x=>x.x.last||'-']]},
@@ -7299,6 +7299,8 @@ async function _dxLoadAcc(uArr){
     const days=[];for(let i=0;i<30;i++){const d=new Date(f.getFullYear(),f.getMonth(),f.getDate()+i);days.push({day:_asYmd(d),u:0,e:0,v:0,ids:new Set()});}
     const idx={};days.forEach((d,i)=>idx[d.day]=i);
     const act30=new Set();const _st={};
+    /* ★ [2026-12-07] MyJai(Claude) 이용일 — 30일 미사용·미접속 판정에서 활동으로 본다(WAU·MAU 는 자비아 화면 기준 그대로) */
+    const _mj30={};(ag.rows||[]).forEach(r=>{const n=Object.keys(r.mjDaily||{}).filter(day=>idx[day]!=null).length;if(n>0)_mj30[r.uid]=n;});
     (ag.rows||[]).forEach(r=>{const cliK=new Set(Object.keys(r.client||{}));Object.keys(r.daily||{}).forEach(day=>{const i=idx[day];if(i==null)return;const o=r.daily[day];let e=0,v=0;
       Object.keys(o).forEach(k=>{if(cliK.has(k))return;const n=Number(o[k])||0;e+=n;if(AS_CONTENT_KEYS.has(k))v+=n;});
       if(e>0){days[i].u++;days[i].e+=e;days[i].v+=v;days[i].ids.add(r.uid);act30.add(r.uid);const q=_st[r.uid]||(_st[r.uid]={name:r.name,co:r.company,d30:0,e30:0,d7:0,e7:0,last:'',m30:0,mLast:'',c30:0});q.d30++;q.e30+=e;if(i>=23){q.d7++;q.e7+=e;}if(day>q.last)q.last=day;
@@ -7314,6 +7316,7 @@ async function _dxLoadAcc(uArr){
     const _c30=new Date(t.getTime()-29*864e5);const cs=window._dxCardSet;
     const idleL=[];(_dx.mem||[]).forEach(u=>{const q=_st[u.id];
       if(q&&q.c30>0)return;
+      if(_mj30[u.id])return;   /* ★ [2026-12-07] MyJai 로 활동한 회원은 제외 */
       if(q&&q.m30>0){idleL.push({u,x:{st:'미사용',m30:q.m30,mLast:q.mLast,card:cs?cs.has(u.id):null}});return;}
       const cd=_dxD(u.createdAt);if(cd&&cd>=_c30)return;
       idleL.push({u,x:{st:'미접속',m30:0,mLast:'',card:cs?cs.has(u.id):null}});});
