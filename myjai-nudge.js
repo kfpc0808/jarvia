@@ -174,6 +174,58 @@
         Q('🏢','급여와 배당 세금 비교','법인 대표가 1억을 급여로 받을 때와 배당으로 받을 때 세금을 비교해 줘'),
         Q('🏢','임원 퇴직금 한도 계산','연봉 1억 5천, 근속 15년 대표의 임원 퇴직금 한도를 계산해 줘')]}]};
     },
+    /* 계산기 각 화면 — 화면 제목(예: 취득세 중과계산기)으로 질문을 만든다 */
+    'calc-each':function(){
+      var nm=String(document.title||'').split(/\s+[|\-–]\s+/)[0].trim()||txt($('h1'));if(!nm)return null;
+      return{key:'calc-'+location.pathname.split('/').pop(),tabs:[{label:nm,title:nm,qs:[
+        Q('🧮',nm+' MyJai로 계산·설명','자비아 「'+nm+'」로 계산해 줘. 필요한 숫자는 하나씩 물어보고, 결과를 고객에게 설명할 말과 놓치기 쉬운 점·줄일 방법까지 정리해 줘'),
+        Q('✉️','결과로 고객 카톡 쓰기','「'+nm+'」 계산 결과를 고객에게 설명하는 카톡 문구 써 줘. 결과 숫자는 내가 알려 줄게'),
+        Q('🧭','함께 볼 계산기 추천','「'+nm+'」와 함께 고객 상담에 쓰면 좋은 자비아 계산기와 보는 순서를 추천해 줘')]}]};
+    },
+    /* 이너 Platform — 지금 연 메뉴(이너 홈·전문가 찾기·내 상담·본사 문의·브로슈어 리포트)에 맞춰 */
+    inner:function(){
+      var v=(document.querySelector('button[data-v].on')||{}).getAttribute;v=v?document.querySelector('button[data-v].on').getAttribute('data-v'):'brief';
+      var M={
+        brief:['이너 홈',[Q('📝','이번 주 이너서클 리포트 요약','이번 주 이너서클 리포트(위클리 컨센서스·Tax Master·법인Master)를 요약하고, 법인 대표님께 쓸 포인트 짚어 줘'),
+          Q('🤝','진행 중인 전문가 상담 보기','진행 중인 이너서클 전문가 상담 현황 보여 주고 다음에 할 일 정리해 줘'),
+          Q('💬','대표님 상담 첫마디 만들기','이번 주 법인Master 내용으로 법인 대표님께 꺼낼 첫마디와 예상 질문 만들어 줘')]],
+        find:['전문가 찾기',[Q('🧭','대표님 고민에 맞는 전문가 고르기','법인 대표님 고민을 말하면 이너서클 전문가 중 어느 분야에 맡기면 좋을지 골라 줘'),
+          Q('📂','상담 전에 준비할 자료 정리','이너서클 전문가 상담 전에 대표님께 받아야 할 자료 목록 정리해 줘'),
+          Q('✍️','전문가 상담 신청 글 쓰기','이너서클 전문가 상담 신청할 내용을 정리해서 신청 글로 써 줘')]],
+        my:['내 상담',[Q('🤝','내 상담 진행 현황 보기','내 이너서클 전문가 상담 진행 현황 보여 줘'),
+          Q('📝','상담 결과를 대표님 말로 정리','최근 전문가 상담 결과를 대표님께 설명할 말로 정리해 줘'),
+          Q('🗒️','상담 진행 기록 남기기','진행 중인 전문가 상담에 오늘 진행 내용을 기록으로 남겨 줘')]],
+        hq:['본사 문의',[Q('✍️','본사 문의 글 정리','본사에 문의할 내용을 정리해서 문의 글로 써 줘'),
+          Q('❓','이너서클 서비스 이용법','이너서클 서비스 이용 방법과 자주 묻는 질문 알려 줘'),
+          Q('🤝','진행 중인 상담 확인','진행 중인 이너서클 전문가 상담 현황 보여 줘')]],
+        report:['브로슈어 리포트',[Q('📘','대표님별 브로슈어 링크 만들기','법인 대표님 고객별로 e북 브로슈어 링크 만들어 줘'),
+          Q('✉️','브로슈어 보낼 카톡 쓰기','e북 브로슈어 리포트를 법인 대표님께 보낼 카톡 문구 써 줘'),
+          Q('👀','브로슈어 열어 본 대표님 보기','내 e북 브로슈어를 열어 본 고객 보여 주고 연락 순서 정해 줘')]]};
+      var x=M[v]||M.brief;
+      return{key:'inner-'+(M[v]?v:'brief'),tabs:[{label:x[0],qs:x[1]}]};
+    },
+    /* CEO 브리핑 — 회원이 미리 보는 화면(?sample)에서만. 대표님이 받은 링크(?k)에서는 뜨지 않는다 */
+    'inner-ceo':function(){
+      if(!qp('sample')||qp('k'))return null;
+      return{key:'inner-ceo',delay:2000,tabs:[{label:'CEO 브리핑',qs:[
+        Q('💬','대표님께 1분 설명하기','이번 주 CEO 브리핑 핵심을 법인 대표님께 1분 안에 설명하는 말로 정리해 줘'),
+        Q('✉️','CEO 브리핑 보낼 카톡 쓰기','이번 주 CEO 브리핑을 법인 대표님께 보낼 카톡 문구 써 줘'),
+        Q('🏢','법인 상담 첫마디 만들기','이번 주 CEO 브리핑 내용으로 법인 대표님 상담 첫마디와 예상 질문 만들어 줘')]}]};
+    },
+    /* 이너서클 상담(전문가 상담 요청 작성) */
+    'ic-case':function(){
+      return{key:'ic-case',pos:'top',tabs:[{label:'이너서클 상담',qs:[
+        Q('✍️','상담 요청 내용 정리','법인 대표님 상황을 말하면 이너서클 전문가 상담 요청 내용으로 정리해 줘'),
+        Q('🏢','회사 재무 자료로 준비','대표님 회사 감사보고서를 보고 전문가 상담에 쓸 핵심 숫자 정리해 줘'),
+        Q('📂','대표님께 받을 자료 목록','전문가 상담 전에 대표님께 받아야 할 자료 목록 정리해 줘')]}]};
+    },
+    /* 이지M²(이지메모) — 아래쪽 편집 도구를 가리지 않게 위쪽에 */
+    memo:function(){
+      return{key:'memo',pos:'top',tabs:[{label:'이지메모',qs:[
+        Q('🗂️','고객미팅 메모 정리','이지메모 「고객미팅」 아래 메모를 고객별로 정리해 줘'),
+        Q('✅','오늘 할 일 모아 보기','이지메모에서 오늘 할 일과 날짜가 지난 할 일 모아서 보여 줘'),
+        Q('📝','상담 내용 메모로 넣기','방금 상담한 내용을 이지메모 「고객미팅」 아래에 정리해서 넣어 줘')]}]};
+    },
     /* 마이PB 재무검진 — 자비아 메인에서 연 회원 화면(?from=jv)에서만. 고객이 받은 링크에서는 뜨지 않는다 */
     'mypb-check':function(){
       if(qp('from')!=='jv')return null;
@@ -221,7 +273,7 @@
     }
   };
 
-  var page=/\/calculators\/quick(\.html)?$/.test(location.pathname)?'calc-quick':/\/calculators\/(index\.html)?$/.test(location.pathname)?'calc-pro':/^\/@/.test(location.pathname)?'fc':((location.pathname.split('/').pop()||'').replace(/\.html$/,'')||'index');   /* /@아이디 주소는 고객 채널(fc.html) */
+  var page=/\/calculators\/quick(\.html)?$/.test(location.pathname)?'calc-quick':/\/calculators\/(index\.html)?$/.test(location.pathname)?'calc-pro':/\/calculators\/(guide|admin)(\.html)?$/.test(location.pathname)?'':/\/calculators\/[^\/]+$/.test(location.pathname)?'calc-each':/^\/@/.test(location.pathname)?'fc':((location.pathname.split('/').pop()||'').replace(/\.html$/,'')||'index');   /* /@아이디 주소는 고객 채널(fc.html) */
   var ad=ADAPTERS[page];if(!ad)return;
   if(LS.get('jv_mjn_ok')!=='1'||LS.get('jv_mjn_off')==='1')return;
 
