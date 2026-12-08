@@ -144,15 +144,15 @@
     /* 고객 입력 · AI 비서 · 고객 현황 (fc.html?open=voice|ai|map 으로 열릴 때만) */
     fc:function(){
       var o=qp('open');
-      if(o==='voice')return{key:'fc-voice',pos:'top',tabs:[{label:'고객 입력',qs:[
+      if(o==='voice')return{key:'fc-voice',tabs:[{label:'고객 입력',qs:[
         Q('🗣️','방금 만난 고객 말로 등록하기','방금 만난 고객 등록해 줘 — 이름, 나이, 직업, 관심사 순서로 물어봐 줘'),
         Q('👥','이름만 여러 명 한 번에 등록','고객 이름만 여러 명 한 번에 등록하고 싶어'),
         Q('📝','상담 내용 고객 메모로 남기기','방금 통화한 고객 상담 내용을 정리해서 고객 메모로 남겨 줘')]}]};
-      if(o==='ai')return{key:'fc-ai',pos:'top',tabs:[{label:'AI 비서 → MyJai',qs:[
+      if(o==='ai')return{key:'fc-ai',tabs:[{label:'AI 비서 → MyJai',qs:[
         Q('🌅','MyJai 시작','MyJai 시작'),
         Q('📞','오늘 전화할 고객 3명 고르기','오늘 전화할 고객 3명 골라 줘'),
         Q('🧠','지난 상담 이야기 정리','지난번 상담한 고객 이야기 정리해 줘')]}]};
-      if(o==='map')return{key:'fc-map',pos:'top',tabs:[{label:'고객 현황',qs:[
+      if(o==='map')return{key:'fc-map',tabs:[{label:'고객 현황',qs:[
         Q('⏰','연락할 때가 지난 고객 찾기','연락 예정일이 지난 고객 찾아 줘'),
         Q('📅','다음 달 상령일 고객 미리 보기','다음 달 상령일 고객 미리 보여 줘'),
         Q('🔎','관심 항목별로 고객 나누기','내 고객을 관심 항목별로 나눠서 보여 줘')]}]};
@@ -216,14 +216,14 @@
     },
     /* 이너서클 상담(전문가 상담 요청 작성) */
     'ic-case':function(){
-      return{key:'ic-case',pos:'top',tabs:[{label:'이너서클 상담',qs:[
+      return{key:'ic-case',tabs:[{label:'이너서클 상담',qs:[
         Q('✍️','상담 요청 내용 정리','법인 대표님 상황을 말하면 이너서클 전문가 상담 요청 내용으로 정리해 줘'),
         Q('🏢','회사 재무 자료로 준비','대표님 회사 감사보고서를 보고 전문가 상담에 쓸 핵심 숫자 정리해 줘'),
         Q('📂','대표님께 받을 자료 목록','전문가 상담 전에 대표님께 받아야 할 자료 목록 정리해 줘')]}]};
     },
     /* 이지M²(이지메모) — 아래쪽 편집 도구를 가리지 않게 위쪽에 */
     memo:function(){
-      return{key:'memo',pos:'top',tabs:[{label:'이지메모',qs:[
+      return{key:'memo',tabs:[{label:'이지메모',qs:[
         Q('🗂️','고객미팅 메모 정리','이지메모 「고객미팅」 아래 메모를 고객별로 정리해 줘'),
         Q('✅','오늘 할 일 모아 보기','이지메모에서 오늘 할 일과 날짜가 지난 할 일 모아서 보여 줘'),
         Q('📝','상담 내용 메모로 넣기','방금 상담한 내용을 이지메모 「고객미팅」 아래에 정리해서 넣어 줘')]}]};
@@ -231,7 +231,7 @@
     /* 마이PB 재무검진 — 자비아 메인에서 연 회원 화면(?from=jv)에서만. 고객이 받은 링크에서는 뜨지 않는다 */
     'mypb-check':function(){
       if(qp('from')!=='jv')return null;
-      return{key:'mypb-check',pos:'top',tabs:[{label:'재무검진',qs:[
+      return{key:'mypb-check',tabs:[{label:'재무검진',qs:[
         Q('✉️','재무검진 링크 보낼 카톡 쓰기','마이PB 재무검진 링크를 고객에게 보낼 카톡 문구 써 줘'),
         Q('📥','검진 신청·마이PB 반응 보기','재무검진을 신청한 고객과 최근 마이PB 고객 반응 보여 줘'),
         Q('💬','검진 결과로 상담 첫마디 만들기','재무검진 결과를 받은 고객에게 상담을 제안하는 첫마디 만들어 줘')]}]};
@@ -373,18 +373,39 @@
   }
   /* 화면 아래에 고정된 막대(탭바·하단 버튼·오디오 바 등)가 있으면 그 위로 올리고,
      아래에서 올라온 시트(보내기 창 등)가 열려 있으면 잠시 숨긴다. 전체를 덮는 창(모달 배경·상세 보기)은 그대로 둔다 */
+  /* 화면 전체를 어둡게 덮은 팝업 배경(반투명)이 맨 위에 있는가 — 불투명한 본문 틀·투명한 틀은 팝업이 아니다 */
+  function dimmed(W,H){
+    var big=function(x){var r=x.getBoundingClientRect();return r.width>=W*0.9&&r.height>=H*0.9;};
+    var dim=function(x){var c=getComputedStyle(x);if(+c.opacity<0.3||c.visibility==='hidden'||c.display==='none')return false;var m=/rgba?\(([^)]+)\)/.exec(c.backgroundColor||''),a=m?m[1].split(',').map(parseFloat):[];a=a.length>3?a[3]:(a.length?1:0);return a>=0.08&&a<=0.97;};
+    var pts=[[W/2,H/2],[W/2,H*0.25]],i,j,k,n,f,ps;
+    for(i=0;i<pts.length;i++){
+      var st=[];try{st=document.elementsFromPoint(pts[i][0],pts[i][1])||[];}catch(e){}
+      for(j=0;j<st.length;j++){
+        n=st[j];if(el.contains(n))continue;
+        for(f=n;f&&f!==document.body&&f!==document.documentElement;f=f.parentElement){
+          ps=getComputedStyle(f).position;if(ps!=='fixed'&&ps!=='absolute')continue;
+          if(!big(f))continue;
+          if(dim(f))return true;
+          for(k=0;k<f.children.length;k++){var ch=f.children[k],cp=getComputedStyle(ch).position;if((cp==='absolute'||cp==='fixed')&&big(ch)&&dim(ch))return true;}   /* 투명한 틀 안에 따로 깔린 어두운 배경(아래에서 올라오는 창) */
+        }
+        break;   /* 그 점에서 맨 위에 보이는 것만 본다 */
+      }
+    }
+    return false;
+  }
   function place(){
     if(!el)return;
     if(el.classList.contains('top')){el.style.bottom='';el.style.removeProperty('--mjn-lift');el.classList.remove('away');return;}   /* 위쪽에 둔 화면은 아래 막대를 볼 필요 없음 */
-    var H=window.innerHeight,lift=0,away=false,seen=[],st=[];
-    try{st=document.elementsFromPoint(window.innerWidth/2,H-3)||[];}catch(e){}
+    var H=window.innerHeight,W=window.innerWidth,lift=0,away=false,seen=[],st=[];
+    if(page!=='index'||curKey==='index-morning')away=dimmed(W,H);   /* 고객 상세 같은 팝업이 떠 있으면 숨긴다(팝업의 ✕·버튼을 가리지 않게). 메인의 창별 질문은 그 창 위에 띄우는 것이라 제외 */
+    try{st=away?[]:(document.elementsFromPoint(W/2,H-3)||[]);}catch(e){}
     for(var i=0;i<st.length;i++){
       var n=st[i];if(el.contains(n))continue;
-      var f=n;while(f&&f!==document.body&&f!==document.documentElement){if(getComputedStyle(f).position==='fixed')break;f=f.parentElement;}
+      var f=n,fx=null;while(f&&f!==document.body&&f!==document.documentElement){var ps=getComputedStyle(f).position;if(ps==='fixed'){fx=f;break;}if(ps==='sticky'||ps==='absolute'){var ra=f.getBoundingClientRect();if(ra.bottom>=H-2&&ra.height>=8&&ra.height<=H*0.45&&ra.top>=H*0.15)break;}f=f.parentElement;}   /* 고정 막대뿐 아니라 창 안에 붙은 하단 버튼줄(sticky·absolute)도 피한다 */
       if(!f||f===document.body||f===document.documentElement||seen.indexOf(f)>=0)continue;seen.push(f);
       var r=f.getBoundingClientRect();
       if(r.bottom<H-2||r.height<8||r.top<H*0.15)continue;   /* 화면 대부분을 차지하는 고정 영역(본문 틀·전체 창)은 건너뜀 */
-      if(r.height>H*0.45){away=true;break;}
+      if(r.height>H*0.45){if(fx){away=true;break;}continue;}
       lift=Math.max(lift,Math.round(H-r.top));
     }
     el.style.setProperty('--mjn-lift',lift+'px');
@@ -413,6 +434,7 @@
     document.addEventListener('visibilitychange',soon);
     if(window.MutationObserver)new MutationObserver(function(ms){for(var i=0;i<ms.length;i++){if(el&&el.contains(ms[i].target))continue;soon();return;}}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden','style']});
     window.addEventListener('resize',soon);
+    document.addEventListener('transitionend',function(e){if(!el||!el.contains(e.target))soon();},true);document.addEventListener('animationend',soon,true);   /* 서서히 나타나는 팝업은 다 나타난 뒤 한 번 더 확인 */
     refresh();
   }
   if(document.body)start();else document.addEventListener('DOMContentLoaded',start);
