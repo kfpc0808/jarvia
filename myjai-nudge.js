@@ -172,11 +172,13 @@
         Q('🧮','연금저축 세액공제 계산','연봉 6천만 원 직장인이 연금저축·IRP에 900만 원 넣으면 세금을 얼마 돌려받는지 계산해 줘')]}]};
     },
     /* 계산기(전문가용) 첫 화면(calculators/) */
-    'calc-pro':function(){
-      return{key:'calc-pro',tabs:[{label:'전문가용 계산기',qs:[
-        Q('🏢','가지급금 인정이자 계산','법인 대표 가지급금 3억의 인정이자를 계산하고 정리 방법까지 알려 줘'),
-        Q('🏢','급여와 배당 세금 비교','법인 대표가 1억을 급여로 받을 때와 배당으로 받을 때 세금을 비교해 줘'),
-        Q('🏢','임원 퇴직금 한도 계산','연봉 1억 5천, 근속 15년 대표의 임원 퇴직금 한도를 계산해 줘')]}]};
+    'calc-pro':function(){   /* ★ 계산기 목록 화면은 질문 대신 「계산기마다 MyJai 질문이 있다」는 안내만 */
+      return{key:'calc-pro',info:{t:'계산기마다 MyJai 추천 질문이 있어요',h:'계산기를 열면 MyJai 질문이 나와요',
+        body:'계산기를 하나 열면, 그 계산기로 상담 때 가장 많이 하는 사례 4가지(계산·비교·고객 카톡·제안서)가 바로 펼쳐집니다. 고르고 「MyJai로 묻기」를 누르면 필요한 숫자는 MyJai가 하나씩 물어보고 계산 과정·놓치기 쉬운 점까지 정리해 드려요.',
+        ex:[['🧮','상속세 계산기를 열면','「재산 20억·배우자와 자녀 둘 상속세」, 「배우자공제 최대로 받을 때 비교」 같은 질문이 나와요'],
+            ['🏢','가지급금 계산기를 열면','「가지급금 3억 인정이자」, 「급여·배당·퇴직금 정리 방법 비교」, 「대표님 설득 첫마디」가 나와요'],
+            ['🌅','연금 계산기를 열면','「고객 연금설계」, 「납입액별 연금 비교」, 「5년 늦게 시작할 때 차이」가 나와요']]},
+        tabs:[{label:'계산기',qs:[Q('🧮','계산기마다 MyJai 추천 질문이 있어요','')]}]};
     },
     /* 계산기 각 화면 — 화면 제목(예: 증여세계산기)의 분야를 가려, 그 분야에서 상담 때 가장 많이 계산하는 사례 3개를 띄운다(분야를 못 찾으면 공통 질문) */
     'calc-each':function(){
@@ -184,14 +186,14 @@
       var fn=location.pathname.split('/').pop();try{fn=decodeURIComponent(fn);}catch(e){}if(fn&&!/\.html$/.test(fn))fn+='.html';   /* 확장자 없는 주소(/calculators/xxx)도 같은 파일로 본다 */
       if(!calcData())return null;var CALC_CATS=window.MJN_CALC_CATS||[];
       var key='calc-'+location.pathname.split('/').pop(),cat=null,byf=window.MJN_CALC_BY_FILE[fn];
-      if(byf)return{key:key,tabs:[{label:nm,title:nm,qs:byf.map(function(x){
+      if(byf)return{key:key,detail:true,tabs:[{label:nm,title:nm,qs:byf.map(function(x){
         var s=x[0]==='c'?'자비아 「'+nm+'」로 '+x[4]+'. 필요한 숫자는 고객 이름부터 하나씩 물어봐 주고, 계산 과정과 공제·세율 근거, 고객에게 설명할 말, 놓치기 쉬운 점까지 정리해 줘'
           :x[0]==='t'?x[4]+'. 자비아 「'+nm+'」 주제로, 고객 상황(이름·나이·가족)부터 물어봐 주고 고객에게 실제로 쓸 수 있는 말투로 써 줘'
           :x[4]+'. 자비아 「'+nm+'」 결과에서 이어서, 필요한 정보는 하나씩 물어봐 줘';
         return Q(x[1],x[2],s,x[3]);})}]};
       for(var i=0;i<CALC_CATS.length;i++){if(CALC_CATS[i][0].test(nm)){cat=CALC_CATS[i];break;}}
       var ask=function(c){return'자비아 「'+nm+'」로 '+c+' 도와줘. 필요한 정보는 고객 이름부터 하나씩 물어보고, 계산 결과와 고객에게 설명할 말, 놓치기 쉬운 점까지 정리해 줘';};
-      if(cat)return{key:key,tabs:[{label:nm,title:nm,qs:cat[1].map(function(x){return Q(x[0],x[1],ask(x[2]||x[1]));})}]};
+      if(cat)return{key:key,detail:true,tabs:[{label:nm,title:nm,qs:cat[1].map(function(x){return Q(x[0],x[1],ask(x[2]||x[1]));})}]};
       return{key:key,tabs:[{label:nm,title:nm,qs:[
         Q('🧮',nm+' MyJai로 계산·설명','자비아 「'+nm+'」로 계산해 줘. 필요한 숫자는 하나씩 물어보고, 결과를 고객에게 설명할 말과 놓치기 쉬운 점·줄일 방법까지 정리해 줘'),
         Q('✉️','결과로 고객 카톡 쓰기','「'+nm+'」 계산 결과를 고객에게 설명하는 카톡 문구 써 줘. 결과 숫자는 내가 알려 줄게'),
@@ -373,9 +375,21 @@
   }
   function render(){
     var t=data.tabs[tab]||data.tabs[0],q=t.qs[qi]||t.qs[0],multi=data.tabs.length>1,nm=LS.get('jv_mjn_nm')||'';
+    if(data.info){var I=data.info;   /* 안내만 하는 바(묻기 없음) */
+      el.innerHTML='<div class="mjn-b"><div class="mjn-mk" aria-hidden="true">MJ<i>✦</i></div>'
+        +'<button type="button" class="mjn-t" data-open aria-label="안내 보기"><b><span class="lb">MyJai 안내</span> ▾</b><span>'+esc(I.t)+'</span></button>'
+        +'<button type="button" class="mjn-go" data-open>알아보기 ›</button><button type="button" class="mjn-x" data-x aria-label="오늘 이 화면에서 닫기">✕</button></div>'
+        +'<div class="mjn-p"><div class="mjn-gr" data-close aria-hidden="true"></div>'
+        +'<div class="mjn-ph"><div class="mjn-mk" aria-hidden="true">MJ<i>✦</i></div><div class="h"><small>'+(nm?esc(nm)+', ':'')+'알아 두세요</small><strong>'+esc(I.h)+'</strong></div><button type="button" class="mjn-x" data-close aria-label="접기">✕</button></div>'
+        +'<div class="mjn-cp" style="margin:0 0 12px">'+esc(I.body)+'</div>'
+        +'<div class="mjn-qs">'+I.ex.map(function(x){return'<div class="mjn-q" style="cursor:default"><span class="qi" aria-hidden="true">'+esc(x[0])+'</span><span class="qt">'+esc(x[1])+'<span class="qd">'+esc(x[2])+'</span></span></div>';}).join('')+'</div>'
+        +'<button type="button" class="mjn-pgo" data-close>계산기 고르러 가기 ›</button>'
+        +'<div class="mjn-pf"><a href="/myjai.html" target="_blank" rel="noopener">처음이라면 MyJai 연결하기 ›</a><a data-off>이 안내 끄기</a></div></div>';
+      return;}
     el.innerHTML='<div class="mjn-b"><div class="mjn-mk" aria-hidden="true">MJ<i>✦</i></div>'
       +'<button type="button" class="mjn-t" data-open aria-label="질문 더 보기"><b><span class="lb">MyJai 추천 질문</span>'+(multi?' <em>'+esc(t.label.split(' · ')[0])+' 카드</em>':'')+' ▾</b><span>「'+esc(q.t)+'」</span></button>'
-      +'<button type="button" class="mjn-go" data-ask><span class="gl">'+(conn()?'MyJai로 ':'연결하고 ')+'</span>묻기 ›</button><button type="button" class="mjn-x" data-x aria-label="오늘 이 화면에서 닫기">✕</button></div>'
+      +(data.detail?'<button type="button" class="mjn-go" data-open>질문 보기 ›</button>'   /* 상세 화면: 바로 묻지 않고 질문 창부터 */
+        :'<button type="button" class="mjn-go" data-ask><span class="gl">'+(conn()?'MyJai로 ':'연결하고 ')+'</span>묻기 ›</button>')+'<button type="button" class="mjn-x" data-x aria-label="오늘 이 화면에서 닫기">✕</button></div>'
       +'<div class="mjn-p"><div class="mjn-gr" data-close aria-hidden="true"></div>'
       +'<div class="mjn-ph"><div class="mjn-mk" aria-hidden="true">MJ<i>✦</i></div><div class="h"><small>'+(nm?esc(nm)+', ':'')+'MyJai에게 이렇게 물어보세요</small><strong>무엇을 도와드릴까요?</strong></div><button type="button" class="mjn-x" data-close aria-label="접기">✕</button></div>'
       +(multi?'<div class="mjn-tabs" role="tablist">'+data.tabs.map(function(x,i){return'<button type="button" role="tab" aria-selected="'+(i===tab)+'" class="mjn-tab'+(i===tab?' on':'')+'" data-tab="'+i+'">'+esc(x.label)+'</button>';}).join('')+'</div>':'')
@@ -439,6 +453,7 @@
     data=d;curKey=d.key;el.classList.toggle('top',d.pos==='top');
     qi=0;tab=on<0?0:on;pageOn=on;                      /* 화면에서 카드를 바꾸면 질문도 그 카드로 */
     render();if(wasOpen&&!fresh)el.classList.add('open');place();
+    if(fresh&&d.detail&&LS.get('jv_mjn_auto_'+d.key)!==today()){LS.set('jv_mjn_auto_'+d.key,today());el.classList.add('open');}   /* 그날 처음 들어오면 질문 창을 펼쳐서 */
     if(fresh){el.classList.remove('on');clearTimeout(showT);showT=setTimeout(function(){if(data&&data.key===d.key)el.classList.add('on');},d.delay||1000);}
   }
   var tm=null;function soon(){if(tm)return;tm=setTimeout(function(){tm=null;refresh();},200);}   /* 계속 바뀌는 화면에서도 0.2초마다 한 번은 확인 */
