@@ -210,15 +210,15 @@
       var fn=location.pathname.split('/').pop();try{fn=decodeURIComponent(fn);}catch(e){}if(fn&&!/\.html$/.test(fn))fn+='.html';   /* 확장자 없는 주소(/calculators/xxx)도 같은 파일로 본다 */
       if(!calcData())return null;var CALC_CATS=window.MJN_CALC_CATS||[];
       var key='calc-'+location.pathname.split('/').pop(),cat=null,byf=window.MJN_CALC_BY_FILE[fn];
-      if(byf)return{key:key,detail:true,tabs:[{label:nm,title:nm,qs:byf.map(function(x){
+      if(byf)return{key:key,detail:true,autoAlways:true,tabs:[{label:nm,title:nm,qs:byf.map(function(x){
         var s=x[0]==='c'?'자비아 「'+nm+'」로 '+x[4]+'. 필요한 숫자는 고객 이름부터 하나씩 물어봐 주고, 계산 과정과 공제·세율 근거, 고객에게 설명할 말, 놓치기 쉬운 점까지 정리해 줘'
           :x[0]==='t'?x[4]+'. 자비아 「'+nm+'」 주제로, 고객 상황(이름·나이·가족)부터 물어봐 주고 고객에게 실제로 쓸 수 있는 말투로 써 줘'
           :x[4]+'. 자비아 「'+nm+'」 결과에서 이어서, 필요한 정보는 하나씩 물어봐 줘';
         return Q(x[1],x[2],s,x[3]);})}]};
       for(var i=0;i<CALC_CATS.length;i++){if(CALC_CATS[i][0].test(nm)){cat=CALC_CATS[i];break;}}
       var ask=function(c){return'자비아 「'+nm+'」로 '+c+' 도와줘. 필요한 정보는 고객 이름부터 하나씩 물어보고, 계산 결과와 고객에게 설명할 말, 놓치기 쉬운 점까지 정리해 줘';};
-      if(cat)return{key:key,detail:true,tabs:[{label:nm,title:nm,qs:cat[1].map(function(x){return Q(x[0],x[1],ask(x[2]||x[1]));})}]};
-      return{key:key,tabs:[{label:nm,title:nm,qs:[
+      if(cat)return{key:key,detail:true,autoAlways:true,tabs:[{label:nm,title:nm,qs:cat[1].map(function(x){return Q(x[0],x[1],ask(x[2]||x[1]));})}]};
+      return{key:key,autoAlways:true,tabs:[{label:nm,title:nm,qs:[
         Q('🧮',nm+' MyJai로 계산·설명','자비아 「'+nm+'」로 계산해 줘. 필요한 숫자는 하나씩 물어보고, 결과를 고객에게 설명할 말과 놓치기 쉬운 점·줄일 방법까지 정리해 줘'),
         Q('✉️','결과로 고객 카톡 쓰기','「'+nm+'」 계산 결과를 고객에게 설명하는 카톡 문구 써 줘. 결과 숫자는 내가 알려 줄게'),
         Q('🧭','함께 볼 계산기 추천','「'+nm+'」와 함께 고객 상담에 쓰면 좋은 자비아 계산기와 보는 순서를 추천해 줘')]}]};
@@ -324,7 +324,7 @@
       if(nt){sig.push('생일·상령일');qs.push(Q('🎂','오늘 생일·상령일 고객 챙기기','오늘 생일이나 상령일인 고객을 정리하고 보낼 문구와 안내할 내용을 만들어 줘',pv+' — 축하 문구와 상령일 안내(보험료 오르기 전 점검)를 고객별로 만듭니다'));}
       qs.push(Q('🌅','오늘 브리핑으로 하루 시작','MyJai 시작','오늘 할 일·연락할 고객·새 자료를 한 번에 정리해 하루를 시작합니다'));
       if(qs.length<4)qs.push(Q('📞','오늘 전화할 고객 3명','오늘 전화할 고객 3명을 골라 줘','열람·요청·연락일·상령일 신호로 오늘 전화할 고객 3명과 이유를 골라 줍니다'));
-      return{key:'index-main',delay:2500,tabs:[{label:'오늘 챙길 고객',title:'오늘 챙길 고객 — '+sig.join(' · '),qs:qs.slice(0,4)}]};
+      return{key:'index-main',noAuto:true,delay:2500,tabs:[{label:'오늘 챙길 고객',title:'오늘 챙길 고객 — '+sig.join(' · '),qs:qs.slice(0,4)}]};
     }
   };
 
@@ -504,7 +504,7 @@
     qi=0;tab=on<0?0:on;pageOn=on;                      /* 화면에서 카드를 바꾸면 질문도 그 카드로 */
     if(!d.info)d.detail=true;   /* 모든 화면: 바를 누르면 질문 창부터(고른 질문만 펼쳐 설명) */
     render();if(wasOpen&&!fresh)el.classList.add('open');if(fresh)el.classList.remove('open');place();   /* 다른 화면·창으로 바뀌면 일단 접는다(자동 펼침은 아래에서) */
-    if(fresh&&d.detail&&!d.noAuto&&page!=='index'&&LS.get('jv_mjn_auto_'+d.key)!==today()){LS.set('jv_mjn_auto_'+d.key,today());el.classList.add('open');}   /* 그날 처음 들어오면 질문 창을 펼쳐서 */
+    if(fresh&&d.detail&&!d.noAuto)el.classList.add('open');   /* 콘텐츠·프로그램을 열 때마다 질문 창을 펼친다(메인 첫 화면·고객 상세는 작은 바) */   /* 그날 처음 들어오면 질문 창을 펼쳐서 */
     if(fresh){el.classList.remove('on');clearTimeout(showT);showT=setTimeout(function(){if(data&&data.key===d.key)el.classList.add('on');},d.delay||1000);}
   }
   var tm=null;function soon(){if(tm)return;tm=setTimeout(function(){tm=null;refresh();},200);}   /* 계속 바뀌는 화면에서도 0.2초마다 한 번은 확인 */
