@@ -397,7 +397,7 @@
   /* 고객 이름 칸 — 늘 빈칸에서 시작. 적은 이름은 지금 화면에서만 쓰고, 화면이 바뀌거나 묻고 나면 비운다(다른 고객 이름이 실수로 들어가지 않게) */
   var curName='';try{sessionStorage.removeItem('jv_mjn_cn');}catch(e){}
   function cname(){return curName;}
-  function nameHint(n){n=String(n||'').replace(/[「」<>]/g,'').trim();return n?'✔ 「'+esc(n)+'」 고객으로 묻습니다 — MyJai가 이 고객 정보·지난 상담을 찾아 바로 답해요':'💡 고객 이름을 적으면 MyJai가 그 고객 정보·지난 상담을 찾아 바로 답해요. 비워 두면 MyJai가 먼저 물어봐요';}
+  function nameHint(n){n=String(n||'').replace(/[「」<>]/g,'').trim();return n?'✔ 「'+esc(n)+'」 고객으로 묻습니다 — MyJai가 이 고객 정보·지난 상담을 찾아 바로 답해요':'💡 고객 이름을 적으면 MyJai가 그 고객 정보·지난 상담을 찾아 바로 답해요. 비워 두면 MyJai가 먼저 물어봐요. 목록에 없는 이름이면 먼저 알려 드려요';}
   function withName(q){var n=data&&data.cust?'':String(cname()).replace(/[「」<>]/g,'').trim();if(!n)return q;
     var s=q.s.replace('필요한 숫자는 고객 이름부터 하나씩 물어봐 주고','필요한 숫자는 하나씩 물어봐 주고').replace('고객 상황(이름·나이·가족)부터','고객 상황(나이·가족)부터').replace('필요한 정보는 고객 이름부터 하나씩 물어보고','필요한 정보는 하나씩 물어보고');
     return{ic:q.ic,t:q.t,d:q.d,s:'「'+n+'」 고객 건이야. '+s};}
