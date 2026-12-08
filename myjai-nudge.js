@@ -1,0 +1,264 @@
+/* ═══ ★ [2026-12-08] MyJai 안내 줄 (myjai-nudge.js)
+   자비아 화면 아래에 얇은 줄로 「MyJai 추천 질문」을 띄우고, 누르면 그 질문이 들어간 채로 Claude 를 연다.
+   - 화면마다 질문은 아래 ADAPTERS 에서 정한다(그날 화면 내용을 읽어 질문을 만든다).
+   - 정규회원(MyJai 이용 가능)에게만: index.html 이 localStorage jv_mjn_ok=1 (+ 호칭 jv_mjn_nm) 을 남긴다.
+     고객 브라우저에는 이 값이 없으므로 고객에게는 보이지 않는다. 고객용 링크(주소에 fc·k·c·r)로 열린 컨센서스도 건너뛴다.
+   - 같은 화면은 하루 한 번(✕ = 오늘 이 화면 그만), 「이 안내 끄기」 = 모든 화면에서 끔(jv_mjn_off=1).
+   - 화면에 넣는 방법: </body> 앞에 <script src="myjai-nudge.js" defer></script> 한 줄. ═══ */
+(function(){
+  if(window.MJN)return;
+  var CLAUDE='https://claude.ai/new?q=';
+  var LS={get:function(k){try{return localStorage.getItem(k);}catch(e){return null;}},set:function(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
+  var today=function(){return new Date(Date.now()+9*3600000).toISOString().slice(0,10);};
+  var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
+  var $=function(s,r){return(r||document).querySelector(s);};
+  var vis=function(n){if(!n)return false;if(n.classList&&n.classList.contains('hidden'))return false;var r=n.getBoundingClientRect();return r.width>0&&r.height>0;};
+  var txt=function(n){return n?String(n.textContent||'').replace(/\s+/g,' ').trim():'';};
+  var cut=function(s,n){s=String(s||'');return s.length>n?s.slice(0,n)+'…':s;};
+  var Q=function(ic,t,s){return{ic:ic,t:t,s:s||t};};
+  var qp=function(k){try{return new URLSearchParams(location.search).get(k);}catch(e){return null;}};
+
+  /* ── 화면별 질문 (key: 하루 한 번 판정 단위 · delay: 내용이 나온 뒤 기다리는 시간) ── */
+  var ADAPTERS={
+    /* 오늘의 영업주제 — 카드 2장(직업·연령). 지금 펼친 카드를 따라 질문이 바뀌고, 펼친 창에서 두 카드를 고를 수 있다 */
+    salestalk:function(){
+      var pk=[].slice.call(document.querySelectorAll('#pick .pk'));if(!pk.length||!vis($('#dayPane')))return null;
+      return{key:'salestalk',tabs:pk.map(function(b){
+        var k=b.getAttribute('data-s')==='age'?'age':'job',kn=k==='age'?'연령':'직업';
+        var seg=txt($('.k',b)).split('·').slice(1).join('·').trim(),title=txt($('.t',b)),who=seg+' 고객';
+        var base='오늘 '+kn+' 영업주제(「'+title+'」)로 ';
+        return{label:kn+' · '+seg,title:title,on:b.classList.contains('on'),qs:[
+          Q('💬',seg+' 고객 첫마디·예상 질문 만들기',base+who+'에게 쓸 첫마디와 예상 질문 3개 만들어 줘'),
+          Q('✉️',seg+' 고객에게 보낼 카톡 문구 쓰기',base+who+'에게 보낼 카톡 문구 써 줘'),
+          Q('🎯',seg+' 고객 상담 연습하기',base+who+' 상담 연습해 보자')]};
+      })};
+    },
+    /* 세무예규·판례 영업주제 — 연 주제 제목을 읽는다(목록 화면이면 최신 주제로 묻는다) */
+    taxtopic:function(){
+      var v=$('#vTitle'),title=vis(v)?txt(v):'';
+      var base=title?'세무예규 영업주제(「'+title+'」)':'최신 세무예규·판례 영업주제';
+      return{key:'taxtopic',tabs:[{label:'세무예규',title:title,qs:[
+        Q('💬','대표님께 1분 설명하는 화법 만들기',base+'를 법인 대표님께 1분 안에 설명하는 화법 만들어 줘'),
+        Q('✉️','고객에게 보낼 1분 점검 카톡 만들기',base+'로 고객에게 보낼 1분 점검 카톡 만들어 줘'),
+        Q('🎯','이 주제로 대표님 상담 연습하기',base+'로 법인 대표님 상담 연습해 보자')]}]};
+    },
+    /* 데일리 리포트(컨설턴트용) — 조금 읽은 뒤 */
+    'dr-viewer':function(){
+      var title=cut(txt($('h1')||$('h2')),60);if(!title)return null;
+      var base='오늘 데일리 리포트(「'+title+'」)';
+      return{key:'dr-viewer',delay:3000,tabs:[{label:'데일리 리포트',title:title,qs:[
+        Q('📝','핵심 3줄 요약하고 연락할 고객 고르기',base+' 핵심 3줄로 요약하고, 이 내용으로 연락할 만한 고객 골라 줘'),
+        Q('💬','이 내용으로 고객 첫마디 만들기',base+' 내용으로 고객에게 꺼낼 첫마디와 예상 질문 만들어 줘'),
+        Q('🧮','관련 계산 해 보기',base+'와 관련해 고객 상담에 쓸 계산을 자비아 계산기로 해 줘')]}]};
+    },
+    /* 모닝 컨센서스 — 회원 화면에서만(고객 링크 fc·k·c·r 로 열리면 건너뜀) */
+    consensus:function(){
+      if(qp('fc')||qp('k')||qp('c')||qp('r'))return null;
+      return{key:'consensus',delay:2000,tabs:[{label:'모닝 컨센서스',qs:[
+        Q('📝','고객에게 쉽게 설명하는 3줄 만들기','오늘 모닝 컨센서스를 고객에게 쉽게 설명하는 3줄로 정리해 줘'),
+        Q('✉️','컨센서스 링크 보낼 카톡 만들기','오늘 모닝 컨센서스 링크를 고객에게 보낼 카톡 만들어 줘'),
+        Q('💬','고객 질문에 답하는 법 준비하기','오늘 모닝 컨센서스를 본 고객이 「지금 어떻게 해야 해요?」라고 물으면 어떻게 답할지 정리해 줘')]}]};
+    },
+    /* 상담용 통계 */
+    stats:function(){
+      return{key:'stats',tabs:[{label:'상담용 통계',qs:[
+        Q('💬','통계로 노후 상담 첫마디 만들기','상담용 통계 「고령화와 1인 가구」로 50대 고객 노후 상담 첫마디 만들어 줘'),
+        Q('🔎','보장 점검 상담에 쓸 통계 고르기','보장 점검 상담에 바로 쓸 상담용 통계 카드 3개 골라서 쓰는 법 알려 줘'),
+        Q('✉️','통계 카드 보낼 카톡 쓰기','상담용 통계 카드를 고객에게 보낼 카톡 문구 써 줘')]}]};
+    },
+    /* 금융경제통계 */
+    snapshot:function(){
+      return{key:'snapshot',tabs:[{label:'금융경제통계',qs:[
+        Q('📝','금리·물가 흐름 3줄 정리','요즘 금리·물가 흐름을 고객 상담용 3줄로 정리해 줘'),
+        Q('💬','예금 고객에게 노후 이야기 꺼내기','요즘 금리 흐름으로 예금만 하는 고객에게 노후 준비 이야기를 꺼내는 첫마디 만들어 줘'),
+        Q('✉️','고객에게 보낼 경제 안부 쓰기','요즘 금리·물가 흐름을 담은 고객 안부 카톡 문구 써 줘')]}]};
+    },
+    /* 이너서클 브리핑 */
+    'inner-brief':function(){
+      return{key:'inner-brief',tabs:[{label:'이너서클',qs:[
+        Q('📝','이번 주 이너서클 리포트 요약','이번 주 이너서클 리포트 요약하고, 법인 대표님께 쓸 포인트 짚어 줘'),
+        Q('💬','법인 대표님 상담 첫마디 만들기','이번 주 Tax Master·법인Master 내용으로 법인 대표님 상담 첫마디 만들어 줘'),
+        Q('🤝','진행 중인 전문가 상담 보기','진행 중인 이너서클 전문가 상담 현황 보여 줘')]}]};
+    },
+    /* 업무일지 */
+    worklog:function(){
+      return{key:'worklog',tabs:[{label:'업무일지',qs:[
+        Q('📝','오늘 상담 내용 업무일지에 정리','오늘 상담한 내용을 업무일지에 정리해 줘'),
+        Q('📅','이번 주 다음 할 일 모아 보기','업무일지에서 이번 주 다음 할 일 모아서 보여 줘'),
+        Q('🏢','법인 상담 기록 남기기','방금 끝난 법인 상담 내용을 업무일지에 남겨 줘')]}]};
+    },
+    /* 문자 발송 */
+    message:function(){
+      return{key:'message',tabs:[{label:'문자 발송',qs:[
+        Q('✉️','연말 안부 문구 그룹별 3가지','연말 안부 문구를 고객 그룹별(법인 대표·직장인·은퇴자)로 3가지 써 줘'),
+        Q('🎂','이번 주 생일 고객 축하 문구','이번 주 생일 고객 찾아서 보낼 축하 문구 써 줘'),
+        Q('⏰','상령일 앞둔 고객 안내 문구','이번 달 상령일 고객 찾아서 청약 마감 전에 보낼 안내 문구 써 줘')]}]};
+    },
+    /* 정부지원사업 조회 */
+    'biz-support':function(){
+      return{key:'biz-support',tabs:[{label:'정부지원사업',qs:[
+        Q('🔎','고객사에 맞는 지원사업 찾기','제조업 고객사가 지금 신청할 만한 정부 지원사업 찾아 줘'),
+        Q('🏢','회사 재무와 지원사업 함께 보기','고객 회사 감사보고서를 보고 맞는 지원사업까지 함께 정리해 줘'),
+        Q('✉️','대표님께 보낼 지원사업 안내 쓰기','고객사 대표님께 보낼 정부 지원사업 안내 카톡 문구 써 줘')]}]};
+    },
+    /* AI 제안서 */
+    jebanseo_doc:function(){
+      return{key:'jebanseo_doc',tabs:[{label:'AI 제안서',qs:[
+        Q('📄','신혼부부 연금 제안서 만들기','연금저축 세액공제 주제로 30대 신혼부부용 제안서 만들어 줘'),
+        Q('📄','고객 골라 상속 대비 제안서 만들기','내 고객 중 한 명을 골라 상속 대비 제안서 만들어 줘'),
+        Q('❓','제안서 전에 필요한 정보 확인','제안서를 만들기 전에 고객에게 확인할 정보가 뭔지 알려 줘')]}]};
+    },
+    /* 고객 입력 · AI 비서 · 고객 현황 (fc.html?open=voice|ai|map 으로 열릴 때만) */
+    fc:function(){
+      var o=qp('open');
+      if(o==='voice')return{key:'fc-voice',tabs:[{label:'고객 입력',qs:[
+        Q('🗣️','방금 만난 고객 말로 등록하기','방금 만난 고객 등록해 줘 — 이름, 나이, 직업, 관심사 순서로 물어봐 줘'),
+        Q('👥','이름만 여러 명 한 번에 등록','고객 이름만 여러 명 한 번에 등록하고 싶어'),
+        Q('📝','상담 내용 고객 메모로 남기기','방금 통화한 고객 상담 내용을 정리해서 고객 메모로 남겨 줘')]}]};
+      if(o==='ai')return{key:'fc-ai',tabs:[{label:'AI 비서 → MyJai',qs:[
+        Q('🌅','MyJai 시작','MyJai 시작'),
+        Q('📞','오늘 전화할 고객 3명 고르기','오늘 전화할 고객 3명 골라 줘'),
+        Q('🧠','지난 상담 이야기 정리','지난번 상담한 고객 이야기 정리해 줘')]}]};
+      if(o==='map')return{key:'fc-map',tabs:[{label:'고객 현황',qs:[
+        Q('⏰','연락할 때가 지난 고객 찾기','연락 예정일이 지난 고객 찾아 줘'),
+        Q('📅','다음 달 상령일 고객 미리 보기','다음 달 상령일 고객 미리 보여 줘'),
+        Q('🔎','관심 항목별로 고객 나누기','내 고객을 관심 항목별로 나눠서 보여 줘')]}]};
+      return null;
+    },
+    /* 메인 화면 — 창(모달)으로 열리는 것만: 고객 반응 · 고객 생일·상령일 · 콘텐츠 상세. 창을 닫으면 줄도 사라진다 */
+    index:function(){
+      if(vis($('#mdl-jv-signal')))return{key:'index-signal',tabs:[{label:'고객 반응',qs:[
+        Q('📞','열어 본 고객과 연락 순서 정하기','어제 리포트 열어 본 고객 누구야? 오늘 연락할 순서 정해 줘'),
+        Q('📥','들어온 고객 요청 정리','최근 고객 요청 들어온 거 정리해 줘'),
+        Q('✉️','자료를 여러 번 본 고객 안부 쓰기','자료를 여러 번 열어 본 고객에게 보낼 안부 문구 써 줘')]}]};
+      if(vis($('#mdl-fcc-quick')))return{key:'index-fcc',tabs:[{label:'생일·상령일',qs:[
+        Q('⏰','이번 달 상령일과 청약 마감','이번 달 상령일 고객 정리하고 청약 마감일까지 알려 줘'),
+        Q('🎂','생일 고객 축하 문구 쓰기','이번 주 생일 고객에게 보낼 축하 문구 써 줘'),
+        Q('📋','만기 다가오는 고객 정리','만기가 다가오는 고객 정리해 줘')]}]};
+      if(vis($('#mdl-detail'))){
+        var title=cut(txt($('#detail-inner h2')),60);if(!title)return null;
+        var kind=txt($('#detail-inner .jvd-badge'))||'자료',base=kind+' 「'+title+'」';
+        return{key:'index-detail',delay:3000,tabs:[{label:kind,title:title,qs:[
+          Q('📝','3줄 요약하고 보낼 고객 고르기',base+' 3줄로 요약하고 보낼 만한 고객 골라 줘'),
+          Q('✉️','고객에게 보낼 카톡 문구 쓰기',base+'로 고객에게 보낼 카톡 문구 써 줘'),
+          Q('💬','상담 첫마디와 예상 질문','이 자료('+base+')로 상담 첫마디와 예상 질문 만들어 줘')]}]};
+      }
+      return null;
+    }
+  };
+
+  var page=(location.pathname.split('/').pop()||'').replace(/\.html$/,'')||'index';
+  var ad=ADAPTERS[page];if(!ad)return;
+  if(LS.get('jv_mjn_ok')!=='1'||LS.get('jv_mjn_off')==='1')return;
+
+  var css='.mjn{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translate(-50%,150%);width:min(560px,calc(100% - 16px));z-index:10050;transition:transform .45s cubic-bezier(.2,.9,.25,1.15);font-family:inherit;word-break:keep-all;-webkit-tap-highlight-color:transparent;line-height:normal;text-align:left}'
+   +'.mjn.on{transform:translate(-50%,0)}.mjn.on.away{transform:translate(-50%,150%);pointer-events:none}'
+   +'.mjn *{box-sizing:border-box;margin:0}'
+   +'.mjn-b{position:relative;display:flex;align-items:center;gap:10px;background:linear-gradient(120deg,#16294A 0%,#1F3A66 100%);border:1px solid rgba(232,196,124,.75);border-radius:16px;padding:8px 8px 8px 9px;color:#fff;box-shadow:0 10px 28px rgba(11,21,48,.30),inset 0 1px 0 rgba(255,255,255,.08);overflow:hidden}'
+   +'.mjn-b:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(#F3D58F,#C9963F)}'
+   +'.mjn-b:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 40%,rgba(255,255,255,.16) 50%,transparent 60%);transform:translateX(-120%)}'
+   +'.mjn.on .mjn-b:after{animation:mjnSh 1.6s ease-out .6s 1}@keyframes mjnSh{to{transform:translateX(120%)}}'
+   +'.mjn-mk{position:relative;flex:none;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 30% 25%,#2A4778,#0F1E36);border:1.5px solid #E8C47C;color:#F3D58F;font-size:12px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;justify-content:center}'
+   +'.mjn-mk i{position:absolute;right:-3px;top:-3px;width:13px;height:13px;border-radius:50%;background:#E8C47C;color:#1B2F4E;font-style:normal;font-size:8px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #16294A}'
+   +'.mjn.on .mjn-b .mjn-mk{animation:mjnRing 1.6s ease-out .5s 1}@keyframes mjnRing{0%{box-shadow:0 0 0 0 rgba(232,196,124,.7)}100%{box-shadow:0 0 0 12px rgba(232,196,124,0)}}'
+   +'.mjn-t{flex:1;min-width:0;border:0;background:none;color:inherit;text-align:left;padding:0;cursor:pointer;font:inherit}'
+   +'.mjn-t b{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:#E8C47C;letter-spacing:-.01em;white-space:nowrap;overflow:hidden}'
+   +'.mjn-t b em{font-style:normal;font-size:10px;font-weight:800;color:#1B2F4E;background:#E8C47C;border-radius:6px;padding:0 5px;line-height:15px;overflow:hidden;text-overflow:ellipsis}'
+   +'.mjn-t span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;margin-top:2px;font-size:13px;font-weight:600;line-height:1.4;overflow:hidden;color:#F4F7FC}'
+   +'.mjn-go{flex:none;display:flex;align-items:center;gap:4px;border:0;border-radius:11px;background:linear-gradient(135deg,#F6DE9E,#E8C47C 55%,#D2A85A);color:#1B2F4E;font:inherit;font-size:12.5px;font-weight:800;padding:9px 11px;cursor:pointer;white-space:nowrap;box-shadow:0 2px 8px rgba(201,150,63,.35)}'
+   +'.mjn-x{flex:none;width:26px;height:26px;border:0;border-radius:50%;background:rgba(255,255,255,.07);color:#AFC0D8;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}'
+   +'.mjn-p{display:none;max-height:calc(100dvh - 24px - var(--mjn-lift,0px));overflow:auto;background:linear-gradient(170deg,#16294A 0%,#1B3157 100%);border:1px solid rgba(232,196,124,.75);border-radius:20px;padding:8px 14px 12px;color:#fff;box-shadow:0 16px 40px rgba(11,21,48,.38)}'
+   +'.mjn.open .mjn-b{display:none}.mjn.open .mjn-p{display:block;animation:mjnUp .28s ease-out}@keyframes mjnUp{from{transform:translateY(14px);opacity:.4}to{transform:none;opacity:1}}'
+   +'.mjn-gr{width:38px;height:4px;border-radius:2px;background:rgba(232,196,124,.55);margin:0 auto 10px;cursor:pointer}'
+   +'.mjn-ph{display:flex;align-items:center;gap:10px;margin-bottom:12px}.mjn-ph div.h{flex:1;min-width:0}.mjn-ph small{display:block;font-size:11px;color:#9FB0C8}.mjn-ph strong{display:block;font-size:15px;font-weight:800;color:#fff;letter-spacing:-.02em}'
+   +'.mjn-tabs{display:flex;gap:4px;background:rgba(0,0,0,.22);border-radius:12px;padding:4px;margin-bottom:10px}'
+   +'.mjn-tab{flex:1;min-width:0;border:0;background:transparent;color:#AFC0D8;border-radius:9px;padding:8px 6px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+   +'.mjn-tab.on{background:#E8C47C;color:#1B2F4E;box-shadow:0 2px 6px rgba(0,0,0,.2)}'
+   +'.mjn-tt{display:flex;gap:8px;align-items:flex-start;background:rgba(255,255,255,.05);border-radius:10px;padding:8px 10px;margin-bottom:10px;font-size:12px;color:#C9D3E3;line-height:1.5}.mjn-tt i{font-style:normal;color:#E8C47C;font-weight:800;flex:none}'
+   +'.mjn-qs{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}'
+   +'.mjn-q{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#D5DDEA;border-radius:12px;padding:9px 10px;font:inherit;font-size:13px;font-weight:600;line-height:1.4;cursor:pointer;transition:border-color .15s,background .15s}'
+   +'.mjn-q .qi{flex:none;width:28px;height:28px;border-radius:9px;background:rgba(232,196,124,.12);display:flex;align-items:center;justify-content:center;font-size:14px}'
+   +'.mjn-q .qt{flex:1;min-width:0}'
+   +'.mjn-q .ck{flex:none;width:18px;height:18px;border-radius:50%;border:1.5px solid rgba(255,255,255,.3)}'
+   +'.mjn-q.on{border-color:#E8C47C;background:rgba(232,196,124,.12);color:#fff}.mjn-q.on .ck{border-color:#E8C47C;background:#E8C47C;box-shadow:inset 0 0 0 3px #1B3157}'
+   +'.mjn-pgo{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;border:0;border-radius:13px;background:linear-gradient(135deg,#F6DE9E,#E8C47C 55%,#D2A85A);color:#1B2F4E;font:inherit;font-size:15px;font-weight:800;padding:12px;cursor:pointer;box-shadow:0 4px 14px rgba(201,150,63,.4)}'
+   +'.mjn-pf{display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-size:11.5px}.mjn-pf a{color:#9FB0C8;text-decoration:none;cursor:pointer;white-space:nowrap}'
+   +'@media(max-width:360px){.mjn-b{gap:8px}.mjn-b .mjn-mk{width:30px;height:30px;font-size:11px}.mjn-go .gl{display:none}.mjn-go{padding:9px 10px}.mjn-t span{font-size:12.5px}.mjn-tab{font-size:11.5px;padding:8px 3px}.mjn-t b .lb{display:none}}'
+   +'@media(prefers-reduced-motion:reduce){.mjn{transition:none}.mjn-p{animation:none!important}.mjn.on .mjn-b:after,.mjn.on .mjn-b .mjn-mk{animation:none}}';
+
+  var el=null,data=null,tab=0,qi=0,curKey='',showT=null,pageOn=-1;
+  function ask(q){var u=CLAUDE+encodeURIComponent('MyJai, '+q.s);var w=null;try{w=window.open(u,'_blank');}catch(e){}if(w){try{w.opener=null;}catch(e){}}else location.href=u;}
+  function build(){
+    if(el)return;
+    var st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+    el=document.createElement('div');el.className='mjn';el.setAttribute('role','region');el.setAttribute('aria-label','MyJai 추천 질문');
+    document.body.appendChild(el);
+    el.addEventListener('click',function(e){
+      var b=e.target.closest('[data-ask],[data-open],[data-close],[data-x],[data-tab],[data-q],[data-off]');if(!b||!data)return;
+      var t=data.tabs[tab]||data.tabs[0];
+      if(b.hasAttribute('data-ask')){ask(t.qs[qi]||t.qs[0]);return;}
+      if(b.hasAttribute('data-open')){el.classList.add('open');return;}
+      if(b.hasAttribute('data-close')){el.classList.remove('open');return;}
+      if(b.hasAttribute('data-x')){LS.set('jv_mjn_x_'+curKey,today());hide();return;}
+      if(b.hasAttribute('data-off')){LS.set('jv_mjn_off','1');hide();return;}
+      if(b.hasAttribute('data-tab')){tab=+b.getAttribute('data-tab');qi=0;render();el.classList.add('open');return;}
+      if(b.hasAttribute('data-q')){qi=+b.getAttribute('data-q');render();el.classList.add('open');return;}
+    });
+  }
+  function render(){
+    var t=data.tabs[tab]||data.tabs[0],q=t.qs[qi]||t.qs[0],multi=data.tabs.length>1,nm=LS.get('jv_mjn_nm')||'';
+    el.innerHTML='<div class="mjn-b"><div class="mjn-mk" aria-hidden="true">MJ<i>✦</i></div>'
+      +'<button type="button" class="mjn-t" data-open aria-label="질문 더 보기"><b><span class="lb">MyJai 추천 질문</span>'+(multi?' <em>'+esc(t.label.split(' · ')[0])+' 카드</em>':'')+' ▾</b><span>「'+esc(q.t)+'」</span></button>'
+      +'<button type="button" class="mjn-go" data-ask><span class="gl">MyJai로 </span>묻기 ›</button><button type="button" class="mjn-x" data-x aria-label="오늘 이 화면에서 닫기">✕</button></div>'
+      +'<div class="mjn-p"><div class="mjn-gr" data-close aria-hidden="true"></div>'
+      +'<div class="mjn-ph"><div class="mjn-mk" aria-hidden="true">MJ<i>✦</i></div><div class="h"><small>'+(nm?esc(nm)+', ':'')+'MyJai에게 이렇게 물어보세요</small><strong>무엇을 도와드릴까요?</strong></div><button type="button" class="mjn-x" data-close aria-label="접기">✕</button></div>'
+      +(multi?'<div class="mjn-tabs" role="tablist">'+data.tabs.map(function(x,i){return'<button type="button" role="tab" aria-selected="'+(i===tab)+'" class="mjn-tab'+(i===tab?' on':'')+'" data-tab="'+i+'">'+esc(x.label)+'</button>';}).join('')+'</div>':'')
+      +(t.title?'<div class="mjn-tt"><i>“</i><span>'+esc(t.title)+'</span></div>':'')
+      +'<div class="mjn-qs">'+t.qs.map(function(x,i){return'<button type="button" class="mjn-q'+(i===qi?' on':'')+'" data-q="'+i+'" aria-pressed="'+(i===qi)+'"><span class="qi" aria-hidden="true">'+esc(x.ic||'💬')+'</span><span class="qt">'+esc(x.t)+'</span><span class="ck" aria-hidden="true"></span></button>';}).join('')+'</div>'
+      +'<button type="button" class="mjn-pgo" data-ask>MyJai로 묻기 ›</button>'
+      +'<div class="mjn-pf"><a href="myjai.html" target="_blank" rel="noopener">처음이라면 MyJai 연결하기 ›</a><a data-off>이 안내 끄기</a></div></div>';
+  }
+  /* 화면 아래에 고정된 막대(탭바·하단 버튼·오디오 바 등)가 있으면 그 위로 올리고,
+     아래에서 올라온 시트(보내기 창 등)가 열려 있으면 잠시 숨긴다. 전체를 덮는 창(모달 배경·상세 보기)은 그대로 둔다 */
+  function place(){
+    if(!el)return;
+    var H=window.innerHeight,lift=0,away=false,seen=[],st=[];
+    try{st=document.elementsFromPoint(window.innerWidth/2,H-3)||[];}catch(e){}
+    for(var i=0;i<st.length;i++){
+      var n=st[i];if(el.contains(n))continue;
+      var f=n;while(f&&f!==document.body&&f!==document.documentElement){if(getComputedStyle(f).position==='fixed')break;f=f.parentElement;}
+      if(!f||f===document.body||f===document.documentElement||seen.indexOf(f)>=0)continue;seen.push(f);
+      var r=f.getBoundingClientRect();
+      if(r.bottom<H-2||r.height<8||r.top<=10)continue;
+      if(r.height>H*0.45){away=true;break;}
+      lift=Math.max(lift,Math.round(H-r.top));
+    }
+    el.style.setProperty('--mjn-lift',lift+'px');
+    el.style.bottom=lift?'calc('+(lift+8)+'px + env(safe-area-inset-bottom))':'';
+    el.classList.toggle('away',away);
+  }
+  function hide(){clearTimeout(showT);if(el)el.classList.remove('on','open');data=null;curKey='';pageOn=-1;}
+  var sig=function(x){return x.key+'|'+x.tabs.map(function(y){return y.label+'/'+(y.title||'');}).join('|');};
+  function refresh(){
+    if(LS.get('jv_mjn_off')==='1'){hide();return;}
+    var d=null;try{d=ad();}catch(e){d=null;}
+    if(!d||!d.tabs||!d.tabs.length||LS.get('jv_mjn_x_'+d.key)===today()){if(data)hide();return;}
+    var on=-1;d.tabs.forEach(function(x,i){if(x.on)on=i;});
+    var same=!!data&&sig(data)===sig(d);
+    if(same&&on===pageOn){place();return;}             /* 바뀐 것 없음(창 안에서 고른 탭은 그대로 둔다) */
+    build();
+    var fresh=d.key!==curKey,wasOpen=el.classList.contains('open');
+    data=d;curKey=d.key;
+    qi=0;tab=on<0?0:on;pageOn=on;                      /* 화면에서 카드를 바꾸면 질문도 그 카드로 */
+    render();if(wasOpen&&!fresh)el.classList.add('open');place();
+    if(fresh){el.classList.remove('on');clearTimeout(showT);showT=setTimeout(function(){if(data&&data.key===d.key)el.classList.add('on');},d.delay||1000);}
+  }
+  var tm=null;function soon(){if(tm)return;tm=setTimeout(function(){tm=null;refresh();},200);}   /* 계속 바뀌는 화면에서도 0.2초마다 한 번은 확인 */
+  function start(){
+    if(window.MutationObserver)new MutationObserver(function(ms){for(var i=0;i<ms.length;i++){if(el&&el.contains(ms[i].target))continue;soon();return;}}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden','style']});
+    window.addEventListener('resize',soon);
+    refresh();
+  }
+  if(document.body)start();else document.addEventListener('DOMContentLoaded',start);
+  window.MJN={refresh:refresh};
+})();
