@@ -3,7 +3,7 @@
    - 화면마다 질문은 아래 ADAPTERS 에서 정한다(그날 화면 내용을 읽어 질문을 만든다).
    - 정규회원(MyJai 이용 가능)에게만: index.html 이 localStorage jv_mjn_ok=1 (+ 호칭 jv_mjn_nm) 을 남긴다.
      고객 브라우저에는 이 값이 없으므로 고객에게는 보이지 않는다. 고객용 링크(주소에 fc·k·c·r)로 열린 컨센서스도 건너뛴다.
-   - 같은 화면은 하루 한 번(✕ = 오늘 이 화면 그만), 「이 안내 끄기」 = 모든 화면에서 끔(jv_mjn_off=1).
+   - ✕ = 지금만 닫기(화면에 다시 들어오면 다시 보임), 창 아래 「오늘 이 화면 안 보기」 = 오늘 그 화면에서만 숨김(jv_mjn_t_화면=날짜).
    - 화면에 넣는 방법: </body> 앞에 <script src="myjai-nudge.js" defer></script> 한 줄. ═══ */
 (function(){
   if(window.MJN)return;
@@ -313,7 +313,7 @@
 
   var page=/\/calculators\/quick(\.html)?$/.test(location.pathname)?'calc-quick':/\/calculators\/(index\.html)?$/.test(location.pathname)?'calc-pro':/\/calculators\/(guide|admin)(\.html)?$/.test(location.pathname)?'':/\/calculators\/[^\/]+$/.test(location.pathname)?'calc-each':/^\/@/.test(location.pathname)?'fc':((location.pathname.split('/').pop()||'').replace(/\.html$/,'')||'index');   /* /@아이디 주소는 고객 채널(fc.html) */
   var ad=ADAPTERS[page];if(!ad)return;
-  if(LS.get('jv_mjn_ok')!=='1'||LS.get('jv_mjn_off')==='1')return;
+  if(LS.get('jv_mjn_ok')!=='1')return;   /* 예전 「이 안내 끄기」(jv_mjn_off)는 다시 켤 길이 없어 없앴다 — 「오늘 안 보기」로 바꿈 */
 
   var css='.mjn{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translate(-50%,150%);width:min(560px,calc(100% - 16px));z-index:10050;transition:transform .45s cubic-bezier(.2,.9,.25,1.15);font-family:inherit;word-break:keep-all;-webkit-tap-highlight-color:transparent;line-height:normal;text-align:left}'
    +'.mjn.top{bottom:auto;top:calc(10px + env(safe-area-inset-top));transform:translate(-50%,-150%)}.mjn.top.on.away,.mjn.top.away{transform:translate(-50%,-150%)}'
@@ -383,13 +383,13 @@
     el=document.createElement('div');el.className='mjn';el.setAttribute('role','region');el.setAttribute('aria-label','MyJai 추천 질문');
     document.body.appendChild(el);
     el.addEventListener('click',function(e){
-      var b=e.target.closest('[data-ask],[data-open],[data-close],[data-x],[data-tab],[data-q],[data-off]');if(!b||!data)return;
+      var b=e.target.closest('[data-ask],[data-open],[data-close],[data-x],[data-tab],[data-q],[data-today]');if(!b||!data)return;
       var t=data.tabs[tab]||data.tabs[0];
       if(b.hasAttribute('data-ask')){ask(t.qs[qi]||t.qs[0]);return;}
       if(b.hasAttribute('data-open')){el.classList.add('open');return;}
       if(b.hasAttribute('data-close')){el.classList.remove('open');return;}
-      if(b.hasAttribute('data-x')){LS.set('jv_mjn_x_'+curKey,today());hide();return;}
-      if(b.hasAttribute('data-off')){LS.set('jv_mjn_off','1');hide();return;}
+      if(b.hasAttribute('data-x')){skipKey=curKey;hide();return;}   /* 지금만 닫기 — 화면을 다시 열면 다시 나온다 */
+      if(b.hasAttribute('data-today')){LS.set('jv_mjn_t_'+curKey,today());hide();return;}   /* 오늘 이 화면에서만 숨김 */
       if(b.hasAttribute('data-tab')){tab=+b.getAttribute('data-tab');qi=0;render();el.classList.add('open');return;}
       if(b.hasAttribute('data-q')){qi=+b.getAttribute('data-q');render();el.classList.add('open');return;}
     });
@@ -399,25 +399,25 @@
     if(data.info){var I=data.info;   /* 안내만 하는 바(묻기 없음) */
       el.innerHTML='<div class="mjn-b"><div class="mjn-mk" aria-hidden="true">MJ<i>✦</i></div>'
         +'<button type="button" class="mjn-t" data-open aria-label="안내 보기"><b><span class="lb">MyJai 안내</span> ▾</b><span>'+esc(I.t)+'</span></button>'
-        +'<button type="button" class="mjn-go" data-open>알아보기 ›</button><button type="button" class="mjn-x" data-x aria-label="오늘 이 화면에서 닫기">✕</button></div>'
+        +'<button type="button" class="mjn-go" data-open>알아보기 ›</button><button type="button" class="mjn-x" data-x aria-label="닫기">✕</button></div>'
         +'<div class="mjn-p"><div class="mjn-gr" data-close aria-hidden="true"></div>'
         +'<div class="mjn-ph"><div class="mjn-mk" aria-hidden="true">MJ<i>✦</i></div><div class="h"><small>'+(nm?esc(nm)+', ':'')+'알아 두세요</small><strong>'+esc(I.h)+'</strong></div><button type="button" class="mjn-x" data-close aria-label="접기">✕</button></div>'
         +'<div class="mjn-cp" style="margin:0 0 12px">'+esc(I.body)+'</div>'
         +'<div class="mjn-qs">'+I.ex.map(function(x){return'<div class="mjn-q" style="cursor:default"><span class="qi" aria-hidden="true">'+esc(x[0])+'</span><span class="qt">'+esc(x[1])+'<span class="qd">'+esc(x[2])+'</span></span></div>';}).join('')+'</div>'
         +'<button type="button" class="mjn-pgo" data-close>계산기 고르러 가기 ›</button>'
-        +'<div class="mjn-pf"><a href="/myjai.html" target="_blank" rel="noopener">처음이라면 MyJai 연결하기 ›</a><a data-off>이 안내 끄기</a></div></div>';
+        +'<div class="mjn-pf"><a href="/myjai.html" target="_blank" rel="noopener">처음이라면 MyJai 연결하기 ›</a><a data-today>오늘 이 화면 안 보기</a></div></div>';
       return;}
     el.innerHTML='<div class="mjn-b"><div class="mjn-mk" aria-hidden="true">MJ<i>✦</i></div>'
       +'<button type="button" class="mjn-t" data-open aria-label="질문 더 보기"><b><span class="lb">MyJai 추천 질문</span>'+(multi?' <em>'+esc(t.label.split(' · ')[0])+' 카드</em>':'')+' ▾</b><span>「'+esc(q.t)+'」</span></button>'
       +(data.detail?'<button type="button" class="mjn-go" data-open>질문 보기 ›</button>'   /* 상세 화면: 바로 묻지 않고 질문 창부터 */
-        :'<button type="button" class="mjn-go" data-ask><span class="gl">'+(conn()?'MyJai로 ':'연결하고 ')+'</span>묻기 ›</button>')+'<button type="button" class="mjn-x" data-x aria-label="오늘 이 화면에서 닫기">✕</button></div>'
+        :'<button type="button" class="mjn-go" data-ask><span class="gl">'+(conn()?'MyJai로 ':'연결하고 ')+'</span>묻기 ›</button>')+'<button type="button" class="mjn-x" data-x aria-label="닫기">✕</button></div>'
       +'<div class="mjn-p"><div class="mjn-gr" data-close aria-hidden="true"></div>'
       +'<div class="mjn-ph"><div class="mjn-mk" aria-hidden="true">MJ<i>✦</i></div><div class="h"><small>'+(nm?esc(nm)+', ':'')+'MyJai에게 이렇게 물어보세요</small><strong>무엇을 도와드릴까요?</strong></div><button type="button" class="mjn-x" data-close aria-label="접기">✕</button></div>'
       +(multi?'<div class="mjn-tabs" role="tablist">'+data.tabs.map(function(x,i){return'<button type="button" role="tab" aria-selected="'+(i===tab)+'" class="mjn-tab'+(i===tab?' on':'')+'" data-tab="'+i+'">'+esc(x.label)+'</button>';}).join('')+'</div>':'')
       +(t.title?'<div class="mjn-tt"><i>“</i><span>'+esc(t.title)+'</span></div>':'')
       +'<div class="mjn-qs">'+t.qs.map(function(x,i){return'<button type="button" class="mjn-q'+(i===qi?' on':'')+'" data-q="'+i+'" aria-pressed="'+(i===qi)+'"><span class="qi" aria-hidden="true">'+esc(x.ic||'💬')+'</span><span class="qt">'+esc(x.t)+(x.d?'<span class="qd">'+esc(x.d)+'</span>':'')+'</span><span class="ck" aria-hidden="true"></span></button>';}).join('')+'</div>'
       +'<button type="button" class="mjn-pgo" data-ask>'+(conn()?'MyJai로 묻기 ›':'MyJai 연결하고 묻기 ›')+'</button>'
-      +'<div class="mjn-pf"><a href="/myjai.html" target="_blank" rel="noopener">처음이라면 MyJai 연결하기 ›</a><a data-off>이 안내 끄기</a></div></div>';
+      +'<div class="mjn-pf"><a href="/myjai.html" target="_blank" rel="noopener">처음이라면 MyJai 연결하기 ›</a><a data-today>오늘 이 화면 안 보기</a></div></div>';
   }
   /* 화면 아래에 고정된 막대(탭바·하단 버튼·오디오 바 등)가 있으면 그 위로 올리고,
      아래에서 올라온 시트(보내기 창 등)가 열려 있으면 잠시 숨긴다. 전체를 덮는 창(모달 배경·상세 보기)은 그대로 둔다 */
@@ -462,10 +462,11 @@
   }
   function hide(){clearTimeout(showT);if(el)el.classList.remove('on','open');data=null;curKey='';pageOn=-1;}
   var sig=function(x){return x.key+'|'+x.tabs.map(function(y){return y.label+'/'+(y.title||'')+'/'+(y.d||'');}).join('|');};
+  var skipKey='';
   function refresh(){
-    if(LS.get('jv_mjn_off')==='1'){hide();return;}
     var d=null;try{d=ad();}catch(e){d=null;}
-    if(!d||!d.tabs||!d.tabs.length||LS.get('jv_mjn_x_'+d.key)===today()){if(data)hide();return;}
+    if(!d||!d.tabs||!d.tabs.length){skipKey='';if(data)hide();return;}   /* 그 창·화면을 벗어나면 「지금만 닫기」를 풀어 다음에 열 때 다시 보이게 */
+    if(d.key===skipKey||LS.get('jv_mjn_t_'+d.key)===today()){if(data)hide();return;}
     var on=-1;d.tabs.forEach(function(x,i){if(x.on)on=i;});
     var same=!!data&&sig(data)===sig(d);
     if(same&&on===pageOn){place();return;}             /* 바뀐 것 없음(창 안에서 고른 탭은 그대로 둔다) */
