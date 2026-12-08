@@ -26,8 +26,9 @@
       return{key:'salestalk',tabs:pk.map(function(b){
         var k=b.getAttribute('data-s')==='age'?'age':'job',kn=k==='age'?'연령':'직업';
         var seg=txt($('.k',b)).split('·').slice(1).join('·').trim(),title=txt($('.t',b)),who=seg+' 고객';
-        var base='오늘 '+kn+' 영업주제(「'+title+'」)로 ';
-        return{label:kn+' · '+seg,title:title,on:b.classList.contains('on'),qs:[
+        var dd=(($('#strip .day.on')||{}).getAttribute||function(){return'';}).call($('#strip .day.on')||{},'data-d')||'',dl=dd&&dd!==today()?(+dd.slice(5,7))+'월 '+(+dd.slice(8,10))+'일':'오늘';   /* 다른 날 카드를 보면 그 날짜로 */
+        var base=dl+' '+kn+' 영업주제(「'+title+'」)로 ';
+        return{label:kn+' · '+seg,title:title,d:dl,on:b.classList.contains('on'),qs:[
           Q('💬',seg+' 고객 첫마디·예상 질문 만들기',base+who+'에게 쓸 첫마디와 예상 질문 3개 만들어 줘'),
           Q('✉️',seg+' 고객에게 보낼 카톡 문구 쓰기',base+who+'에게 보낼 카톡 문구 써 줘'),
           Q('🎯',seg+' 고객 상담 연습하기',base+who+' 상담 연습해 보자')]};
@@ -35,7 +36,7 @@
     },
     /* 세무예규·판례 영업주제 — 연 주제 제목을 읽는다(목록 화면이면 최신 주제로 묻는다) */
     taxtopic:function(){
-      var v=$('#vTitle'),title=vis(v)?txt(v):'';
+      var v=$('#vTitle'),title=vis(v)?txt(v).replace(/^(No\.\d+|시범)\s+/,''):'';   /* 「No.22」 번호를 빼야 MyJai 가 제목으로 찾는다 */
       var base=title?'세무예규 영업주제(「'+title+'」)':'최신 세무예규·판례 영업주제';
       return{key:'taxtopic',tabs:[{label:'세무예규',title:title,qs:[
         Q('💬','대표님께 1분 설명하는 화법 만들기',base+'를 법인 대표님께 1분 안에 설명하는 화법 만들어 줘'),
@@ -45,7 +46,8 @@
     /* 데일리 리포트(컨설턴트용) — 조금 읽은 뒤 */
     'dr-viewer':function(){
       var title=cut(txt($('h1')||$('h2')),60);   /* 리포트 본문은 다른 주소의 틀(iframe) 안이라 제목을 못 읽으면 「오늘 데일리 리포트」로 묻는다 */
-      var base=title?'오늘 데일리 리포트(「'+title+'」)':'오늘 데일리 리포트';
+      var id=qp('id')||'',day=/^\d{8}$/.test(id)&&id!==today().replace(/-/g,'')?(+id.slice(4,6))+'월 '+(+id.slice(6,8))+'일':'오늘';   /* 지난 리포트를 열었으면 그 날짜로 묻는다 */
+      var base=title?day+' 데일리 리포트(「'+title+'」)':day+' 데일리 리포트';
       return{key:'dr-viewer',delay:3000,tabs:[{label:'데일리 리포트',title:title,qs:[
         Q('📝','핵심 3줄 요약하고 연락할 고객 고르기',base+' 핵심 3줄로 요약하고, 이 내용으로 연락할 만한 고객 골라 줘'),
         Q('💬','이 내용으로 고객 첫마디 만들기',base+' 내용으로 고객에게 꺼낼 첫마디와 예상 질문 만들어 줘'),
@@ -176,7 +178,7 @@
     },
     /* 계산기 각 화면 — 화면 제목(예: 취득세 중과계산기)으로 질문을 만든다 */
     'calc-each':function(){
-      var nm=String(document.title||'').split(/\s+[|\-–]\s+/)[0].trim()||txt($('h1'));if(!nm)return null;
+      var nm=String(document.title||'').split(/\s+[|\-–]\s+/)[0].replace(/^KFPC\s+/,'').replace(/\s*\([^)]*\)\s*/g,' ').trim()||txt($('h1'));if(!nm)return null;   /* 「KFPC 복리 계산기」「(독립 실행형 · KRW)」 같은 꾸밈은 뺀다 */
       return{key:'calc-'+location.pathname.split('/').pop(),tabs:[{label:nm,title:nm,qs:[
         Q('🧮',nm+' MyJai로 계산·설명','자비아 「'+nm+'」로 계산해 줘. 필요한 숫자는 하나씩 물어보고, 결과를 고객에게 설명할 말과 놓치기 쉬운 점·줄일 방법까지 정리해 줘'),
         Q('✉️','결과로 고객 카톡 쓰기','「'+nm+'」 계산 결과를 고객에게 설명하는 카톡 문구 써 줘. 결과 숫자는 내가 알려 줄게'),
@@ -366,7 +368,7 @@
     el.classList.toggle('away',away);
   }
   function hide(){clearTimeout(showT);if(el)el.classList.remove('on','open');data=null;curKey='';pageOn=-1;}
-  var sig=function(x){return x.key+'|'+x.tabs.map(function(y){return y.label+'/'+(y.title||'');}).join('|');};
+  var sig=function(x){return x.key+'|'+x.tabs.map(function(y){return y.label+'/'+(y.title||'')+'/'+(y.d||'');}).join('|');};
   function refresh(){
     if(LS.get('jv_mjn_off')==='1'){hide();return;}
     var d=null;try{d=ad();}catch(e){d=null;}
