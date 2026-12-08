@@ -108,6 +108,37 @@
         Q('📄','고객 골라 상속 대비 제안서 만들기','내 고객 중 한 명을 골라 상속 대비 제안서 만들어 줘'),
         Q('❓','제안서 전에 필요한 정보 확인','제안서를 만들기 전에 고객에게 확인할 정보가 뭔지 알려 줘')]}]};
     },
+    /* AI 제안서(슬라이드형) */
+    jebanseo_program:function(){return{key:'jebanseo_program',tabs:[{label:'AI 제안서',qs:[
+        Q('📄','신혼부부 연금 제안서 만들기','연금저축 세액공제 주제로 30대 신혼부부용 제안서 만들어 줘'),
+        Q('📄','고객 골라 상속 대비 제안서 만들기','내 고객 중 한 명을 골라 상속 대비 제안서 만들어 줘'),
+        Q('❓','제안서 전에 필요한 정보 확인','제안서를 만들기 전에 고객에게 확인할 정보가 뭔지 알려 줘')]}]};},
+    /* 약관분석 */
+    'policy-analysis':function(){
+      return{key:'policy-analysis',tabs:[{label:'약관분석',qs:[
+        Q('🔎','후유장해 보험금 지급 조건 찾기','후유장해 보험금은 약관에서 장해율과 지급 조건을 어떻게 정하는지 찾아 줘'),
+        Q('🔎','암 진단금 지급 기준 찾기','암 진단금 약관에서 지급 기준과 감액·면책 기간을 찾아 정리해 줘'),
+        Q('💬','약관 내용을 고객 말로 바꾸기','방금 찾은 약관 내용을 고객이 이해하기 쉬운 말로 3줄 정리해 줘')]}]};
+    },
+    /* 월간 영업전략 */
+    'monthly-report':function(){
+      return{key:'monthly-report',tabs:[{label:'월간 영업전략',qs:[
+        Q('📅','이번 주 할 일 3가지 뽑기','이번 달 월간 영업전략에서 이번 주에 할 일 3가지만 뽑아 줘'),
+        Q('👥','전략에 맞는 고객 정리','이번 달 월간 영업전략에 맞춰 이번 주 연락할 고객 정리해 줘'),
+        Q('💬','이번 달 전략으로 첫마디 만들기','이번 달 월간 영업전략의 핵심 이슈로 고객에게 꺼낼 첫마디 만들어 줘')]}]};
+    },
+    /* 아침독서(자비아 안의 화면) */
+    'morning-reading':function(){return{key:'morning-reading',tabs:[{label:'아침독서',qs:[
+        Q('📚','이번 주 6권 요약과 대화 문장','이번 주 아침독서 6권을 요약하고, 고객과 대화할 때 쓸 문장을 한 권에 하나씩 뽑아 줘'),
+        Q('✉️','책 한 권으로 고객 안부 쓰기','이번 주 아침독서 책 한 권을 골라 고객에게 보낼 안부 카톡 써 줘'),
+        Q('🏢','대표님 상담에 쓸 책과 첫마디','이번 주 아침독서 중 법인 대표님 상담에서 꺼낼 만한 책과 첫마디 골라 줘')]}]};},
+    /* 고객 데일리 리포트 — 회원 브라우저(jarvia.co.kr)에서만. 고객은 mypb.kr 로 열어서 표시가 없으므로 뜨지 않는다 */
+    'client-daily':function(){
+      return{key:'client-daily',delay:3000,tabs:[{label:'고객 데일리 리포트',qs:[
+        Q('📝','오늘 고객 리포트 3줄 요약','오늘 고객 데일리 리포트 내용을 3줄로 요약해 줘'),
+        Q('✉️','보낼 고객 골라 카톡 카드 만들기','오늘 고객 데일리 리포트를 보내기 좋은 고객 골라서 카톡 카드 만들어 줘'),
+        Q('💬','고객이 물을 질문과 답 준비','오늘 고객 데일리 리포트를 본 고객이 물어볼 만한 질문 3개와 답을 준비해 줘')]}]};
+    },
     /* 고객 입력 · AI 비서 · 고객 현황 (fc.html?open=voice|ai|map 으로 열릴 때만) */
     fc:function(){
       var o=qp('open');
@@ -123,6 +154,10 @@
         Q('⏰','연락할 때가 지난 고객 찾기','연락 예정일이 지난 고객 찾아 줘'),
         Q('📅','다음 달 상령일 고객 미리 보기','다음 달 상령일 고객 미리 보여 줘'),
         Q('🔎','관심 항목별로 고객 나누기','내 고객을 관심 항목별로 나눠서 보여 줘')]}]};
+      if(/^\/@/.test(location.pathname))return{key:'fc-platform',tabs:[{label:'나의 플랫폼',qs:[   /* 나의 플랫폼(내 채널) — 회원 브라우저에서만 */
+        Q('✉️','내 채널 소개 카톡 쓰기','내 고객 채널 링크를 주고, 고객에게 소개하는 카톡 문구 써 줘'),
+        Q('👀','내 채널을 본 고객 보기','최근 내 채널이나 리포트를 본 고객 보여 주고 연락 순서 정해 줘'),
+        Q('🪪','명함·프로필에 넣을 문구','내 채널 링크를 명함과 카톡 프로필에 넣을 짧은 소개 문구 써 줘')]}]};
       return null;
     },
     /* 상담용 간편계산기(calculators/quick.html) */
@@ -149,6 +184,18 @@
     },
     /* 메인 화면 — 창(모달)으로 열리는 것만: 고객 반응 · 고객 생일·상령일 · 콘텐츠 상세. 창을 닫으면 줄도 사라진다 */
     index:function(){
+      if(vis($('#jvtf')))return{key:'index-today',tabs:[{label:'오늘의 자비아',qs:[
+        Q('📝','오늘 자비아 자료 한 번에 요약','오늘 자비아에 나온 자료 한 번에 요약해 줘'),
+        Q('✉️','오늘 자료 중 보낼 것 골라 카톡','오늘 자비아 자료 중 내 고객에게 보낼 만한 것 골라서 카톡 카드 만들어 줘'),
+        Q('💬','오늘 영업주제로 첫마디','오늘 영업주제 카드로 고객에게 꺼낼 첫마디 만들어 줘')]}]};
+      if(vis($('#mdl-monthly-guide')))return{key:'index-monthly',tabs:[{label:'월간 영업전략',qs:[   /* 월간 영업전략 들어가기 전 안내 창 */
+        Q('📅','이번 주 할 일 3가지 뽑기','이번 달 월간 영업전략에서 이번 주에 할 일 3가지만 뽑아 줘'),
+        Q('👥','전략에 맞는 고객 정리','이번 달 월간 영업전략에 맞춰 이번 주 연락할 고객 정리해 줘'),
+        Q('💬','이번 달 전략으로 첫마디 만들기','이번 달 월간 영업전략의 핵심 이슈로 고객에게 꺼낼 첫마디 만들어 줘')]}]};
+      var ax=$('#aipx');if(ax&&ax.style.display==='flex')return{key:'index-proposal',tabs:[{label:'AI 제안서',qs:[
+        Q('📄','신혼부부 연금 제안서 만들기','연금저축 세액공제 주제로 30대 신혼부부용 제안서 만들어 줘'),
+        Q('📄','고객 골라 상속 대비 제안서 만들기','내 고객 중 한 명을 골라 상속 대비 제안서 만들어 줘'),
+        Q('❓','제안서 전에 필요한 정보 확인','제안서를 만들기 전에 고객에게 확인할 정보가 뭔지 알려 줘')]}]};
       if(vis($('#mdl-jv-signal')))return{key:'index-signal',tabs:[{label:'고객 반응',qs:[
         Q('📞','열어 본 고객과 연락 순서 정하기','어제 리포트 열어 본 고객 누구야? 오늘 연락할 순서 정해 줘'),
         Q('📥','들어온 고객 요청 정리','최근 고객 요청 들어온 거 정리해 줘'),
@@ -165,6 +212,11 @@
           Q('✉️','고객에게 보낼 카톡 문구 쓰기',base+'로 고객에게 보낼 카톡 문구 써 줘'),
           Q('💬','상담 첫마디와 예상 질문','이 자료('+base+')로 상담 첫마디와 예상 질문 만들어 줘')]}]};
       }
+      var mr=0;try{mr=+(sessionStorage.getItem('jv_mjn_mr')||0);}catch(_e){}   /* 아침독서는 바깥 사이트(북집)로 열리므로, 누르고 돌아온 메인 화면에서 15분 동안 띄운다 */
+      if(mr&&Date.now()-mr<15*60000&&!document.hidden)return{key:'index-morning',tabs:[{label:'아침독서',qs:[
+        Q('📚','이번 주 6권 요약과 대화 문장','이번 주 아침독서 6권을 요약하고, 고객과 대화할 때 쓸 문장을 한 권에 하나씩 뽑아 줘'),
+        Q('✉️','책 한 권으로 고객 안부 쓰기','이번 주 아침독서 책 한 권을 골라 고객에게 보낼 안부 카톡 써 줘'),
+        Q('🏢','대표님 상담에 쓸 책과 첫마디','이번 주 아침독서 중 법인 대표님 상담에서 꺼낼 만한 책과 첫마디 골라 줘')]}]};
       return null;
     }
   };
@@ -279,6 +331,8 @@
   }
   var tm=null;function soon(){if(tm)return;tm=setTimeout(function(){tm=null;refresh();},200);}   /* 계속 바뀌는 화면에서도 0.2초마다 한 번은 확인 */
   function start(){
+    if(page==='index')document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-pkey="morningread"],[onclick*="goMorningRead"]');if(t){try{sessionStorage.setItem('jv_mjn_mr',String(Date.now()));}catch(_e){}soon();}},true);
+    document.addEventListener('visibilitychange',soon);
     if(window.MutationObserver)new MutationObserver(function(ms){for(var i=0;i<ms.length;i++){if(el&&el.contains(ms[i].target))continue;soon();return;}}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden','style']});
     window.addEventListener('resize',soon);
     refresh();
