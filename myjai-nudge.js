@@ -44,8 +44,8 @@
     },
     /* 데일리 리포트(컨설턴트용) — 조금 읽은 뒤 */
     'dr-viewer':function(){
-      var title=cut(txt($('h1')||$('h2')),60);if(!title)return null;
-      var base='오늘 데일리 리포트(「'+title+'」)';
+      var title=cut(txt($('h1')||$('h2')),60);   /* 리포트 본문은 다른 주소의 틀(iframe) 안이라 제목을 못 읽으면 「오늘 데일리 리포트」로 묻는다 */
+      var base=title?'오늘 데일리 리포트(「'+title+'」)':'오늘 데일리 리포트';
       return{key:'dr-viewer',delay:3000,tabs:[{label:'데일리 리포트',title:title,qs:[
         Q('📝','핵심 3줄 요약하고 연락할 고객 고르기',base+' 핵심 3줄로 요약하고, 이 내용으로 연락할 만한 고객 골라 줘'),
         Q('💬','이 내용으로 고객 첫마디 만들기',base+' 내용으로 고객에게 꺼낼 첫마디와 예상 질문 만들어 줘'),
@@ -229,7 +229,7 @@
       var f=n;while(f&&f!==document.body&&f!==document.documentElement){if(getComputedStyle(f).position==='fixed')break;f=f.parentElement;}
       if(!f||f===document.body||f===document.documentElement||seen.indexOf(f)>=0)continue;seen.push(f);
       var r=f.getBoundingClientRect();
-      if(r.bottom<H-2||r.height<8||r.top<=10)continue;
+      if(r.bottom<H-2||r.height<8||r.top<H*0.15)continue;   /* 화면 대부분을 차지하는 고정 영역(본문 틀·전체 창)은 건너뜀 */
       if(r.height>H*0.45){away=true;break;}
       lift=Math.max(lift,Math.round(H-r.top));
     }
