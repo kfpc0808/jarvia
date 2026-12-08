@@ -125,6 +125,20 @@
         Q('🔎','관심 항목별로 고객 나누기','내 고객을 관심 항목별로 나눠서 보여 줘')]}]};
       return null;
     },
+    /* 상담용 간편계산기(calculators/quick.html) */
+    'calc-quick':function(){
+      return{key:'calc-quick',tabs:[{label:'간편계산기',qs:[
+        Q('🧮','상속세 계산하고 고객 설명 정리','자녀 둘에게 10억을 상속하면 상속세가 얼마인지 자비아 계산기로 계산하고, 고객에게 설명할 말과 줄일 방법까지 정리해 줘'),
+        Q('🧮','노후 필요자금과 부족분 보기','55세 고객이 월 300만 원 노후 생활비를 쓰려면 얼마가 필요한지 계산하고 부족분 채우는 방법 알려 줘'),
+        Q('🧮','연금저축 세액공제 계산','연봉 6천만 원 직장인이 연금저축·IRP에 900만 원 넣으면 세금을 얼마 돌려받는지 계산해 줘')]}]};
+    },
+    /* 계산기(전문가용) 첫 화면(calculators/) */
+    'calc-pro':function(){
+      return{key:'calc-pro',tabs:[{label:'전문가용 계산기',qs:[
+        Q('🏢','가지급금 인정이자 계산','법인 대표 가지급금 3억의 인정이자를 계산하고 정리 방법까지 알려 줘'),
+        Q('🏢','급여와 배당 세금 비교','법인 대표가 1억을 급여로 받을 때와 배당으로 받을 때 세금을 비교해 줘'),
+        Q('🏢','임원 퇴직금 한도 계산','연봉 1억 5천, 근속 15년 대표의 임원 퇴직금 한도를 계산해 줘')]}]};
+    },
     /* 마이PB 재무검진 — 자비아 메인에서 연 회원 화면(?from=jv)에서만. 고객이 받은 링크에서는 뜨지 않는다 */
     'mypb-check':function(){
       if(qp('from')!=='jv')return null;
@@ -155,7 +169,7 @@
     }
   };
 
-  var page=/^\/@/.test(location.pathname)?'fc':((location.pathname.split('/').pop()||'').replace(/\.html$/,'')||'index');   /* /@아이디 주소는 고객 채널(fc.html) */
+  var page=/\/calculators\/quick(\.html)?$/.test(location.pathname)?'calc-quick':/\/calculators\/(index\.html)?$/.test(location.pathname)?'calc-pro':/^\/@/.test(location.pathname)?'fc':((location.pathname.split('/').pop()||'').replace(/\.html$/,'')||'index');   /* /@아이디 주소는 고객 채널(fc.html) */
   var ad=ADAPTERS[page];if(!ad)return;
   if(LS.get('jv_mjn_ok')!=='1'||LS.get('jv_mjn_off')==='1')return;
 
@@ -225,7 +239,7 @@
       +(t.title?'<div class="mjn-tt"><i>“</i><span>'+esc(t.title)+'</span></div>':'')
       +'<div class="mjn-qs">'+t.qs.map(function(x,i){return'<button type="button" class="mjn-q'+(i===qi?' on':'')+'" data-q="'+i+'" aria-pressed="'+(i===qi)+'"><span class="qi" aria-hidden="true">'+esc(x.ic||'💬')+'</span><span class="qt">'+esc(x.t)+'</span><span class="ck" aria-hidden="true"></span></button>';}).join('')+'</div>'
       +'<button type="button" class="mjn-pgo" data-ask>MyJai로 묻기 ›</button>'
-      +'<div class="mjn-pf"><a href="myjai.html" target="_blank" rel="noopener">처음이라면 MyJai 연결하기 ›</a><a data-off>이 안내 끄기</a></div></div>';
+      +'<div class="mjn-pf"><a href="/myjai.html" target="_blank" rel="noopener">처음이라면 MyJai 연결하기 ›</a><a data-off>이 안내 끄기</a></div></div>';
   }
   /* 화면 아래에 고정된 막대(탭바·하단 버튼·오디오 바 등)가 있으면 그 위로 올리고,
      아래에서 올라온 시트(보내기 창 등)가 열려 있으면 잠시 숨긴다. 전체를 덮는 창(모달 배경·상세 보기)은 그대로 둔다 */
