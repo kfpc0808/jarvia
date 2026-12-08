@@ -312,11 +312,35 @@
    +'.mjn-q.on{border-color:#E8C47C;background:rgba(232,196,124,.12);color:#fff}.mjn-q.on .ck{border-color:#E8C47C;background:#E8C47C;box-shadow:inset 0 0 0 3px #1B3157}'
    +'.mjn-pgo{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;border:0;border-radius:13px;background:linear-gradient(135deg,#F6DE9E,#E8C47C 55%,#D2A85A);color:#1B2F4E;font:inherit;font-size:15px;font-weight:800;padding:12px;cursor:pointer;box-shadow:0 4px 14px rgba(201,150,63,.4)}'
    +'.mjn-pf{display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-size:11.5px}.mjn-pf a{color:#9FB0C8;text-decoration:none;cursor:pointer;white-space:nowrap}'
+   +'.mjn-cv{position:fixed;inset:0;z-index:10060;background:rgba(10,18,32,.6);display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;font-family:inherit;word-break:keep-all;line-height:normal;text-align:left}.mjn-cv *{box-sizing:border-box;margin:0}'
+   +'.mjn-cb{width:100%;max-width:400px;max-height:calc(100dvh - 28px);overflow:auto;background:linear-gradient(170deg,#16294A 0%,#1B3157 100%);border:1px solid rgba(232,196,124,.75);border-radius:20px;padding:14px 16px 12px;color:#fff;box-shadow:0 16px 40px rgba(11,21,48,.4)}'
+   +'.mjn-cb .mjn-ph{margin-bottom:12px}.mjn-cb .mjn-tt{margin-bottom:12px}.mjn-cb .mjn-pf{margin-top:12px}'
+   +'.mjn-cb .mjn-pgo{text-decoration:none;margin-top:4px}.mjn-cp{font-size:13px;line-height:1.6;color:#D5DDEA;margin-bottom:10px}'
+   +'.mjn-cs{margin:0 0 12px 18px!important;padding:0;font-size:12.5px;line-height:1.7;color:#C9D3E3}.mjn-cn{margin-top:10px;font-size:11.5px;color:#9FE6C6;text-align:center}'
    +'@media(max-width:360px){.mjn-b{gap:8px}.mjn-b .mjn-mk{width:30px;height:30px;font-size:11px}.mjn-go .gl{display:none}.mjn-go{padding:9px 10px}.mjn-t span{font-size:12.5px}.mjn-tab{font-size:11.5px;padding:8px 3px}.mjn-t b .lb{display:none}}'
    +'@media(prefers-reduced-motion:reduce){.mjn{transition:none}.mjn-p{animation:none!important}.mjn.on .mjn-b:after,.mjn.on .mjn-b .mjn-mk{animation:none}}';
 
   var el=null,data=null,tab=0,qi=0,curKey='',showT=null,pageOn=-1;
-  function ask(q){var u=CLAUDE+encodeURIComponent('MyJai, '+q.s);var w=null;try{w=window.open(u,'_blank');}catch(e){}if(w){try{w.opener=null;}catch(e){}}else location.href=u;}
+  /* ★ [2026-12-08] MyJai 커넥터를 연결한 회원만 Claude 로 보낸다(index.html 이 jv_mjn_conn=1 을 남김 — 서버 users.mjConn 기준).
+     연결 전이면 일반 Claude 로 넘기지 않고 연결 안내 창을 띄운다 */
+  var OC='https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=MyJai&connectorUrl='+encodeURIComponent('https://mcp-connector-388025068900.asia-northeast3.run.app/mcp');
+  function conn(){return LS.get('jv_mjn_conn')==='1';}
+  function copyQ(t){try{if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).catch(function(){});return;}var a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();}catch(e){}}
+  function connSheet(q){
+    var old=document.getElementById('mjnConn');if(old)old.remove();
+    var ov=document.createElement('div');ov.id='mjnConn';ov.className='mjn-cv';
+    ov.innerHTML='<div class="mjn-cb" role="dialog" aria-modal="true" aria-label="MyJai 연결 안내"><div class="mjn-ph"><div class="mjn-mk" aria-hidden="true">MJ<i>✦</i></div><div class="h"><small>이 질문은 MyJai가 답합니다</small><strong>MyJai를 먼저 연결해 주세요</strong></div><button type="button" class="mjn-x" data-cx aria-label="닫기">✕</button></div>'
+      +'<div class="mjn-tt"><i>“</i><span>'+esc(q.t)+'</span></div>'
+      +'<p class="mjn-cp">연결하면 회원님 고객·자비아 자료·계산기로 바로 답해 드립니다. 연결하지 않고 물으면 일반 AI가 답해서 회원님 고객과 자료를 모릅니다.</p>'
+      +'<ol class="mjn-cs"><li>아래 버튼을 누르면 이름·주소가 자동으로 들어갑니다</li><li>「계속」을 누르고 자비아 아이디로 로그인</li><li>자비아 메인을 새로고침한 뒤 다시 「MyJai로 묻기」</li></ol>'
+      +'<a class="mjn-pgo" data-cgo href="'+OC+'" target="_blank" rel="noopener">⚡ Claude에 한 번에 연결 (처음 1번)</a>'
+      +'<div class="mjn-pf"><a href="/myjai.html" target="_blank" rel="noopener">연결 방법 자세히 보기 ›</a><a data-cx>닫기</a></div>'
+      +'<div class="mjn-cn">질문은 복사해 두었어요 — 연결 후 Claude 입력창에 붙여 넣어도 됩니다.</div></div>';
+    ov.addEventListener('click',function(e){if(e.target===ov||e.target.closest('[data-cx]'))ov.remove();});
+    copyQ('MyJai, '+q.s);
+    document.body.appendChild(ov);
+  }
+  function ask(q){if(!conn()){connSheet(q);return;}var u=CLAUDE+encodeURIComponent('MyJai, '+q.s);var w=null;try{w=window.open(u,'_blank');}catch(e){}if(w){try{w.opener=null;}catch(e){}}else location.href=u;}
   function build(){
     if(el)return;
     var st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
@@ -338,13 +362,13 @@
     var t=data.tabs[tab]||data.tabs[0],q=t.qs[qi]||t.qs[0],multi=data.tabs.length>1,nm=LS.get('jv_mjn_nm')||'';
     el.innerHTML='<div class="mjn-b"><div class="mjn-mk" aria-hidden="true">MJ<i>✦</i></div>'
       +'<button type="button" class="mjn-t" data-open aria-label="질문 더 보기"><b><span class="lb">MyJai 추천 질문</span>'+(multi?' <em>'+esc(t.label.split(' · ')[0])+' 카드</em>':'')+' ▾</b><span>「'+esc(q.t)+'」</span></button>'
-      +'<button type="button" class="mjn-go" data-ask><span class="gl">MyJai로 </span>묻기 ›</button><button type="button" class="mjn-x" data-x aria-label="오늘 이 화면에서 닫기">✕</button></div>'
+      +'<button type="button" class="mjn-go" data-ask><span class="gl">'+(conn()?'MyJai로 ':'연결하고 ')+'</span>묻기 ›</button><button type="button" class="mjn-x" data-x aria-label="오늘 이 화면에서 닫기">✕</button></div>'
       +'<div class="mjn-p"><div class="mjn-gr" data-close aria-hidden="true"></div>'
       +'<div class="mjn-ph"><div class="mjn-mk" aria-hidden="true">MJ<i>✦</i></div><div class="h"><small>'+(nm?esc(nm)+', ':'')+'MyJai에게 이렇게 물어보세요</small><strong>무엇을 도와드릴까요?</strong></div><button type="button" class="mjn-x" data-close aria-label="접기">✕</button></div>'
       +(multi?'<div class="mjn-tabs" role="tablist">'+data.tabs.map(function(x,i){return'<button type="button" role="tab" aria-selected="'+(i===tab)+'" class="mjn-tab'+(i===tab?' on':'')+'" data-tab="'+i+'">'+esc(x.label)+'</button>';}).join('')+'</div>':'')
       +(t.title?'<div class="mjn-tt"><i>“</i><span>'+esc(t.title)+'</span></div>':'')
       +'<div class="mjn-qs">'+t.qs.map(function(x,i){return'<button type="button" class="mjn-q'+(i===qi?' on':'')+'" data-q="'+i+'" aria-pressed="'+(i===qi)+'"><span class="qi" aria-hidden="true">'+esc(x.ic||'💬')+'</span><span class="qt">'+esc(x.t)+'</span><span class="ck" aria-hidden="true"></span></button>';}).join('')+'</div>'
-      +'<button type="button" class="mjn-pgo" data-ask>MyJai로 묻기 ›</button>'
+      +'<button type="button" class="mjn-pgo" data-ask>'+(conn()?'MyJai로 묻기 ›':'MyJai 연결하고 묻기 ›')+'</button>'
       +'<div class="mjn-pf"><a href="/myjai.html" target="_blank" rel="noopener">처음이라면 MyJai 연결하기 ›</a><a data-off>이 안내 끄기</a></div></div>';
   }
   /* 화면 아래에 고정된 막대(탭바·하단 버튼·오디오 바 등)가 있으면 그 위로 올리고,
