@@ -111,19 +111,27 @@
     /* 고객 입력 · AI 비서 · 고객 현황 (fc.html?open=voice|ai|map 으로 열릴 때만) */
     fc:function(){
       var o=qp('open');
-      if(o==='voice')return{key:'fc-voice',tabs:[{label:'고객 입력',qs:[
+      if(o==='voice')return{key:'fc-voice',pos:'top',tabs:[{label:'고객 입력',qs:[
         Q('🗣️','방금 만난 고객 말로 등록하기','방금 만난 고객 등록해 줘 — 이름, 나이, 직업, 관심사 순서로 물어봐 줘'),
         Q('👥','이름만 여러 명 한 번에 등록','고객 이름만 여러 명 한 번에 등록하고 싶어'),
         Q('📝','상담 내용 고객 메모로 남기기','방금 통화한 고객 상담 내용을 정리해서 고객 메모로 남겨 줘')]}]};
-      if(o==='ai')return{key:'fc-ai',tabs:[{label:'AI 비서 → MyJai',qs:[
+      if(o==='ai')return{key:'fc-ai',pos:'top',tabs:[{label:'AI 비서 → MyJai',qs:[
         Q('🌅','MyJai 시작','MyJai 시작'),
         Q('📞','오늘 전화할 고객 3명 고르기','오늘 전화할 고객 3명 골라 줘'),
         Q('🧠','지난 상담 이야기 정리','지난번 상담한 고객 이야기 정리해 줘')]}]};
-      if(o==='map')return{key:'fc-map',tabs:[{label:'고객 현황',qs:[
+      if(o==='map')return{key:'fc-map',pos:'top',tabs:[{label:'고객 현황',qs:[
         Q('⏰','연락할 때가 지난 고객 찾기','연락 예정일이 지난 고객 찾아 줘'),
         Q('📅','다음 달 상령일 고객 미리 보기','다음 달 상령일 고객 미리 보여 줘'),
         Q('🔎','관심 항목별로 고객 나누기','내 고객을 관심 항목별로 나눠서 보여 줘')]}]};
       return null;
+    },
+    /* 마이PB 재무검진 — 자비아 메인에서 연 회원 화면(?from=jv)에서만. 고객이 받은 링크에서는 뜨지 않는다 */
+    'mypb-check':function(){
+      if(qp('from')!=='jv')return null;
+      return{key:'mypb-check',pos:'top',tabs:[{label:'재무검진',qs:[
+        Q('✉️','재무검진 링크 보낼 카톡 쓰기','마이PB 재무검진 링크를 고객에게 보낼 카톡 문구 써 줘'),
+        Q('📥','검진 신청·마이PB 반응 보기','재무검진을 신청한 고객과 최근 마이PB 고객 반응 보여 줘'),
+        Q('💬','검진 결과로 상담 첫마디 만들기','재무검진 결과를 받은 고객에게 상담을 제안하는 첫마디 만들어 줘')]}]};
     },
     /* 메인 화면 — 창(모달)으로 열리는 것만: 고객 반응 · 고객 생일·상령일 · 콘텐츠 상세. 창을 닫으면 줄도 사라진다 */
     index:function(){
@@ -147,11 +155,12 @@
     }
   };
 
-  var page=(location.pathname.split('/').pop()||'').replace(/\.html$/,'')||'index';
+  var page=/^\/@/.test(location.pathname)?'fc':((location.pathname.split('/').pop()||'').replace(/\.html$/,'')||'index');   /* /@아이디 주소는 고객 채널(fc.html) */
   var ad=ADAPTERS[page];if(!ad)return;
   if(LS.get('jv_mjn_ok')!=='1'||LS.get('jv_mjn_off')==='1')return;
 
   var css='.mjn{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translate(-50%,150%);width:min(560px,calc(100% - 16px));z-index:10050;transition:transform .45s cubic-bezier(.2,.9,.25,1.15);font-family:inherit;word-break:keep-all;-webkit-tap-highlight-color:transparent;line-height:normal;text-align:left}'
+   +'.mjn.top{bottom:auto;top:calc(10px + env(safe-area-inset-top));transform:translate(-50%,-150%)}.mjn.top.on.away,.mjn.top.away{transform:translate(-50%,-150%)}'
    +'.mjn.on{transform:translate(-50%,0)}.mjn.on.away{transform:translate(-50%,150%);pointer-events:none}'
    +'.mjn *{box-sizing:border-box;margin:0}'
    +'.mjn-b{position:relative;display:flex;align-items:center;gap:10px;background:linear-gradient(120deg,#16294A 0%,#1F3A66 100%);border:1px solid rgba(232,196,124,.75);border-radius:16px;padding:8px 8px 8px 9px;color:#fff;box-shadow:0 10px 28px rgba(11,21,48,.30),inset 0 1px 0 rgba(255,255,255,.08);overflow:hidden}'
@@ -222,6 +231,7 @@
      아래에서 올라온 시트(보내기 창 등)가 열려 있으면 잠시 숨긴다. 전체를 덮는 창(모달 배경·상세 보기)은 그대로 둔다 */
   function place(){
     if(!el)return;
+    if(el.classList.contains('top')){el.style.bottom='';el.style.removeProperty('--mjn-lift');el.classList.remove('away');return;}   /* 위쪽에 둔 화면은 아래 막대를 볼 필요 없음 */
     var H=window.innerHeight,lift=0,away=false,seen=[],st=[];
     try{st=document.elementsFromPoint(window.innerWidth/2,H-3)||[];}catch(e){}
     for(var i=0;i<st.length;i++){
@@ -248,7 +258,7 @@
     if(same&&on===pageOn){place();return;}             /* 바뀐 것 없음(창 안에서 고른 탭은 그대로 둔다) */
     build();
     var fresh=d.key!==curKey,wasOpen=el.classList.contains('open');
-    data=d;curKey=d.key;
+    data=d;curKey=d.key;el.classList.toggle('top',d.pos==='top');
     qi=0;tab=on<0?0:on;pageOn=on;                      /* 화면에서 카드를 바꾸면 질문도 그 카드로 */
     render();if(wasOpen&&!fresh)el.classList.add('open');place();
     if(fresh){el.classList.remove('on');clearTimeout(showT);showT=setTimeout(function(){if(data&&data.key===d.key)el.classList.add('on');},d.delay||1000);}
