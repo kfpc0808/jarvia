@@ -165,12 +165,12 @@
           Q('🧠',cn+' 님 지난 상담 이어서 정리',w+' 지난 상담 이야기를 이어서 정리하고 지켜야 할 약속을 알려 줘','지난 상담 요약·가족·관심사·약속을 이어서 정리하고 놓친 약속을 짚어 줍니다'),
           Q('✉️',cn+' 님에게 보낼 안부 카톡',w+'에게 보낼 안부 카톡을 최근 상담 내용과 관심사를 반영해서 써 줘','최근 상담과 관심사를 반영한 안부 문구를 만들고 「카톡으로 보내기」 카드로 드립니다')]}]};}
       var o=qp('open');
-      if(o==='voice')return{key:'fc-voice',tabs:[{label:'고객 입력',qs:[
+      if(o==='voice')return{key:'fc-voice',over:'#vmSheet',tabs:[{label:'고객 입력',qs:[
         Q('🗣️','방금 만난 고객 말로 등록','방금 만난 고객을 등록해 줘 — 이름, 나이, 직업, 관심사 순서로 물어봐 줘','이름·나이·직업·관심사 순서로 물어보며 고객을 등록합니다'),
         Q('👥','이름만 여러 명 한 번에 등록','고객 이름만 여러 명 한 번에 등록하고 싶어','명함·연락처에서 이름만 여러 명을 한꺼번에 등록합니다'),
         Q('📝','상담 내용 고객 메모로 남기기','방금 통화한 고객 상담 내용을 정리해서 고객 메모로 남겨 줘','통화·상담 내용을 정리해 고객 메모와 다음 연락일로 남깁니다'),
         Q('🧠','고객 기억 남기기','방금 상담한 고객의 가족·관심사·약속을 MyJai 고객 기억으로 남겨 줘','가족·관심사·걱정·약속을 MyJai가 기억해 다음 상담 때 이어 줍니다')]}]};
-      if(o==='ai')return{key:'fc-ai',tabs:[{label:'AI 비서 → MyJai',qs:[
+      if(o==='ai')return{key:'fc-ai',over:'#aiSheet',tabs:[{label:'AI 비서 → MyJai',qs:[
         Q('🌅','MyJai 시작 (오늘 브리핑)','MyJai 시작','오늘 할 일·연락할 고객·새 자료를 한 번에 정리해 하루를 시작합니다'),
         Q('📞','오늘 전화할 고객 3명','오늘 전화할 고객 3명을 골라 줘','열람·요청·연락일·상령일 신호로 오늘 전화할 고객 3명과 이유를 골라 줍니다'),
         Q('🧠','지난 상담 이야기 정리','지난번 상담한 고객 이야기를 정리해 줘','고객 이름을 말하면 지난 상담 요약·약속·관심사를 이어서 정리합니다'),
@@ -460,19 +460,26 @@
         for(f=n;f&&f!==document.body&&f!==document.documentElement;f=f.parentElement){
           ps=getComputedStyle(f).position;if(ps!=='fixed'&&ps!=='absolute')continue;
           if(!big(f))continue;
-          if(dim(f))return true;
-          for(k=0;k<f.children.length;k++){var ch=f.children[k],cp=getComputedStyle(ch).position;if((cp==='absolute'||cp==='fixed')&&big(ch)&&dim(ch))return true;}   /* 투명한 틀 안에 따로 깔린 어두운 배경(아래에서 올라오는 창) */
+          if(dim(f))return f;
+          for(k=0;k<f.children.length;k++){var ch=f.children[k],cp=getComputedStyle(ch).position;if((cp==='absolute'||cp==='fixed')&&big(ch)&&dim(ch))return f;}   /* 투명한 틀 안에 따로 깔린 어두운 배경(아래에서 올라오는 창) */
         }
         break;   /* 그 점에서 맨 위에 보이는 것만 본다 */
       }
     }
-    return false;
+    return null;
   }
   function place(){
     if(!el)return;
     if(el.classList.contains('top')){el.style.bottom='';el.style.removeProperty('--mjn-lift');el.classList.remove('away');return;}   /* 위쪽에 둔 화면은 아래 막대를 볼 필요 없음 */
     var H=window.innerHeight,W=window.innerWidth,lift=0,away=false,seen=[],st=[];
-    if(page!=='index'||curKey==='index-morning'||curKey==='index-main')away=dimmed(W,H);   /* 고객 상세 같은 팝업이 떠 있으면 숨긴다(팝업의 ✕·버튼을 가리지 않게). 메인의 창별 질문은 그 창 위에 띄우는 것이라 제외 */
+    var ov=data&&data.over?$(data.over):null,dm=null;   /* over: 이 질문이 속한 창(고객입력·AI 비서처럼 아래에서 올라오는 창) — 그 창 위에서는 숨기지 않는다 */
+    if(page!=='index'||curKey==='index-morning'||curKey==='index-main'){dm=dimmed(W,H);away=!!dm&&!(ov&&(dm===ov||dm.contains(ov)||ov.contains(dm)));}   /* 고객 상세 같은 팝업이 떠 있으면 숨긴다(팝업의 ✕·버튼을 가리지 않게). 메인의 창별 질문은 그 창 위에 띄우는 것이라 제외 */
+    if(!away&&ov&&dm){   /* 자기 창 위: 창 맨 아래 버튼줄(예: 「새 고객으로 등록」) 위로 올린다 */
+      var bs=[];try{bs=document.elementsFromPoint(W/2,H-3)||[];}catch(e){}
+      for(var bi=0;bi<bs.length;bi++){var bn=bs[bi];if(el.contains(bn))continue;var bf=bn;while(bf.parentElement&&bf.parentElement!==ov){var pr=bf.parentElement.getBoundingClientRect();if(pr.bottom<H-2||pr.height>H*0.3)break;bf=bf.parentElement;}
+        var br=bf.getBoundingClientRect();if(br.height<=H*0.3)lift=Math.round(H-br.top);break;}
+      el.style.setProperty('--mjn-lift',lift+'px');el.style.bottom=lift?'calc('+(lift+8)+'px + env(safe-area-inset-bottom))':'';el.classList.remove('away');return;
+    }
     try{st=away?[]:(document.elementsFromPoint(W/2,H-3)||[]);}catch(e){}
     for(var i=0;i<st.length;i++){
       var n=st[i];if(el.contains(n))continue;
@@ -505,7 +512,7 @@
     if(!d.info)d.detail=true;   /* 모든 화면: 바를 누르면 질문 창부터(고른 질문만 펼쳐 설명) */
     render();if(wasOpen&&!fresh)el.classList.add('open');if(fresh)el.classList.remove('open');place();   /* 다른 화면·창으로 바뀌면 일단 접는다(자동 펼침은 아래에서) */
     if(fresh&&d.detail&&!d.noAuto)el.classList.add('open');   /* 콘텐츠·프로그램을 열 때마다 질문 창을 펼친다(메인 첫 화면·고객 상세는 작은 바) */   /* 그날 처음 들어오면 질문 창을 펼쳐서 */
-    if(fresh){el.classList.remove('on');clearTimeout(showT);showT=setTimeout(function(){if(data&&data.key===d.key)el.classList.add('on');},d.delay||1000);}
+    if(fresh&&!el.classList.contains('on')){clearTimeout(showT);showT=setTimeout(function(){if(data&&data.key===d.key)el.classList.add('on');},d.delay||1000);}   /* 처음 나타날 때만 잠깐 기다린다 — 이미 떠 있으면(메인 바 → 창 질문) 내렸다 올리지 않고 그 자리에서 바로 바꾼다 */
   }
   var tm=null;function soon(){if(tm)return;tm=setTimeout(function(){tm=null;refresh();},200);}   /* 계속 바뀌는 화면에서도 0.2초마다 한 번은 확인 */
   function start(){
