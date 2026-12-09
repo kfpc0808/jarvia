@@ -476,6 +476,18 @@
     firstSync();
   }
   /* 처음 한 번 — 기존 고객 복사 */
+  /* ★ 다른 기기(휴대폰 등)에서 처음 열 때 — 드라이브에 고객 폴더가 이미 대부분 있으면 첫 준비(전체 맞추기) 화면 없이 바로 목록으로.
+     빠진 고객은 목록 화면이 뒤에서 조용히 맞춘다(renderMain 의 10분 주기 동기화) */
+  async function alreadyReady(){
+    try{
+      var b=shell();b.innerHTML='<p class="mjd-acc" style="text-align:center;padding:40px 0">구글 드라이브의 고객 폴더를 확인하고 있어요…</p>';
+      var list=await ensureCustomers();if(!list.length)return false;
+      var root=await ensureRoot(),m=await loadMap(root);
+      var n=Object.keys(m).filter(function(k){return k!=='__root';}).length;
+      if(n>=Math.floor(list.length*0.9)){lsSet('first',Date.now());renderMain();return true;}
+    }catch(e){}
+    return false;
+  }
   async function firstSync(){
     var b=shell();
     b.innerHTML=steps(1)+'<div class="mjd-card"><p class="mjd-h" id="mjdPT">등록된 고객을 MyJai용으로 준비하고 있어요</p>'
@@ -485,7 +497,7 @@
     try{
       var list=await ensureCustomers();
       setP('고객 목록을 준비하고 있어요',0,list.length);
-      var r=await syncAll(list,function(a,n){setP('고객 자료 준비 중',a,n);});
+      var r=await syncAll(list,function(a,n){setP('구글 드라이브에 고객별 폴더를 만드는 중',a,n,'처음 한 번만 해요. 창을 닫아도 다음에 이어서 진행됩니다.');});
       var errN=(r&&r.errs)||0;
       if(r&&r.queued){await waitFor(function(){return !S.busy;},120000);}
       var c=await copyAttachments(list,function(a,n){setP('기존 첨부 파일 복사 중',a,n,'신분증·건강 서류처럼 민감한 파일은 복사하지 않아요.');});
@@ -554,7 +566,7 @@
       +(list.length?claudeCard(list):'')
       +'<p class="mjd-acc" id="mjdAcc">'+(S.email?('연결된 구글 계정: '+esc(S.email)+' — Claude에도 같은 계정으로 드라이브를 연결해 주세요'):'')+'</p>'
       +'<p style="text-align:center;margin:8px 0 0"><button type="button" class="mjd-link" id="mjdRoot">내 드라이브에서 「자비아 고객자료」 열기</button> · <button type="button" class="mjd-link" id="mjdOff">MyJai 연결 끄기</button></p>';
-    $('mjdAdd').onclick=renderAdd;
+    $('mjdAdd').onclick=function(){renderAdd();};
     $('mjdXls').onclick=openExcel;
     /* ★ 검색: 입력칸은 그대로 두고 목록만 다시 그림 — 한글 조합(ㅎ+ㅗ+ㅇ→홍)이 끊기지 않게 */
     var sr=$('mjdSrch');
@@ -573,8 +585,10 @@
     var b=shell();
     b.innerHTML=steps(1)+'<div class="mjd-card"><p class="mjd-h">+ 고객 추가</p><p class="mjd-p">이름만 넣어도 돼요. 생일을 넣으면 상령일·생일 알림도 챙겨 드려요.</p>'
       +'<label class="mjd-lab">이름 *</label><input class="mjd-inp" id="mjdNm" maxlength="30" value="'+esc(dupName||'')+'">'
-      +'<div class="mjd-row2"><div><label class="mjd-lab">생년월일</label><input class="mjd-inp" id="mjdBd" inputmode="numeric" placeholder="예: 19750312"></div>'
-      +'<div><label class="mjd-lab">연락처</label><input class="mjd-inp" id="mjdPh" inputmode="tel" placeholder="010-0000-0000"></div></div>'
+      +'<label class="mjd-lab">생년월일</label><input class="mjd-inp" id="mjdBd" inputmode="numeric" placeholder="예: 19750312">'
+      +'<p class="mjd-acc" style="margin:5px 0 0">🔒 자비아 서버에는 <b>월·일만</b> 저장돼요 (생일·상령일 알림용). 출생연도는 회원님 구글 드라이브에만 저장됩니다.</p>'
+      +'<div style="background:#F4F7FB;border:1px solid #DDE3EC;border-radius:10px;padding:10px 12px;margin:12px 0 2px;font-size:12.5px;line-height:1.6;color:#475569">🔒 아래 연락처·주소 등은 <b>자비아 서버에 저장되지 않습니다.</b> 회원님 개인 구글 드라이브에 저장됩니다. (단체회원은 회사 계정 구글 드라이브에 저장)</div>'
+      +'<label class="mjd-lab">연락처</label><input class="mjd-inp" id="mjdPh" inputmode="tel" placeholder="010-0000-0000">'
       +'<label class="mjd-lab">주소 (동 이름까지)</label><input class="mjd-inp" id="mjdAd" placeholder="예: 서울 서초구 방배동">'
       +'<div class="mjd-row2"><div><label class="mjd-lab">직업</label><input class="mjd-inp" id="mjdJb" maxlength="40"></div>'
       +'<div><label class="mjd-lab">회사</label><input class="mjd-inp" id="mjdCo" maxlength="60"></div></div>'
@@ -728,7 +742,7 @@
       try{var c=window.__mjdConsent&&window.__mjdConsent.get?await window.__mjdConsent.get():null;if(c&&c.on===true&&(c.ver||0)>=VER)lsSet('on',true);}catch(e){}
     }
     if(!lsGet('on',false)){renderConsent();return;}
-    if(!lsGet('first',0)){firstSync();return;}
+    if(!lsGet('first',0)){if(await alreadyReady())return;firstSync();return;}
     if(opt.cid){openCust(opt.cid);return;}
     renderMain();
     if(!S.busy&&Date.now()-lsGet('last',0)>10*60*1000){ensureCustomers().then(function(l){return l.length?syncAll(l):null;}).then(function(){if(ui.open&&!ui.cid)renderMain();}).catch(function(){});}
