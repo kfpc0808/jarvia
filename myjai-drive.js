@@ -490,34 +490,45 @@
       };
     });
   }
-  async function renderMain(){
-    var b=shell();var list=customersNow();
-    if(!list.length)list=await ensureCustomers();
-    var map=S.map||lsGet('map',{})||{};
+  /* 고객 목록 부분(검색 결과) — renderMain·검색에서 같이 씀 */
+  function listPart(list,map){
     var q=ui.q.trim().toLowerCase();
     var hits=list.filter(function(c){return c&&c.name&&(!q||String(c.name).toLowerCase().indexOf(q)>=0||String(c.phone||'').replace(/-/g,'').indexOf(q.replace(/-/g,''))>=0||String(c.company||'').toLowerCase().indexOf(q)>=0);})
       .sort(function(a,b){return String(a.name).localeCompare(String(b.name),'ko');});
     var shown=hits.slice(0,ui.more);
+    return '<div id="mjdList">'+(shown.length?shown.map(function(c){
+          var e=map[c.id];var m=md(c);
+          var sub=[m?(m.slice(0,2)+'.'+m.slice(2)):'',c.job||'',c.company||''].filter(Boolean).join(' · ');
+          return '<button type="button" class="mjd-li" data-mjdc="'+esc(c.id)+'"><span class="nm">'+esc(c.name)+'</span><span class="sub">'+esc(sub)+'</span>'+(e&&e.f?'<span class="ok">✓ 연결</span>':'<span class="ok" style="color:#8A93A8">준비 중</span>')+'<span style="color:#9AA3B5">›</span></button>';
+        }).join(''):'<p class="mjd-p" style="text-align:center;padding:18px 0">'+(q?'찾는 고객이 없어요':'아직 등록된 고객이 없어요 — [+ 고객 추가] 또는 엑셀 명단을 올려 주세요')+'</p>')+'</div>'
+      +(hits.length>shown.length?'<button type="button" class="mjd-btn line" id="mjdMore" style="margin-top:6px">더 보기 ('+(hits.length-shown.length)+'명)</button>':'');
+  }
+  function wireList(list,map){
+    var mo=$('mjdMore');if(mo)mo.onclick=function(){ui.more+=200;var w=$('mjdListWrap');if(w){w.innerHTML=listPart(list,map);wireList(list,map);}};
+    Array.prototype.forEach.call(document.querySelectorAll('#mjdOv [data-mjdc]'),function(bt){bt.onclick=function(){openCust(bt.getAttribute('data-mjdc'));};});
+  }
+  async function renderMain(){
+    var b=shell();var list=customersNow();
+    if(!list.length)list=await ensureCustomers();
+    var map=S.map||lsGet('map',{})||{};
     b.innerHTML=steps(list.length?2:1)
       +'<div class="mjd-card"><p class="mjd-h">② 고객 자료</p>'
       +'<p class="mjd-p">고객을 추가하거나 엑셀 명단을 올리세요. 고객을 누르면 증권·재무자료 등을 올릴 수 있어요. 고객관리·고객 지도에도 함께 반영됩니다.</p>'
       +'<div class="mjd-row2" style="margin-top:12px"><button type="button" class="mjd-btn" id="mjdAdd">+ 고객 추가</button><button type="button" class="mjd-btn line" id="mjdXls">📊 엑셀 명단 올리기</button></div>'
       +'<input class="mjd-srch" id="mjdSrch" type="search" placeholder="고객 이름·회사·전화번호로 찾기" value="'+esc(ui.q)+'">'
-      +'<div id="mjdList">'+(shown.length?shown.map(function(c){
-          var e=map[c.id];var m=md(c);
-          var sub=[m?(m.slice(0,2)+'.'+m.slice(2)):'',c.job||'',c.company||''].filter(Boolean).join(' · ');
-          return '<button type="button" class="mjd-li" data-mjdc="'+esc(c.id)+'"><span class="nm">'+esc(c.name)+'</span><span class="sub">'+esc(sub)+'</span>'+(e&&e.f?'<span class="ok">✓ 연결</span>':'<span class="ok" style="color:#8A93A8">준비 중</span>')+'<span style="color:#9AA3B5">›</span></button>';
-        }).join(''):'<p class="mjd-p" style="text-align:center;padding:18px 0">'+(q?'찾는 고객이 없어요':'아직 등록된 고객이 없어요 — [+ 고객 추가] 또는 엑셀 명단을 올려 주세요')+'</p>')+'</div>'
-      +(hits.length>shown.length?'<button type="button" class="mjd-btn line" id="mjdMore" style="margin-top:6px">더 보기 ('+(hits.length-shown.length)+'명)</button>':'')
+      +'<div id="mjdListWrap">'+listPart(list,map)+'</div>'
       +'<p class="mjd-acc" style="margin-top:10px">전체 '+list.length+'명 · '+(S.busy?'반영 중…':('마지막 반영 '+(lsGet('last',0)?new Date(lsGet('last',0)).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'-')))+'</p></div>'
       +(list.length?claudeCard(list):'')
       +'<p class="mjd-acc" id="mjdAcc">'+(S.email?('연결된 구글 계정: '+esc(S.email)+' — Claude에도 같은 계정으로 드라이브를 연결해 주세요'):'')+'</p>'
       +'<p style="text-align:center;margin:8px 0 0"><button type="button" class="mjd-link" id="mjdRoot">내 드라이브에서 「자비아 고객자료」 열기</button> · <button type="button" class="mjd-link" id="mjdOff">MyJai 연결 끄기</button></p>';
     $('mjdAdd').onclick=renderAdd;
     $('mjdXls').onclick=openExcel;
-    var sr=$('mjdSrch');sr.oninput=function(){ui.q=sr.value;ui.more=100;clearTimeout(sr._t);sr._t=setTimeout(function(){renderMain().then(function(){var s2=$('mjdSrch');if(s2){s2.focus();s2.setSelectionRange(s2.value.length,s2.value.length);}});},250);};
-    var mo=$('mjdMore');if(mo)mo.onclick=function(){ui.more+=200;renderMain();};
-    Array.prototype.forEach.call(document.querySelectorAll('#mjdOv [data-mjdc]'),function(bt){bt.onclick=function(){openCust(bt.getAttribute('data-mjdc'));};});
+    /* ★ 검색: 입력칸은 그대로 두고 목록만 다시 그림 — 한글 조합(ㅎ+ㅗ+ㅇ→홍)이 끊기지 않게 */
+    var sr=$('mjdSrch');
+    var upd=function(){ui.q=sr.value;ui.more=100;var w=$('mjdListWrap');if(w){w.innerHTML=listPart(list,map);wireList(list,map);}};
+    sr.oninput=function(e){if(e&&e.isComposing)return;clearTimeout(sr._t);sr._t=setTimeout(upd,200);};
+    sr.addEventListener('compositionend',function(){clearTimeout(sr._t);sr._t=setTimeout(upd,50);});
+    wireList(list,map);
     $('mjdRoot').onclick=function(){ensureRoot().then(function(id){window.open('https://drive.google.com/drive/folders/'+id,'_blank','noopener');}).catch(function(){toast('잠시 뒤 다시 눌러 주세요');});};
     $('mjdOff').onclick=renderOff;
     wireQs();
