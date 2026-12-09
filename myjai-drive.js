@@ -13,7 +13,8 @@
   if(window.MJD)return;
 
   var VER=1;
-  var PILOT=['gildong'];
+  var PILOT=[];   /* ★ [2026-12-10] 전체 오픈 */
+  var LAB=Date.now()<Date.parse('2026-12-24T00:00:00+09:00');   /* 12/24(약관 시행) 전까지 「실험실」 안내 — 그 뒤 자동으로 사라짐 */
   var ROOT_NAME='자비아 고객자료', SHEET_NAME='고객명단', PEND_NAME='_정리 대기';
   var API='https://www.googleapis.com';
   var G={FOLDER:'application/vnd.google-apps.folder',DOC:'application/vnd.google-apps.document',SHEET:'application/vnd.google-apps.spreadsheet',SLIDE:'application/vnd.google-apps.presentation'};
@@ -533,7 +534,8 @@
       +'<li>고객의 개인정보 수집·AI 활용 동의를 받은 자료만 올려 주세요.</li>'
       +'<li>드라이브에 저장된 자료의 관리 책임은 회원님께 있습니다.</li>'
       +'<li>엑셀·워드·파워포인트는 MyJai가 잘 읽을 수 있도록 구글 문서 형식으로 함께 저장됩니다.</li></ul>'
-      +'<label class="mjd-ck"><input type="checkbox" id="mjdAgree">위 내용을 확인했고 동의합니다</label>'
+      +(LAB?'<p class="mjd-acc" style="margin:0 0 8px;color:#8a6a1f;font-weight:700">🧪 실험실 버전 · 12월 24일 정식 오픈 전이에요. 지금 동의하시면 정식 오픈 뒤에도 그대로 이어서 쓰실 수 있어요.</p>':'')
+      +'<label class="mjd-ck"><input type="checkbox" id="mjdAgree">위 내용과 이용약관 제29조의3'+(LAB?'(12월 24일 시행)':'')+'에 동의합니다</label>'
       +'<button type="button" class="mjd-btn gold" id="mjdStart" disabled>동의하고 시작하기</button>'
       +'<div class="mjd-err" id="mjdErr"></div></div>'
       +'<p class="mjd-acc">이용약관 제29조의3 · 개인정보처리방침 제16조</p>';
