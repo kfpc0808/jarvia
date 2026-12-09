@@ -18,10 +18,12 @@
   var API='https://www.googleapis.com';
   var G={FOLDER:'application/vnd.google-apps.folder',DOC:'application/vnd.google-apps.document',SHEET:'application/vnd.google-apps.spreadsheet',SLIDE:'application/vnd.google-apps.presentation'};
   var KINDS=[
-    /* ★ [2026-12-09] 보험·재무 상담 기준 8종 — 폴더는 jvSub(k)로 찾으므로 이미 만든 폴더 이름은 그대로 둬도 됨 */
+    /* ★ [2026-12-09] 보험·재무 상담 기준 9종 — 폴더는 jvSub(k)로 찾으므로 이미 만든 폴더 이름은 그대로 둬도 됨 */
     {k:'policy',  n:'2_보험증권',     l:'보험증권',     ic:'📄', org:'보험사',   orgPh:'예: 삼성생명', tip:'증권·보장 내역'},
+    {k:'terms',   n:'9_보험약관',     l:'약관',         ic:'📘', org:'보험사',   orgPh:'예: 삼성생명', tip:'보험 약관·특약 약관'},
     {k:'claim',   n:'6_가입·청구서류', l:'가입·청구 서류', ic:'🧾', org:'보험사',   orgPh:'예: 삼성생명', tip:'청약서·상품설명서·청구서'},
-    {k:'fin',     n:'3_재무자료',     l:'재무·세무',     ic:'📊', org:'회사·기관', orgPh:'예: 한빛정밀', tip:'소득·재무제표·세무신고'},
+    {k:'fin',     n:'3_재무자료',     l:'재무리포트·세무', ic:'📊', org:'회사·기관', orgPh:'예: 한빛정밀', tip:'재무제표·크레탑·나이스·세무신고',
+     docs:['재무제표','크레탑','나이스 리포트','세무신고서','직접 입력']},
     {k:'corp',    n:'7_법인서류',     l:'법인 서류',     ic:'🏢', org:'회사명',   orgPh:'예: 한빛정밀', tip:'등기부·정관·주주명부'},
     {k:'asset',   n:'8_자산·부동산',   l:'자산·부동산',   ic:'🏠', org:'',        orgPh:'',          tip:'부동산·자산 현황·대출'},
     {k:'consult', n:'4_상담기록',     l:'상담기록',     ic:'📝', org:'',        orgPh:'',          tip:'상담 메모·녹취 정리'},
@@ -29,6 +31,8 @@
     {k:'info',    n:'1_기본정보',     l:'기타',         ic:'📁', org:'',        orgPh:'',          tip:'그 밖의 자료'}
   ];
   var KIND={};KINDS.forEach(function(x){KIND[x.k]=x;});
+  /* ★ 분야별 — MyJai 가 이 자료로 하는 일(한 줄)·올린 뒤 Claude 에 할 말 */
+  var KHINT={policy:['보장이 겹치거나 빈 곳, 갱신 보험료가 오르는 시점을 짚어 드려요','{c} 고객 보장 분석해 줘'],terms:['면책·감액 기간 같은 보장 조건을 약관 조항으로 짚어 드려요','{c} 고객 약관에서 면책·감액 조건 짚어 줘'],claim:['청구 누락이나 빠진 서류를 챙겨 드려요','{c} 고객 가입·청구 서류 정리해 줘'],fin:['재무 흐름과 가지급금·이익잉여금 같은 영업 포인트, 첫마디 화법까지 뽑아 드려요','{o} 재무 분석하고 영업 포인트 뽑아 줘'],corp:['주주 구성·정관에서 승계·퇴직금 준비 포인트를 찾아 드려요','{o} 정관·주주 구성 점검 포인트 알려 줘'],asset:['부동산·대출 현황으로 상속·증여 검토 포인트를 짚어 드려요','{c} 고객 자산 현황으로 상속 검토 포인트 짚어 줘'],consult:['다음 미팅 브리핑에 지난 상담 내용을 그대로 이어 드려요','{c} 고객 다음 미팅 준비해 줘'],proposal:['지난 제안을 기억하고 바뀐 상황에 맞춰 보완안을 만들어 드려요','{c} 고객 지난 제안서 보완안 만들어 줘'],info:['고객카드와 함께 상담 준비 때 참고해 드려요','{c} 고객 자료 정리해서 상담 준비해 줘']};
   var SKIP_COPY=/신분|주민|여권|면허|건강|진단|병원|처방|의료|검진|병력/;   /* 기존 첨부 복사 때 빼는 민감 서류 */
   var MAX_BYTES=100*1024*1024;
   var INS_KO={silson:'실손',protect:'보장성',saving:'저축성',pension:'연금',auto:'자동차',etc:'기타'};
@@ -97,7 +101,7 @@
   async function upload(meta,blob,srcMime){
     for(var a=0;;a++){
       try{return await upload1(meta,blob,srcMime);}
-      catch(e){if(a<3&&(!e.status||retryable(e.status))){await sleep(1000*Math.pow(2,a)+Math.random()*500);continue;}throw e;}
+      catch(e){if(!e.quota&&a<3&&(!e.status||retryable(e.status))){await sleep(1000*Math.pow(2,a)+Math.random()*500);continue;}throw e;}
     }
   }
   async function upload1(meta,blob,srcMime){
@@ -105,10 +109,10 @@
     var init=await fetch(API+'/upload/drive/v3/files?uploadType=resumable&fields=id,name,webViewLink',{method:'POST',
       headers:{Authorization:'Bearer '+t,'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':srcMime||'application/octet-stream'},
       body:JSON.stringify(meta)});
-    if(!init.ok){var e=new Error('drive-'+init.status);e.status=init.status;throw e;}
+    if(!init.ok){var e=new Error('drive-'+init.status);e.status=init.status;if(init.status===403){try{e.quota=/storageQuotaExceeded|quotaExceeded/.test(await init.text());}catch(_q){}}throw e;}
     var loc=init.headers.get('Location');if(!loc)throw new Error('drive-loc');
     var up=await fetch(loc,{method:'PUT',headers:{'Content-Type':srcMime||'application/octet-stream'},body:blob});
-    if(!up.ok){var e2=new Error('drive-'+up.status);e2.status=up.status;throw e2;}
+    if(!up.ok){var e2=new Error('drive-'+up.status);e2.status=up.status;if(up.status===403){try{e2.quota=/storageQuotaExceeded|quotaExceeded/.test(await up.text());}catch(_q){}}throw e2;}
     return up.json();
   }
   /* 기존 구글 문서·시트의 내용 바꾸기(같은 파일 ID 유지) */
@@ -298,10 +302,11 @@
   /* ───────── 기존 첨부(암호화) → 고객 폴더로 복사 ───────── */
   function guessKind(n){
     if(/청약|청구|상품설명|가입설계|동의서|영수증/.test(n))return 'claim';
-    if(/증권|보험|약관/.test(n))return 'policy';
+    if(/약관/.test(n))return 'terms';
+    if(/증권|보험/.test(n))return 'policy';
     if(/정관|주주|법인등기|사업자등록|법인/.test(n))return 'corp';
     if(/부동산|등기부|대출|임대|자산/.test(n))return 'asset';
-    if(/재무|결산|손익|대차|감사|세무|소득|원천|급여|재산|등기|사업자/.test(n))return 'fin';
+    if(/재무|결산|손익|대차|감사|세무|소득|원천|급여|재산|등기|사업자|크레탑|cretop|나이스|nice/i.test(n))return 'fin';
     if(/상담|녹취|미팅|회의/.test(n))return 'consult';
     if(/제안/.test(n))return 'proposal';
     return 'info';
@@ -384,7 +389,52 @@
     +'#mjdOv .mjd-li .nm{font-size:14.5px;font-weight:800;color:#15294A;flex-shrink:0}'
     +'#mjdOv .mjd-li .sub{font-size:12px;color:#6B7280;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
     +'#mjdOv .mjd-li .ok{font-size:11px;color:#1F7A3E;font-weight:700;flex-shrink:0}'
-    +'#mjdOv .mjd-kinds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0}'
+    +'#mjdOv .mjd-kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}'
+    +'#mjdOv .mjd-st{margin:8px 0 2px;min-width:0}'
+    +'#mjdOv .mjd-stt{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-between;font-size:12.5px;color:#4B5563;min-width:0}'
+    +'#mjdOv .mjd-stt b{color:#15294A}#mjdOv .mjd-stt a{color:#B3261E;font-weight:700;text-decoration:none;flex-shrink:0}'
+    +'#mjdOv .mjd-stb{height:6px;background:#E6EAF0;border-radius:99px;overflow:hidden;margin-top:5px}#mjdOv .mjd-stb i{display:block;height:100%;border-radius:99px}'
+    +'#mjdOv .mjd-sts{margin:4px 0 0;font-size:11.5px;color:#8A93A8}'
+    +'#mjdOv .mjd-allbtn{margin-top:8px;border:1.5px solid #15294A}'
+    +'#mjdOv .mjd-fbtop{display:flex;justify-content:space-between;align-items:center;gap:8px}'
+    +'#mjdOv .mjd-fbchips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;margin-top:8px;-webkit-overflow-scrolling:touch}'
+    +'#mjdOv .mjd-fbchips button{flex-shrink:0;border:1.5px solid #DDE3EC;background:#fff;border-radius:999px;padding:6px 11px;font-size:12.5px;font-weight:700;color:#4B5563;font-family:inherit;cursor:pointer;white-space:nowrap}'
+    +'#mjdOv .mjd-fbchips button.on{border-color:#15294A;background:#15294A;color:#fff}'
+    +'#mjdOv .mjd-fbbar{display:flex;gap:6px;align-items:center;min-width:0}#mjdOv .mjd-fbbar .mjd-srch{flex:1;min-width:0;margin:6px 0}'
+    +'#mjdOv .mjd-fbsel{flex-shrink:0;border:1px solid #CDD5E1;border-radius:11px;padding:10px 6px;font-size:13px;font-family:inherit;background:#fff;color:#15294A}'
+    +'#mjdOv .mjd-fball{display:flex;align-items:center;gap:6px;font-size:12.5px;color:#4B5563;margin:4px 0 2px;cursor:pointer}'
+    +'#mjdOv .mjd-fbg{margin:12px 0 2px;font-size:13px;font-weight:800;color:#15294A;display:flex;gap:6px;align-items:center;flex-wrap:wrap}#mjdOv .mjd-fbg span{color:#8A93A8;font-weight:700}'
+    +'#mjdOv .mjd-frow{display:flex;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid #EEF1F5;min-width:0}'
+    +'#mjdOv .mjd-frow .mjd-ck{width:18px;height:18px;flex-shrink:0;margin:0;accent-color:#15294A}'
+    +'#mjdOv .mjd-frow .ic{flex-shrink:0;font-size:16px}#mjdOv .mjd-frow .mt{flex:1;min-width:0}'
+    +'#mjdOv .mjd-frow .mt a{display:block;font-size:13.5px;font-weight:700;color:#15294A;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none}'
+    +'#mjdOv .mjd-frow .mt small{display:block;font-size:11.5px;color:#8A93A8;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    +'#mjdOv .mjd-fbc{border:0;background:none;padding:0;font:inherit;color:#1B5FA8;font-weight:700;cursor:pointer;text-decoration:underline}'
+    +'#mjdOv .mjd-fbsel-bar{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:#15294A;color:#fff;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:13px;box-shadow:0 -4px 14px rgba(0,0,0,.12)}'
+    +'#mjdOv .mjd-fbsel-bar>span:first-child{flex:1 1 180px;min-width:0;line-height:1.5}'
+    +'#mjdOv .mjd-fbsel-bar .bt{display:flex;gap:6px;flex-shrink:0}'
+    +'#mjdOv .mjd-fbsel-bar button{border:0;border-radius:8px;padding:7px 12px;font-size:12.5px;font-weight:700;font-family:inherit;cursor:pointer}'
+    +'#mjdOv .mjd-fbsel-bar .no{background:#fff;color:#15294A}#mjdOv .mjd-fbsel-bar .yes{background:#D93A2E;color:#fff}'
+    +'#mjdOv .mjd-wmini p{margin:0;padding:6px 0;border-top:1px solid #F1E6CF;font-size:13px;line-height:1.55;color:#4B5563;word-break:keep-all}#mjdOv .mjd-wmini b{color:#15294A}'
+    +'#mjdOv .mjd-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;background:#EEF1F6;border-radius:12px;padding:4px;margin:-2px 0 14px}'
+    +'#mjdOv .mjd-tabs button{border:0;background:transparent;border-radius:9px;padding:10px 4px;font-size:13.5px;font-weight:800;color:#5B6475;font-family:inherit;cursor:pointer;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    +'#mjdOv .mjd-tabs button.on{background:#15294A;color:#fff;box-shadow:0 2px 6px rgba(21,41,74,.25)}'
+    +'#mjdOv .mjd-tabn{font-weight:700;opacity:.85}'
+    +'#mjdOv .mjd-sm .mjd-btn{padding:10px 0;font-size:13.5px}'
+    +'#mjdOv .mjd-step.nav{font-family:inherit;cursor:pointer}'
+    +'#mjdOv .mjd-res{flex-shrink:0;border:1px solid #9CC7AE;background:#fff;color:#1F7A3E;font-size:12px;font-weight:700;border-radius:8px;padding:4px 10px;cursor:pointer;font-family:inherit}'
+    +'#mjdOv .mjd-why{border:1.5px solid #E7D3A8;background:#FFFCF5}'
+    +'#mjdOv .mjd-wi{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid #F1E6CF;min-width:0}'
+    +'#mjdOv .mjd-wi .ic{font-size:20px;line-height:1.2;flex-shrink:0}'
+    +'#mjdOv .mjd-wi>div{min-width:0}#mjdOv .mjd-wi b{font-size:14px;color:#15294A}'
+    +'#mjdOv .mjd-wi p{margin:3px 0 0;font-size:13px;line-height:1.6;color:#4B5563;word-break:keep-all}'
+    +'#mjdOv .mjd-wt{background:#fff;border-radius:10px;padding:10px 12px;margin-top:8px;font-size:12.5px;color:#4B5563}'
+    +'#mjdOv .mjd-wt ul{margin:4px 0 0;padding-left:18px;line-height:1.7}'
+    +'#mjdOv .mjd-whyline{display:block;width:100%;text-align:left;border:1.5px solid #E7D3A8;background:#FFFCF5;border-radius:12px;padding:11px 14px;font-size:13.5px;font-weight:700;color:#8A6D2F;font-family:inherit;cursor:pointer;margin-bottom:12px}'
+    +'#mjdOv .mjd-hint{margin:2px 0 8px;font-size:12.5px;color:#2E7D4F;font-weight:700;line-height:1.5}'
+    +'#mjdOv .mjd-docs{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 4px}'
+    +'#mjdOv .mjd-docs button{border:1.5px solid #DDE3EC;background:#fff;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700;color:#4B5563;font-family:inherit;cursor:pointer}'
+    +'#mjdOv .mjd-docs button.on{border-color:#15294A;background:#15294A;color:#fff}'
     +'#mjdOv .mjd-kinds button small{display:block;font-size:10.5px;font-weight:600;color:#8A93A8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     +'#mjdOv .mjd-kinds button.on small{color:#C9D3E3}'
     +'#mjdOv .mjd-guide{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#F4F7FB;border:1px solid #DDE3EC;border-radius:11px;padding:10px 12px;margin:10px 0 0;font-size:12.5px;font-weight:700;color:#475569}'
@@ -395,12 +445,19 @@
     +'#mjdOv .mjd-who button{border:1px solid #C9A96E;background:transparent;color:#F3D58F;border-radius:9px;padding:7px 11px;font-size:12.5px;font-weight:800;font-family:inherit;cursor:pointer;flex-shrink:0}'
     +'#mjdOv .mjd-sth{font-size:13px;font-weight:800;color:#15294A;margin:14px 0 0}'
     +'#mjdOv .mjd-drop.lock{border-color:#DDE3EC;background:#F7F8FA;color:#9AA3B5;cursor:not-allowed}'
-    +'#mjdOv .mjd-kinds button{border:1.5px solid #DDE3EC;background:#fff;border-radius:10px;padding:9px 2px;font-size:12px;font-weight:700;color:#4B5563;font-family:inherit;cursor:pointer;min-width:0}'
+    +'#mjdOv .mjd-kinds button{border:1.5px solid #DDE3EC;background:#fff;border-radius:10px;padding:7px 2px;font-size:12px;font-weight:700;color:#4B5563;font-family:inherit;cursor:pointer;min-width:0}'
     +'#mjdOv .mjd-kinds button.on{border-color:#15294A;background:#15294A;color:#fff}'
     +'#mjdOv .mjd-inp{width:100%;border:1px solid #CDD5E1;border-radius:10px;padding:10px 11px;font-size:14px;font-family:inherit;background:#fff;min-width:0}'
     +'#mjdOv .mjd-lab{font-size:12px;font-weight:700;color:#6B7280;margin:8px 0 4px;display:block}'
     +'#mjdOv .mjd-drop{border:2px dashed #C9A96E;background:#FFFCF5;border-radius:14px;padding:22px 12px;text-align:center;font-size:14px;font-weight:700;color:#8A6D2F;cursor:pointer;margin-top:12px}'
     +'#mjdOv .mjd-drop.over{background:#FFF3D6}'
+    +'#mjdOv .mjd-del{flex-shrink:0;border:1px solid #E3C9C6;background:#fff;color:#B3261E;font-size:12px;font-weight:700;border-radius:8px;padding:4px 10px;cursor:pointer}'
+    +'#mjdOv .mjd-delq{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:#FFF4F3;border:1px solid #F1D3CF;border-radius:10px;padding:10px 12px;margin:6px 0 8px;font-size:12.5px;color:#7A2E27;line-height:1.5}'
+    +'#mjdOv .mjd-delq>span:first-child{flex:1 1 220px;min-width:0}'
+    +'#mjdOv .mjd-delq .bt{display:flex;gap:6px;flex-shrink:0}'
+    +'#mjdOv .mjd-delq button{border:0;border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:700;cursor:pointer}'
+    +'#mjdOv .mjd-delq .no{background:#fff;color:#555;border:1px solid #DDD}'
+    +'#mjdOv .mjd-delq .yes{background:#B3261E;color:#fff}'
     +'#mjdOv .mjd-file{display:flex;gap:8px;align-items:center;font-size:13px;padding:8px 0;border-bottom:1px solid #EEF1F5;min-width:0}'
     +'#mjdOv .mjd-file a{color:#1B3A5C;font-weight:700;text-decoration:none;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
     +'#mjdOv .mjd-q{display:flex;gap:8px;align-items:center;background:#F7F8FB;border-radius:10px;padding:9px 10px;margin-top:6px}'
@@ -410,7 +467,7 @@
     +'#mjdOv .mjd-acc{font-size:12px;color:#6B7280;margin:4px 0 0}'
     +'#mjdOv .mjd-err{font-size:12.5px;color:#B3261E;margin-top:8px;line-height:1.6}'
     +'#mjdBack{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:9690;border:0;border-radius:24px;background:#15294A;color:#fff;padding:12px 20px;font-size:14px;font-weight:800;font-family:inherit;box-shadow:0 6px 20px rgba(0,0,0,.3);cursor:pointer}'
-    +'@media(max-width:420px){#mjdOv .mjd-kinds{grid-template-columns:repeat(2,minmax(0,1fr))}#mjdOv .mjd-row2{grid-template-columns:minmax(0,1fr)}}';
+    +'@media(max-width:420px){#mjdOv .mjd-kinds{grid-template-columns:repeat(2,minmax(0,1fr))}#mjdOv .mjd-kinds button:last-child{grid-column:1/-1}#mjdOv .mjd-row2{grid-template-columns:minmax(0,1fr)}}';
   function css(){if($('mjdCss'))return;var s=document.createElement('style');s.id='mjdCss';s.textContent=CSS;document.head.appendChild(s);}
 
   function shell(){
@@ -422,10 +479,31 @@
         +'<div class="mjd-body"><div class="mjd-in" id="mjdIn"></div></div>';
       document.body.appendChild(ov);
       $('mjdClose').onclick=close;
+      ov.addEventListener('click',function(ev){var t=ev.target&&ev.target.closest?ev.target.closest('[data-mjdstep]'):null;if(!t)return;goStep(Number(t.getAttribute('data-mjdstep')));});
     }
     ov.style.display='flex';ui.open=true;
     var bk=$('mjdBack');if(bk)bk.remove();
     return $('mjdIn');
+  }
+  /* ② 안의 탭 — 자료 올리기 / 올린 자료 전체 */
+  function tabs(on){
+    var n=S.allFiles?S.allFiles.length:null;
+    return '<div class="mjd-tabs"><button type="button" data-mjdtab="up" class="'+(on==='up'?'on':'')+'">📤 자료 올리기</button>'
+      +'<button type="button" data-mjdtab="all" class="'+(on==='all'?'on':'')+'">📂 올린 자료 전체 <span class="mjd-tabn">'+(n==null?'':n+'건')+'</span></button></div>';
+  }
+  function wireTabs(){
+    Array.prototype.forEach.call(document.querySelectorAll('#mjdOv [data-mjdtab]'),function(b){b.onclick=function(){
+      var t=b.getAttribute('data-mjdtab');if(b.classList.contains('on'))return;if(t==='all')renderAll();else renderMain();};});
+    allFiles().then(function(fs){Array.prototype.forEach.call(document.querySelectorAll('#mjdOv .mjd-tabn'),function(x){x.textContent=fs.length+'건';});}).catch(function(){});
+  }
+
+  /* 단계 표시 눌러 이동 — ① 연결 정보 · ② 고객 자료 · ③ Claude 에서 쓰기 */
+  async function goStep(i){
+    var id=i===0?'mjdAcc':(i===2?'mjdClaude':'');
+    if(!$('mjdListWrap'))await renderMain();
+    var el=id?$(id):$('mjdIn');if(!el)return;
+    try{el.scrollIntoView({behavior:'smooth',block:i===1?'start':'center'});}catch(e){el.scrollIntoView();}
+    if(i===0)toast(S.email?('구글 드라이브가 연결돼 있어요 ('+S.email+')'):'구글 드라이브가 연결돼 있어요');
   }
   function close(){var ov=$('mjdOv');if(ov)ov.style.display='none';ui.open=false;}
   function renderSoon(){
@@ -438,7 +516,9 @@
   }
   function steps(n){
     var t=['① 구글 연결','② 고객 자료','③ MyJai 쓰기'];
-    return '<div class="mjd-steps">'+t.map(function(x,i){return '<div class="mjd-step '+(i<n?'ok':(i===n?'on':''))+'">'+(i<n?'✓ ':'')+x+'</div>';}).join('')+'</div>';
+    var nav=!!lsGet('first',0)&&n>=1;   /* 처음 준비가 끝난 뒤에만 눌러서 이동 */
+    return '<div class="mjd-steps">'+t.map(function(x,i){var c='mjd-step '+(i<n?'ok':(i===n?'on':''));
+      return nav?'<button type="button" class="'+c+' nav" data-mjdstep="'+i+'">'+(i<n?'✓ ':'')+x+' ›</button>':'<div class="'+c+'">'+(i<n?'✓ ':'')+x+'</div>';}).join('')+'</div>';
   }
 
   /* ① 동의 */
@@ -519,7 +599,7 @@
     var n=exName(list),ex=list&&list.find(function(x){return x&&x.addr;}),dong='';
     if(ex){var m=String(ex.addr).match(/([가-힣0-9]+(동|읍|면))(\s|$)/);if(m)dong=m[1];}
     var qs=['마이자이, 오늘 미팅 준비해 줘','마이자이, '+n+' 고객 보장 분석해 줘',dong?('마이자이, 오늘 '+dong+' 가는데 그쪽 고객 알려 줘'):'마이자이, 연락한 지 오래된 고객 알려 줘'];
-    return '<div class="mjd-card" style="border-color:#C9A96E;background:#FFFCF5"><p class="mjd-h">③ 이제 Claude에서 이렇게 말해 보세요</p>'
+    return '<div class="mjd-card" id="mjdClaude" style="border-color:#C9A96E;background:#FFFCF5"><p class="mjd-h">③ 이제 Claude에서 이렇게 말해 보세요</p>'
       +'<p class="mjd-p">Claude에 MyJai와 구글 드라이브를 연결해 두면, 말 한마디로 고객 정보와 자료를 찾아 드려요.</p>'
       +qs.map(function(q,i){return '<div class="mjd-q"><span>“'+esc(q)+'”</span><button type="button" data-mjdq="'+i+'">복사</button></div>';}).join('')
       +'<a href="myjai-connect.html" target="_blank" rel="noopener" class="mjd-btn line" style="text-align:center;text-decoration:none;margin-top:12px">Claude 연결 안내 보기 ›</a></div>';
@@ -556,18 +636,22 @@
     if(!list.length)list=await ensureCustomers();
     var map=S.map||lsGet('map',{})||{};
     b.innerHTML=steps(list.length?2:1)
-      +'<div class="mjd-card"><p class="mjd-h">② 고객 자료</p>'
-      +'<p class="mjd-p">자료는 <b>고객별로</b> 올려요. 아래 목록에서 <b>고객을 먼저 고르세요.</b> 새 고객은 [+ 고객 추가], 여러 명은 엑셀 명단으로 올리면 고객관리·고객 지도에도 함께 반영됩니다.</p>'
+      +'<div id="mjdWhy">'+whyHtml()+'</div>'
+      +'<div class="mjd-card">'+tabs('up')+'<p class="mjd-h">② 고객 자료 올리기</p>'
       +'<div class="mjd-guide"><b>자료 올리기</b> ① 고객 고르기 <i>›</i> ② 자료 종류 고르기 <i>›</i> ③ 파일 올리기</div>'
-      +'<div class="mjd-row2" style="margin-top:12px"><button type="button" class="mjd-btn" id="mjdAdd">+ 고객 추가</button><button type="button" class="mjd-btn line" id="mjdXls">📊 엑셀 명단 올리기</button></div>'
       +'<input class="mjd-srch" id="mjdSrch" type="search" placeholder="자료를 올릴 고객 찾기 (이름·회사·전화번호)" value="'+esc(ui.q)+'">'
       +'<div id="mjdListWrap">'+listPart(list,map)+'</div>'
+      +'<p class="mjd-acc" style="margin:12px 0 0">찾는 고객이 없나요? 새 고객은 [+ 고객 추가], 여러 명은 엑셀 명단으로 올리면 고객관리·고객 지도에도 함께 반영돼요.</p>'
+      +'<div class="mjd-row2 mjd-sm" style="margin-top:8px"><button type="button" class="mjd-btn line" id="mjdAdd">+ 고객 추가</button><button type="button" class="mjd-btn line" id="mjdXls">📊 엑셀 명단 올리기</button></div>'
       +'<p class="mjd-acc" style="margin-top:10px">전체 '+list.length+'명 · '+(S.busy?'반영 중…':('마지막 반영 '+(lsGet('last',0)?new Date(lsGet('last',0)).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'-')))+'</p></div>'
       +(list.length?claudeCard(list):'')
       +'<p class="mjd-acc" id="mjdAcc">'+(S.email?('연결된 구글 계정: '+esc(S.email)+' — Claude에도 같은 계정으로 드라이브를 연결해 주세요'):'')+'</p>'
+      +'<div id="mjdQuota">'+quotaHtml(S.quota)+'</div>'
       +'<p style="text-align:center;margin:8px 0 0"><button type="button" class="mjd-link" id="mjdRoot">내 드라이브에서 「자비아 고객자료」 열기</button> · <button type="button" class="mjd-link" id="mjdOff">MyJai 연결 끄기</button></p>';
     $('mjdAdd').onclick=function(){renderAdd();};
     $('mjdXls').onclick=openExcel;
+    wireWhy();
+    wireTabs();
     /* ★ 검색: 입력칸은 그대로 두고 목록만 다시 그림 — 한글 조합(ㅎ+ㅗ+ㅇ→홍)이 끊기지 않게 */
     var sr=$('mjdSrch');
     var upd=function(){ui.q=sr.value;ui.more=100;var w=$('mjdListWrap');if(w){w.innerHTML=listPart(list,map);wireList(list,map);}};
@@ -577,7 +661,55 @@
     $('mjdRoot').onclick=function(){ensureRoot().then(function(id){window.open('https://drive.google.com/drive/folders/'+id,'_blank','noopener');}).catch(function(){toast('잠시 뒤 다시 눌러 주세요');});};
     $('mjdOff').onclick=renderOff;
     wireQs();
+    if(!S.quota||Date.now()-(S.quotaAt||0)>60000)getQuota().then(function(q){var w=$('mjdQuota');if(w)w.innerHTML=quotaHtml(q);}).catch(function(){});
     if(!S.email){dfetch('/drive/v3/about?fields=user(emailAddress)').then(function(r){return r.json();}).then(function(j){S.email=(j.user&&j.user.emailAddress)||'';var a=$('mjdAcc');if(a&&S.email)a.textContent='연결된 구글 계정: '+S.email+' — Claude에도 같은 계정으로 드라이브를 연결해 주세요';}).catch(function(){});}
+  }
+
+  /* 자료를 올리면 좋은 점 — 처음엔 펼침, 「알겠어요」 뒤엔 한 줄로 접힘 */
+  function callName(){var o=orgInfo()||{},n=String(o.nm||'').trim(),t=String(o.ti||'').trim();return n||t?((n?n+' ':'')+(t||'')).trim()+'님':'회원님';}
+  function whyHtml(){
+    if(lsGet('whyOff',false))return '<button type="button" class="mjd-whyline" id="mjdWhyOpen">💡 자료를 올리면 MyJai가 이렇게 일해요 — 좋은 점 보기 ›</button>';
+    var nm=esc(callName());
+    if(!ui.whyFull)return '<div class="mjd-card mjd-why"><p class="mjd-h">💡 자료를 올려 두면 MyJai가 이렇게 일해요</p>'
+      +'<p class="mjd-p" style="margin-bottom:6px">MyJai가 그 고객을 <b>'+nm+'만큼 아는 비서</b>가 돼요.</p>'
+      +'<div class="mjd-wmini"><p>📄 <b>증권·약관</b> → 「보장 분석해 줘」 한마디로 1분 분석</p><p>📊 <b>기업 고객</b> → 외감 기업은 DART에서 자동으로, 중소기업은 크레탑으로 재무 분석·제안 포인트</p><p>📝 <b>상담기록·제안서</b> → 다음 미팅 브리핑·보완안 자동</p></div>'
+      +'<div class="mjd-row2" style="margin-top:10px"><button type="button" class="mjd-btn line" id="mjdWhyMore">자세히 보기 ›</button><button type="button" class="mjd-btn" id="mjdWhyOk">알겠어요</button></div></div>';
+    var it=[['📄','증권·약관 → 보장 분석이 1분','「김민수 고객 보장 분석해 줘」 한마디면 계약별 보장, 겹치는 곳·비어 있는 곳, 갱신 보험료가 오르는 시점까지 정리해 드려요. 약관을 함께 올리면 면책·감액 조건도 조항으로 짚어 드려요.'],
+      ['📊','기업 고객 → 재무 분석과 제안 포인트까지','<b>외부감사 대상 기업</b>이면 자료를 올리지 않아도 MyJai가 DART(전자공시)에서 감사보고서를 직접 찾아 재무·주석까지 분석하고 제안 포인트를 뽑아 드려요. 감사보고서가 없는 중소기업은 크레탑·재무제표를 올려 두면 똑같이 가지급금·이익잉여금·퇴직금 준비 같은 영업 포인트와 첫마디 화법이 나와요.'],
+      ['📝','상담기록 → 다음 미팅 브리핑 자동','「내일 미팅 준비해 줘」라고 하면 지난 상담 내용, 고객이 걱정하던 점, 이번에 꺼낼 이야기를 한 장으로 정리해 드려요.'],
+      ['📑','제안서 → 같은 실수 없이 이어서','지난번에 보낸 제안을 기억하고, 바뀐 제도와 고객 상황에 맞춰 보완안을 만들어 드려요.'],
+      ['📲','분석에서 고객 전달까지 한 번에','분석이 끝나면 「이 내용으로 고객에게 보낼 카톡 만들어 줘」 한마디로 고객용 요약 페이지·카톡 카드·제안서까지 이어서 만들어 드려요.']];
+    return '<div class="mjd-card mjd-why"><p class="mjd-h">💡 자료를 올려 두면 MyJai가 이렇게 일해요</p>'
+      +'<p class="mjd-p">고객 자료를 올려 두면 MyJai가 그 고객을 <b>'+nm+'만큼 아는 비서</b>가 됩니다. 자료가 잘 정리돼 있을수록 MyJai의 답이 정확해져요.</p>'
+      +it.map(function(x){return '<div class="mjd-wi"><span class="ic">'+x[0]+'</span><div><b>'+x[1]+'</b><p>'+x[2]+'</p></div></div>';}).join('')
+      +'<div class="mjd-wt"><b>✍️ 이렇게 올리면 더 똑똑해져요</b><ul><li>회사명·자료 이름을 정확히 — MyJai는 파일 이름으로 자료를 찾아요</li><li>사진보다 PDF가 좋아요. 사진이면 흔들림 없이 한 면씩</li><li>주민번호 뒷자리는 가리고 올려 주세요</li></ul></div>'
+      +'<div class="mjd-row2" style="margin-top:12px"><button type="button" class="mjd-btn line" id="mjdWhyLess">간단히 보기</button><button type="button" class="mjd-btn" id="mjdWhyOk">알겠어요</button></div></div>';
+  }
+  function wireWhy(){
+    var w=$('mjdWhy');if(!w)return;
+    var ok=$('mjdWhyOk'),op=$('mjdWhyOpen'),mo=$('mjdWhyMore'),le=$('mjdWhyLess');
+    var re=function(){w.innerHTML=whyHtml();wireWhy();};
+    if(ok)ok.onclick=function(){lsSet('whyOff',true);ui.whyFull=false;re();};
+    if(op)op.onclick=function(){lsSet('whyOff',false);ui.whyFull=true;re();};
+    if(mo)mo.onclick=function(){ui.whyFull=true;re();};
+    if(le)le.onclick=function(){ui.whyFull=false;re();};
+  }
+
+  /* 구글 저장공간 — 지메일·사진과 함께 쓰는 용량 */
+  function getQuota(){
+    return dfetch('/drive/v3/about?fields=storageQuota(limit,usage)').then(function(r){return r.json();}).then(function(j){
+      var q=j.storageQuota||{};S.quota={limit:q.limit?Number(q.limit):0,usage:Number(q.usage||0)};S.quotaAt=Date.now();return S.quota;});
+  }
+  function gb(n){var g=n/1073741824;return g>=100?Math.round(g)+'GB':g>=1?(Math.round(g*10)/10)+'GB':n>=1048576?Math.round(n/1048576)+'MB':'1MB 미만';}
+  function quotaLeft(){var q=S.quota;return (q&&q.limit)?Math.max(0,q.limit-q.usage):Infinity;}
+  function quotaHtml(q){
+    if(!q)return '';
+    if(!q.limit)return '<p class="mjd-acc" style="margin-top:4px">💾 구글 저장공간 넉넉함 (용량 제한 없는 계정)</p>';
+    var pc=Math.min(100,Math.round(q.usage/q.limit*100)),hi=pc>=90;
+    return '<div class="mjd-st"><div class="mjd-stt"><span>💾 구글 저장공간 '+gb(q.limit)+' 중 '+gb(q.usage)+' 사용 · <b>'+gb(Math.max(0,q.limit-q.usage))+' 남음</b></span>'
+      +(hi?'<a href="https://one.google.com/storage" target="_blank" rel="noopener">정리하기 ›</a>':'')+'</div>'
+      +'<div class="mjd-stb"><i style="width:'+pc+'%;background:'+(hi?'#B3261E':'#2E7D4F')+'"></i></div>'
+      +'<p class="mjd-sts">'+(hi?'저장공간이 거의 찼어요. ':'')+'지메일·구글 포토와 함께 쓰는 용량이에요</p></div>';
   }
 
   /* 고객 추가 */
@@ -647,10 +779,12 @@
       +'<p class="mjd-p">파일 이름과 폴더는 자비아가 알아서 정리해요. 주민번호 뒷자리는 가리고 올려 주세요.</p>'
       +'<p class="mjd-sth">① 자료 종류를 고르세요</p>'
       +'<div class="mjd-kinds" id="mjdKinds">'+KINDS.map(function(k){return '<button type="button" data-k="'+k.k+'">'+k.ic+' '+k.l+'<small>'+esc(k.tip||'')+'</small></button>';}).join('')+'</div>'
+      +'<p class="mjd-hint" id="mjdHint"></p>'
       +'<p class="mjd-sth">② 날짜·메모를 확인하고 파일을 올리세요</p>'
       +'<div class="mjd-row2"><div><label class="mjd-lab">날짜</label><input class="mjd-inp" type="date" id="mjdDt" value="'+today()+'"></div>'
       +'<div id="mjdOrgW"><label class="mjd-lab" id="mjdOrgL">보험사</label><input class="mjd-inp" id="mjdOrg" maxlength="30"></div></div>'
-      +'<label class="mjd-lab">짧은 메모 (선택)</label><input class="mjd-inp" id="mjdMemo" maxlength="40" placeholder="예: 종신보험 리모델링 전">'
+      +'<div id="mjdDocW" hidden><label class="mjd-lab">자료 이름 (필수)</label><div class="mjd-docs" id="mjdDocs"></div></div>'
+      +'<label class="mjd-lab" id="mjdMemoL">짧은 메모 (선택 · 파일 고르기 전에 적어 주세요)</label><input class="mjd-inp" id="mjdMemo" maxlength="40" placeholder="예: 종신보험 리모델링 전">'
       +'<div class="mjd-drop" id="mjdDrop">📎 여기를 눌러 파일 고르기<br><span style="font-size:12px;font-weight:600;color:#9A8350">또는 파일을 끌어다 놓으세요 · PDF·사진·엑셀·워드·파워포인트</span></div>'
       +'<input type="file" id="mjdFile" multiple style="display:none">'
       +'<div id="mjdUp"></div></div>'
@@ -658,25 +792,47 @@
       +(e&&e.card?'<p style="margin:10px 0 0"><a class="mjd-link" style="color:#1B3A5C" target="_blank" rel="noopener" href="https://docs.google.com/document/d/'+esc(e.card)+'/edit">고객카드 열기 ›</a></p>':'')+'</div>';
     $('mjdBackList').onclick=function(){ui.cid=null;renderMain();};
     var setKind=function(k){ui.kind=k;Array.prototype.forEach.call(document.querySelectorAll('#mjdKinds button'),function(x){x.classList.toggle('on',x.getAttribute('data-k')===k);});
-      var o=KIND[k]||{};var w=$('mjdOrgW');if(w)w.style.visibility=o.org?'visible':'hidden';var l=$('mjdOrgL');if(l)l.textContent=o.org||'';var i=$('mjdOrg');if(i)i.placeholder=o.orgPh||'';
-      var d=$('mjdDrop');if(d){d.classList.toggle('lock',!o.k);d.innerHTML=o.k?('📎 여기를 눌러 <b>'+esc(o.l)+'</b> 파일 고르기<br><span style="font-size:12px;font-weight:600;color:#9A8350">또는 파일을 끌어다 놓으세요 · PDF·사진·엑셀·워드·파워포인트</span>'):'👆 먼저 위에서 자료 종류를 골라 주세요';}};
-    Array.prototype.forEach.call(document.querySelectorAll('#mjdKinds button'),function(x){x.onclick=function(){setKind(x.getAttribute('data-k'));};});
+      var o=KIND[k]||{};var w=$('mjdOrgW');if(w)w.style.visibility=o.org?'visible':'hidden';var l=$('mjdOrgL');if(l)l.textContent=o.org?(o.org+' (필수)'):'';var i=$('mjdOrg');if(i)i.placeholder=o.orgPh||'';
+      var hn=$('mjdHint');if(hn)hn.textContent=KHINT[k]?('💡 MyJai가 '+KHINT[k][0]):'';
+      ui.doc='';var dw=$('mjdDocW'),dc=$('mjdDocs');
+      if(dw){dw.hidden=!o.docs;dc.innerHTML=(o.docs||[]).map(function(n){return '<button type="button" data-d="'+esc(n)+'">'+esc(n)+'</button>';}).join('');
+        Array.prototype.forEach.call(dc.querySelectorAll('button'),function(x){x.onclick=function(){ui.doc=x.getAttribute('data-d');
+          Array.prototype.forEach.call(dc.querySelectorAll('button'),function(y){y.classList.toggle('on',y===x);});
+          var ml=$('mjdMemoL');if(ml)ml.textContent=ui.doc==='직접 입력'?'자료 이름 (필수 · 예: 법인세 신고서)':'짧은 메모 (선택 · 파일 고르기 전에 적어 주세요)';refreshDrop();};});}
+      var ml=$('mjdMemoL');if(ml)ml.textContent='짧은 메모 (선택 · 파일 고르기 전에 적어 주세요)';
+      refreshDrop();};
+    /* 파일 칸 잠금 — 종류를 고르고, 회사명 칸이 있는 종류는 회사명까지 적어야 열림 */
+    var orgAsk=function(t){return /명$/.test(t)?t+'을':t+' 이름을';};
+    var needOrg=function(){var o=KIND[ui.kind]||{};return !!o.org&&!clean(($('mjdOrg')||{}).value,30);};
+    var needDoc=function(){var o=KIND[ui.kind]||{};if(!o.docs)return '';if(!ui.doc)return '자료 이름을 골라 주세요';
+      if(ui.doc==='직접 입력'&&!clean(($('mjdMemo')||{}).value,40))return '아래 칸에 자료 이름을 적어 주세요';return '';};
+    var refreshDrop=function(){var o=KIND[ui.kind]||{},d=$('mjdDrop');if(!d)return;
+      var miss=!o.k?'👆 먼저 위에서 자료 종류를 골라 주세요':(needOrg()?('👆 '+esc(orgAsk(o.org))+' 먼저 적어 주세요'):(needDoc()?('👆 '+needDoc()):''));
+      d.classList.toggle('lock',!!miss);
+      d.innerHTML=miss||('📎 여기를 눌러 <b>'+esc(o.l)+'</b> 파일 고르기<br><span style="font-size:12px;font-weight:600;color:#9A8350">또는 파일을 끌어다 놓으세요 · PDF·사진·엑셀·워드·파워포인트</span>');};
+    var blockMsg=function(){var o=KIND[ui.kind]||{};if(!o.k){toast('먼저 자료 종류를 골라 주세요');return true;}if(needOrg()){toast(orgAsk(o.org)+' 먼저 적어 주세요');var i=$('mjdOrg');if(i)i.focus();return true;}if(needDoc()){toast(needDoc());return true;}return false;};
+    $('mjdOrg').oninput=refreshDrop;$('mjdMemo').oninput=refreshDrop;
+    $('mjdDt').onchange=function(){if(!this.value)this.value=today();};
+    Array.prototype.forEach.call(document.querySelectorAll('#mjdKinds button'),function(x){x.onclick=function(){setKind(x.getAttribute('data-k'));
+      var h=$('mjdHint');if(h){try{h.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){}}};});
     setKind(ui.kind);
     var fi=$('mjdFile'),dr=$('mjdDrop');
-    dr.onclick=function(){if(!ui.kind){toast('먼저 자료 종류를 골라 주세요');return;}fi.click();};
+    dr.onclick=function(){if(blockMsg())return;fi.click();};
     fi.onchange=function(){if(fi.files&&fi.files.length)uploadFiles(c,Array.prototype.slice.call(fi.files));fi.value='';};
     dr.ondragover=function(ev){ev.preventDefault();dr.classList.add('over');};
     dr.ondragleave=function(){dr.classList.remove('over');};
-    dr.ondrop=function(ev){ev.preventDefault();dr.classList.remove('over');if(!ui.kind){toast('먼저 자료 종류를 골라 주세요');return;}var fs=ev.dataTransfer&&ev.dataTransfer.files;if(fs&&fs.length)uploadFiles(c,Array.prototype.slice.call(fs));};
+    dr.ondrop=function(ev){ev.preventDefault();dr.classList.remove('over');if(blockMsg())return;var fs=ev.dataTransfer&&ev.dataTransfer.files;if(fs&&fs.length)uploadFiles(c,Array.prototype.slice.call(fs));};
     loadFiles(cid);
   }
-  function mkName(kind,date,org,memo,orig,conv){
+  function mkName(kind,date,org,memo,orig,conv,doc,multi){
     var base=String(orig).replace(/\.[^.]+$/,''),ext=conv?'':((String(orig).match(/\.[^.]+$/)||[''])[0]);
     var y=String(date||today()).slice(0,4),ymd=String(date||today()).replace(/-/g,'');
     var m=clean(memo,40)||clean(base,60)||'자료';
     if(kind==='policy')return y+'_'+(clean(org,30)?clean(org,30)+'_':'')+m+ext;
-    if(kind==='fin')return y+'_'+m+(clean(org,30)?'_'+clean(org,30):'')+ext;
-    return ymd+'_'+KIND[kind].l+'_'+m+ext;
+    if(kind==='terms')return y+'_'+(clean(org,30)?clean(org,30)+'_':'')+m+(/약관/.test(m)?'':'_약관')+ext;
+    if(kind==='fin'){var cu=doc==='직접 입력',dn=cu?clean(memo,40):(doc?clean(doc,20):''),mo=cu?'':clean(memo,40);
+      return [y,dn,clean(org,30),mo||((dn&&!multi)?'':clean(base,60)||'자료')].filter(Boolean).join('_')+ext;}
+    return ymd+'_'+KIND[kind].l+(clean(org,30)?'_'+clean(org,30):'')+'_'+m+ext;
   }
   async function ensureCustFolder(c){
     var root=await ensureRoot(),map=await loadMap(root);
@@ -687,32 +843,194 @@
     var box=$('mjdUp');if(!box)return;
     var kind=ui.kind;if(!kind||!KIND[kind]){toast('먼저 자료 종류를 골라 주세요');return;}
     var date=($('mjdDt')||{}).value||today(),org=($('mjdOrg')||{}).value||'',memo=($('mjdMemo')||{}).value||'';
+    if(KIND[kind].org&&!clean(org,30)){toast(KIND[kind].org+(/명$/.test(KIND[kind].org)?'을':' 이름을')+' 먼저 적어 주세요');return;}
+    var doc=ui.doc||'';if(KIND[kind].docs&&(!doc||(doc==='직접 입력'&&!clean(memo,40)))){toast('자료 이름을 먼저 정해 주세요');return;}
+    try{if(!S.quota)await getQuota();}catch(_q){}
+    var need=files.reduce(function(t,f){return t+((isHwp(f.name)||f.size>MAX_BYTES)?0:f.size);},0);
+    if(need>quotaLeft()){toast('남은 구글 저장공간('+gb(quotaLeft())+')보다 커요. 저장공간을 정리하고 올려 주세요');return;}
+    var full=false,okN=0;
     for(var i=0;i<files.length;i++){
       var f=files[i],line=document.createElement('div');line.className='mjd-file';
       line.innerHTML='<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(f.name)+'</span><b class="st" style="flex-shrink:0;font-size:12px;color:#8A6D2F">올리는 중…</b>';
       box.appendChild(line);var st=line.querySelector('.st');
       if(isHwp(f.name)){st.textContent='한글 파일은 PDF로 저장해서 올려 주세요';st.style.color='#B3261E';continue;}
       if(f.size>MAX_BYTES){st.textContent='100MB까지 올릴 수 있어요';st.style.color='#B3261E';continue;}
+      if(full){st.textContent='구글 저장공간이 가득 찼어요';st.style.color='#B3261E';continue;}
       try{
         await ensureCustFolder(c);
         var sub=await ensureSub(c.id,kind),conv=convOf(f.name);
-        await upload({name:mkName(kind,date,org,(files.length>1?'':memo),f.name,conv),mimeType:conv||undefined,parents:[sub],
+        await upload({name:mkName(kind,date,org,((files.length>1&&doc!=='직접 입력')?'':memo),f.name,conv,doc,files.length>1),mimeType:conv||undefined,parents:[sub],
           appProperties:{jvRole:'file',jvCid:c.id,jvKind:kind}},f,mimeOf(f.name,f.type));
-        st.textContent='✓ 저장됐어요';st.style.color='#1F7A3E';
-      }catch(e){st.textContent='잠시 뒤 다시 올려 주세요';st.style.color='#B3261E';}
+        st.textContent='✓ 저장됐어요';st.style.color='#1F7A3E';okN++;
+      }catch(e){if(e&&e.quota){full=true;st.textContent='구글 저장공간이 가득 찼어요';}else st.textContent='잠시 뒤 다시 올려 주세요';st.style.color='#B3261E';}
     }
-    var mm=$('mjdMemo');if(mm)mm.value='';
+    S.quotaAt=0;if(full)toast('구글 저장공간이 가득 찼어요. 정리한 뒤 다시 올려 주세요');
+    if(okN&&KHINT[kind]){var ask='마이자이, '+KHINT[kind][1].replace('{c}',clean(c.name,30)).replace('{o}',clean(org,30)||clean(c.company,30)||clean(c.name,30));
+      var tip=document.createElement('div');tip.className='mjd-wt';tip.style.marginTop='10px';
+      tip.innerHTML='<b>✓ 올렸어요. 이제 Claude에서 이렇게 말해 보세요</b><div class="mjd-q"><span>“'+esc(ask)+'”</span><button type="button" data-mjdq="up">복사</button></div>';
+      box.appendChild(tip);wireQs();}
+    var mm=$('mjdMemo');if(mm){mm.value='';try{mm.dispatchEvent(new Event('input'));}catch(e){}}
     loadFiles(c.id);
   }
-  async function loadFiles(cid){
+  function loadFiles(cid){
     var box=$('mjdFiles');if(!box)return;
-    try{
-      var fs=await dlist(prop('jvCid',cid)+' and '+prop('jvRole','file'),'id,name,webViewLink,createdTime,appProperties','createdTime desc');
-      if(ui.cid!==cid)return;
-      box.innerHTML=fs.length?fs.slice(0,30).map(function(f){var k=KIND[(f.appProperties||{}).jvKind]||null;
-        return '<div class="mjd-file"><span style="flex-shrink:0">'+(k?k.ic:'📎')+'</span><a href="'+esc(f.webViewLink||'#')+'" target="_blank" rel="noopener">'+esc(f.name)+'</a></div>';}).join('')
-        :'<p class="mjd-acc">아직 올린 자료가 없어요.</p>';
-    }catch(e){box.innerHTML='<p class="mjd-acc">목록을 불러오지 못했어요.</p>';}
+    S.allFilesAt=0;   /* 전체 목록도 새로 받게 */
+    fbMount(box,{mode:'cust',cid:cid});
+  }
+
+  /* ───────── 올린 자료 보기·찾기·삭제 — 고객별(cust)·전체(all) 공용 ───────── */
+  var FB=null;
+  var FB_FIELDS='id,name,webViewLink,createdTime,appProperties,size';
+  function fbDate(t){var m=String(t||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?(m[1].slice(2)+'.'+m[2]+'.'+m[3]):'';}
+  function fbSize(n){n=Number(n||0);if(!n)return '';return n>=1048576?(Math.round(n/104857.6)/10)+'MB':Math.max(1,Math.round(n/1024))+'KB';}
+  function fbCustMap(){var m={};customersNow().forEach(function(c){if(c&&c.id)m[c.id]=c;});return m;}
+  async function allFiles(force){
+    if(!force&&S.allFiles&&Date.now()-(S.allFilesAt||0)<60000)return S.allFiles;
+    var fs=await dlist(prop('jvRole','file'),FB_FIELDS,'createdTime desc');
+    S.allFiles=fs;S.allFilesAt=Date.now();return fs;
+  }
+  function fbMount(box,opt){
+    FB={box:box,mode:opt.mode,cid:opt.cid||null,files:[],kind:'',q:'',sort:'new',limit:opt.mode==='all'?50:20,sel:{},cm:fbCustMap()};
+    box.innerHTML='<p class="mjd-acc">불러오는 중…</p>';
+    var my=FB;
+    var load=opt.mode==='all'?allFiles(opt.force):dlist(prop('jvCid',opt.cid)+' and '+prop('jvRole','file'),FB_FIELDS,'createdTime desc');
+    return load.then(function(fs){
+      if(FB!==my||!document.body.contains(box))return;
+      if(my.mode==='cust'&&ui.cid!==my.cid)return;
+      my.files=fs.slice();fbHead();fbBody();
+    }).catch(function(){if(FB===my)box.innerHTML='<p class="mjd-acc">목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>';});
+  }
+  function fbCust(f){var cid=(f.appProperties||{}).jvCid;return FB.cm[cid]||null;}
+  function fbMatch(f){
+    if(FB.kind&&(f.appProperties||{}).jvKind!==FB.kind)return false;
+    var q=String(FB.q||'').trim().toLowerCase();if(!q)return true;
+    var c=fbCust(f)||{},k=KIND[(f.appProperties||{}).jvKind]||{};
+    return [f.name,c.name,c.company,k.l].join(' ').toLowerCase().indexOf(q)>=0;
+  }
+  function fbList(){
+    var L=FB.files.filter(fbMatch);
+    if(FB.sort==='old')L.reverse();
+    else if(FB.sort==='cust'&&FB.mode==='all'){L.sort(function(a,b){var x=(fbCust(a)||{}).name||'힣',y=(fbCust(b)||{}).name||'힣';return x<y?-1:x>y?1:(a.createdTime<b.createdTime?1:-1);});}
+    else if(FB.mode==='cust'){var ord={};KINDS.forEach(function(k,i){ord[k.k]=i;});L.sort(function(a,b){var x=ord[(a.appProperties||{}).jvKind],y=ord[(b.appProperties||{}).jvKind];x=x==null?99:x;y=y==null?99:y;return x-y||(a.createdTime<b.createdTime?1:-1);});}
+    return L;
+  }
+  function fbHead(){
+    var n=FB.files.length;
+    if(!n){FB.box.innerHTML='<p class="mjd-acc">'+(FB.mode==='all'?'아직 올린 자료가 없어요. 고객을 골라 자료를 올려 보세요.':'아직 올린 자료가 없어요.')+'</p>';return;}
+    var cnt={};FB.files.forEach(function(f){var k=(f.appProperties||{}).jvKind||'';cnt[k]=(cnt[k]||0)+1;});
+    var chips='<button type="button" data-fbk="" class="on">전체 '+n+'</button>'+KINDS.filter(function(k){return cnt[k.k];}).map(function(k){return '<button type="button" data-fbk="'+k.k+'">'+k.ic+' '+esc(k.l)+' '+cnt[k.k]+'</button>';}).join('');
+    var big=FB.mode==='all'||n>8;
+    FB.box.innerHTML=(big?'<div class="mjd-fbchips">'+chips+'</div>'
+        +'<div class="mjd-fbbar"><input class="mjd-srch" id="mjdFbQ" type="search" placeholder="'+(FB.mode==='all'?'고객 이름·회사·파일 이름으로 찾기':'파일 이름으로 찾기')+'">'
+        +'<select id="mjdFbS" class="mjd-fbsel"><option value="new">최신순</option><option value="old">오래된순</option>'+(FB.mode==='all'?'<option value="cust">고객별로 묶기</option>':'')+'</select></div>':'')
+      +'<label class="mjd-fball"><input type="checkbox" id="mjdFbAll"> 보이는 자료 모두 선택</label>'
+      +'<div id="mjdFbBody"></div><div id="mjdFbSel" class="mjd-fbsel-bar" hidden></div>';
+    Array.prototype.forEach.call(FB.box.querySelectorAll('[data-fbk]'),function(b){b.onclick=function(){FB.kind=b.getAttribute('data-fbk');FB.limit=FB.mode==='all'?50:20;
+      Array.prototype.forEach.call(FB.box.querySelectorAll('[data-fbk]'),function(x){x.classList.toggle('on',x===b);});fbBody();};});
+    var q=$('mjdFbQ');if(q){var go=function(){FB.q=q.value;FB.limit=FB.mode==='all'?50:20;fbBody();};
+      q.oninput=function(){clearTimeout(q._t);q._t=setTimeout(go,200);};q.addEventListener('compositionend',function(){clearTimeout(q._t);q._t=setTimeout(go,0);});}
+    var s=$('mjdFbS');if(s)s.onchange=function(){FB.sort=s.value;fbBody();};
+    $('mjdFbAll').onchange=function(){var on=this.checked;fbList().slice(0,FB.limit).forEach(function(f){if(on)FB.sel[f.id]=1;else delete FB.sel[f.id];});fbBody();};
+  }
+  function fbRow(f){
+    var a=f.appProperties||{},k=KIND[a.jvKind]||null,c=fbCust(f);
+    var sub=[FB.mode==='all'?(c?'<button type="button" class="mjd-fbc" data-fbc="'+esc(a.jvCid)+'">'+esc(c.name)+(c.company?' · '+esc(c.company):'')+'</button>':'<span>목록에 없는 고객</span>'):'',
+      k?esc(k.l):'',fbDate(f.createdTime),fbSize(f.size)].filter(Boolean).join(' · ');
+    return '<div class="mjd-frow" data-id="'+esc(f.id)+'"><input type="checkbox" class="mjd-ck"'+(FB.sel[f.id]?' checked':'')+' aria-label="선택">'
+      +'<span class="ic">'+(k?k.ic:'📎')+'</span><div class="mt"><a href="'+esc(f.webViewLink||'#')+'" target="_blank" rel="noopener">'+esc(f.name)+'</a><small>'+sub+'</small></div>'
+      +'<button type="button" class="mjd-del">삭제</button></div>';
+  }
+  function fbBody(){
+    var bd=$('mjdFbBody');if(!bd)return;
+    var L=fbList(),show=L.slice(0,FB.limit),h='',last=null;
+    show.forEach(function(f){
+      var a=f.appProperties||{},g=null;
+      if(FB.mode==='cust'&&FB.sort==='new'&&!FB.kind)g=(KIND[a.jvKind]||{l:'기타'}).l;
+      if(FB.mode==='all'&&FB.sort==='cust'){var c=fbCust(f);g=c?c.name:'목록에 없는 고객';}
+      if(g!=null&&g!==last){var n=L.filter(function(x){var b=x.appProperties||{};return FB.mode==='cust'?(KIND[b.jvKind]||{l:'기타'}).l===g:(((fbCust(x)||{}).name)||'목록에 없는 고객')===g;}).length;
+        h+='<p class="mjd-fbg">'+esc(g)+' <span>'+n+'개</span>'+(FB.mode==='all'&&a.jvCid&&fbCust(f)?' <button type="button" class="mjd-fbc" data-fbc="'+esc(a.jvCid)+'">자료 올리기 ›</button>':'')+'</p>';last=g;}
+      h+=fbRow(f);
+    });
+    if(!L.length)h='<p class="mjd-acc">찾는 자료가 없어요.</p>';
+    if(L.length>show.length)h+='<button type="button" class="mjd-btn line" id="mjdFbMore" style="margin-top:10px">더 보기 (남은 '+(L.length-show.length)+'개)</button>';
+    h+='<p class="mjd-acc" style="margin-top:8px">'+(FB.q||FB.kind?'찾은 자료 '+L.length+'개 · ':'')+'전체 '+FB.files.length+'개</p>';
+    bd.innerHTML=h;
+    var mo=$('mjdFbMore');if(mo)mo.onclick=function(){FB.limit+=FB.mode==='all'?100:50;fbBody();};
+    Array.prototype.forEach.call(bd.querySelectorAll('[data-fbc]'),function(b){b.onclick=function(){openCust(b.getAttribute('data-fbc'));};});
+    Array.prototype.forEach.call(bd.querySelectorAll('.mjd-frow'),function(row){
+      var id=row.getAttribute('data-id');
+      row.querySelector('.mjd-ck').onchange=function(){if(this.checked)FB.sel[id]=1;else delete FB.sel[id];fbSelBar();};
+      var del=row.querySelector('.mjd-del');
+      del.onclick=function(){
+        var nx=row.nextElementSibling;if(nx&&nx.classList.contains('mjd-delq'))return;
+        var q=document.createElement('div');q.className='mjd-delq';
+        q.innerHTML='<span>이 파일을 지울까요? 드라이브 휴지통으로 옮겨지고 30일 안에는 되살릴 수 있어요.</span><span class="bt"><button type="button" class="no">취소</button><button type="button" class="yes">삭제</button></span>';
+        row.after(q);del.style.visibility='hidden';
+        q.querySelector('.no').onclick=function(){q.remove();del.style.visibility='';};
+        q.querySelector('.yes').onclick=async function(){var y=this;y.disabled=true;y.textContent='지우는 중…';
+          try{await trash(id);fbGone([id]);toast('휴지통으로 옮겼어요');}
+          catch(e){y.disabled=false;y.textContent='삭제';toast('지우지 못했어요. 잠시 뒤 다시 해 주세요');}};
+      };
+    });
+    var all=$('mjdFbAll');if(all){var vis=show.map(function(f){return f.id;});all.checked=vis.length>0&&vis.every(function(i){return FB.sel[i];});}
+    fbSelBar();
+  }
+  function fbGone(ids){
+    var g={};ids.forEach(function(i){g[i]=1;delete FB.sel[i];});
+    FB.files=FB.files.filter(function(f){return !g[f.id];});
+    if(S.allFiles)S.allFiles=S.allFiles.filter(function(f){return !g[f.id];});
+    if(S.allFiles)Array.prototype.forEach.call(document.querySelectorAll('#mjdOv .mjd-tabn'),function(x){x.textContent=S.allFiles.length+'건';});
+    fbHead();if(FB.files.length)fbBody();
+  }
+  function fbSelBar(){
+    var bar=$('mjdFbSel');if(!bar)return;
+    var ids=Object.keys(FB.sel).filter(function(i){return FB.files.some(function(f){return f.id===i;});});
+    bar.hidden=!ids.length;if(!ids.length){bar.innerHTML='';return;}
+    bar.innerHTML='<span><b>'+ids.length+'개</b> 선택</span><span class="bt"><button type="button" class="no" id="mjdFbClr">선택 해제</button><button type="button" class="yes" id="mjdFbDel">선택한 '+ids.length+'개 삭제</button></span>';
+    $('mjdFbClr').onclick=function(){FB.sel={};fbBody();};
+    $('mjdFbDel').onclick=function(){
+      bar.innerHTML='<span><b>'+ids.length+'개 파일</b>을 지울까요? 드라이브 휴지통으로 옮겨지고 30일 안에는 되살릴 수 있어요.</span><span class="bt"><button type="button" class="no" id="mjdFbNo">취소</button><button type="button" class="yes" id="mjdFbYes">'+ids.length+'개 삭제</button></span>';
+      $('mjdFbNo').onclick=fbSelBar;
+      $('mjdFbYes').onclick=async function(){
+        var done=[],y=this;y.disabled=true;$('mjdFbNo').disabled=true;
+        var errs=await pool(ids,4,async function(id){await trash(id);done.push(id);y.textContent='지우는 중… '+done.length+'/'+ids.length;});
+        fbGone(done);toast(errs?(done.length+'개를 지웠어요. '+errs+'개는 지우지 못했어요'):(done.length+'개를 휴지통으로 옮겼어요'));
+      };
+    };
+  }
+  function renderAll(){
+    ui.cid=null;
+    var b=shell();
+    b.innerHTML=steps(2)+'<div class="mjd-card">'+tabs('all')+'<div class="mjd-fbtop"><p class="mjd-h" style="margin:0">📂 올린 자료 전체</p><button type="button" class="mjd-link" id="mjdTrashGo">🗑 최근 지운 자료</button></div>'
+      +'<p class="mjd-p">모든 고객의 자료를 한곳에서 찾고 지울 수 있어요. 고객 이름을 누르면 그 고객 자료 올리기로 가요.</p><div id="mjdFB"></div></div>';
+    wireTabs();
+    $('mjdTrashGo').onclick=renderTrash;
+    fbMount($('mjdFB'),{mode:'all'});
+  }
+  /* 최근 지운 자료 — 자비아가 올린 파일 중 휴지통에 있는 것(30일 안), 되살리기 */
+  function renderTrash(){
+    ui.cid=null;
+    var b=shell();
+    b.innerHTML=steps(2)+'<div class="mjd-card">'+tabs('all')+'<div class="mjd-fbtop"><p class="mjd-h" style="margin:0">🗑 최근 지운 자료</p><button type="button" class="mjd-link" id="mjdTrashBack">← 올린 자료 전체</button></div>'
+      +'<p class="mjd-p">지운 자료는 30일 동안 구글 드라이브 휴지통에 남아 있어요. [되살리기]를 누르면 원래 고객 폴더로 돌아가요.</p><div id="mjdTB"><p class="mjd-acc">불러오는 중…</p></div></div>';
+    wireTabs();
+    $('mjdTrashBack').onclick=renderAll;
+    var box=$('mjdTB'),cm=fbCustMap();
+    var q=prop('jvRole','file')+' and trashed=true';
+    dfetch('/drive/v3/files?q='+enc(q)+'&spaces=drive&pageSize=1000&orderBy='+enc('modifiedTime desc')+'&fields='+enc('files(id,name,appProperties,trashedTime,modifiedTime)'))
+      .then(function(r){return r.json();}).then(function(j){
+        var fs=j.files||[];if(!document.body.contains(box))return;
+        if(!fs.length){box.innerHTML='<p class="mjd-acc">최근 지운 자료가 없어요.</p>';return;}
+        box.innerHTML=fs.map(function(f){var a=f.appProperties||{},k=KIND[a.jvKind]||null,c=cm[a.jvCid];
+          var t=Date.parse(f.trashedTime||f.modifiedTime||'')||Date.now(),left=Math.max(0,30-Math.floor((Date.now()-t)/86400000));
+          return '<div class="mjd-frow" data-id="'+esc(f.id)+'"><span class="ic">'+(k?k.ic:'📎')+'</span><div class="mt"><a>'+esc(f.name)+'</a><small>'+esc(c?c.name:'목록에 없는 고객')+(k?' · '+esc(k.l):'')+' · '+left+'일 뒤 완전 삭제</small></div>'
+            +'<button type="button" class="mjd-res">되살리기</button></div>';}).join('');
+        Array.prototype.forEach.call(box.querySelectorAll('.mjd-res'),function(bt){bt.onclick=async function(){
+          var row=bt.closest('.mjd-frow');bt.disabled=true;bt.textContent='되살리는 중…';
+          try{await patchMeta(row.getAttribute('data-id'),{trashed:false});S.allFilesAt=0;row.remove();toast('되살렸어요');
+            if(!box.querySelector('.mjd-frow'))box.innerHTML='<p class="mjd-acc">최근 지운 자료가 없어요.</p>';}
+          catch(e){bt.disabled=false;bt.textContent='되살리기';toast('되살리지 못했어요. 잠시 뒤 다시 해 주세요');}};});
+      }).catch(function(){box.innerHTML='<p class="mjd-acc">목록을 불러오지 못했어요.</p>';});
   }
 
   /* 연결 끄기 */
