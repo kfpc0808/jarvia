@@ -526,8 +526,8 @@
     /* ★ 검색: 입력칸은 그대로 두고 목록만 다시 그림 — 한글 조합(ㅎ+ㅗ+ㅇ→홍)이 끊기지 않게 */
     var sr=$('mjdSrch');
     var upd=function(){ui.q=sr.value;ui.more=100;var w=$('mjdListWrap');if(w){w.innerHTML=listPart(list,map);wireList(list,map);}};
-    sr.oninput=function(e){if(e&&e.isComposing)return;clearTimeout(sr._t);sr._t=setTimeout(upd,200);};
-    sr.addEventListener('compositionend',function(){clearTimeout(sr._t);sr._t=setTimeout(upd,50);});
+    sr.oninput=function(){clearTimeout(sr._t);sr._t=setTimeout(upd,200);};   /* 입력칸을 다시 그리지 않으므로 조합 중에도 그대로 검색 */
+    sr.addEventListener('compositionend',function(){clearTimeout(sr._t);sr._t=setTimeout(upd,0);});
     wireList(list,map);
     $('mjdRoot').onclick=function(){ensureRoot().then(function(id){window.open('https://drive.google.com/drive/folders/'+id,'_blank','noopener');}).catch(function(){toast('잠시 뒤 다시 눌러 주세요');});};
     $('mjdOff').onclick=renderOff;
