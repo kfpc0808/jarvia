@@ -184,7 +184,7 @@
   }
 
   /* ───────── 폴더 구조 ───────── */
-  var S={root:null,sheet:null,pend:null,map:null,busy:false,again:false,prog:null,email:''};
+  var S={root:null,sheet:null,pend:null,map:null,busy:false,again:false,prog:null,email:'',gone:{},pin:{},goneMeta:{}};
   async function ensureRoot(){
     if(S.root)return S.root;
     var c=lsGet('root',null);
@@ -411,6 +411,7 @@
     +'#mjdOv .mjd-frow .mt small{display:block;font-size:11.5px;color:#8A93A8;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
     +'#mjdOv .mjd-fbc{border:0;background:none;padding:0;font:inherit;color:#1B5FA8;font-weight:700;cursor:pointer;text-decoration:underline}'
     +'#mjdOv .mjd-fbsel-bar{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:#15294A;color:#fff;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:13px;box-shadow:0 -4px 14px rgba(0,0,0,.12)}'
+    +'#mjdOv .mjd-fbsel-bar[hidden]{display:none}'
     +'#mjdOv .mjd-fbsel-bar>span:first-child{flex:1 1 180px;min-width:0;line-height:1.5}'
     +'#mjdOv .mjd-fbsel-bar .bt{display:flex;gap:6px;flex-shrink:0}'
     +'#mjdOv .mjd-fbsel-bar button{border:0;border-radius:8px;padding:7px 12px;font-size:12.5px;font-weight:700;font-family:inherit;cursor:pointer}'
@@ -422,6 +423,7 @@
     +'#mjdOv .mjd-tabn{font-weight:700;opacity:.85}'
     +'#mjdOv .mjd-sm .mjd-btn{padding:10px 0;font-size:13.5px}'
     +'#mjdOv .mjd-step.nav{font-family:inherit;cursor:pointer}'
+    +'#mjdOv .mjd-res.done{background:#EAF6EF;border-color:#2E7D4F}'
     +'#mjdOv .mjd-res{flex-shrink:0;border:1px solid #9CC7AE;background:#fff;color:#1F7A3E;font-size:12px;font-weight:700;border-radius:8px;padding:4px 10px;cursor:pointer;font-family:inherit}'
     +'#mjdOv .mjd-why{border:1.5px solid #E7D3A8;background:#FFFCF5}'
     +'#mjdOv .mjd-wi{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid #F1E6CF;min-width:0}'
@@ -849,6 +851,7 @@
     var need=files.reduce(function(t,f){return t+((isHwp(f.name)||f.size>MAX_BYTES)?0:f.size);},0);
     if(need>quotaLeft()){toast('남은 구글 저장공간('+gb(quotaLeft())+')보다 커요. 저장공간을 정리하고 올려 주세요');return;}
     var full=false,okN=0;
+    box.innerHTML='';   /* 올리기 결과는 이번에 올린 것만 보여 줌 */
     for(var i=0;i<files.length;i++){
       var f=files[i],line=document.createElement('div');line.className='mjd-file';
       line.innerHTML='<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(f.name)+'</span><b class="st" style="flex-shrink:0;font-size:12px;color:#8A6D2F">올리는 중…</b>';
@@ -859,8 +862,10 @@
       try{
         await ensureCustFolder(c);
         var sub=await ensureSub(c.id,kind),conv=convOf(f.name);
-        await upload({name:mkName(kind,date,org,((files.length>1&&doc!=='직접 입력')?'':memo),f.name,conv,doc,files.length>1),mimeType:conv||undefined,parents:[sub],
+        var upR=await upload({name:mkName(kind,date,org,((files.length>1&&doc!=='직접 입력')?'':memo),f.name,conv,doc,files.length>1),mimeType:conv||undefined,parents:[sub],
           appProperties:{jvRole:'file',jvCid:c.id,jvKind:kind}},f,mimeOf(f.name,f.type));
+        if(upR&&upR.id)line.setAttribute('data-fid',upR.id);
+        if(upR&&upR.id)S.pin[upR.id]={id:upR.id,name:upR.name,webViewLink:upR.webViewLink,createdTime:new Date().toISOString(),size:String(f.size||0),appProperties:{jvRole:'file',jvCid:c.id,jvKind:kind}};
         st.textContent='✓ 저장됐어요';st.style.color='#1F7A3E';okN++;
       }catch(e){if(e&&e.quota){full=true;st.textContent='구글 저장공간이 가득 찼어요';}else st.textContent='잠시 뒤 다시 올려 주세요';st.style.color='#B3261E';}
     }
@@ -897,7 +902,7 @@
     return load.then(function(fs){
       if(FB!==my||!document.body.contains(box))return;
       if(my.mode==='cust'&&ui.cid!==my.cid)return;
-      my.files=fs.slice();fbHead();fbBody();
+      my.files=fbFix(fs,my.mode==='cust'?my.cid:null);fbHead();fbBody();
     }).catch(function(){if(FB===my)box.innerHTML='<p class="mjd-acc">목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>';});
   }
   function fbCust(f){var cid=(f.appProperties||{}).jvCid;return FB.cm[cid]||null;}
@@ -975,8 +980,21 @@
     var all=$('mjdFbAll');if(all){var vis=show.map(function(f){return f.id;});all.checked=vis.length>0&&vis.every(function(i){return FB.sel[i];});}
     fbSelBar();
   }
+  /* 방금 지우거나 되살린 파일 — 드라이브 목록 반영이 늦어도 화면엔 바로 맞게 */
+  S.gone=S.gone||{};S.pin=S.pin||{};S.goneMeta=S.goneMeta||{};
+  function fbFix(fs,cid){
+    var seen={},out=[];
+    fs.forEach(function(f){if(S.gone[f.id])return;seen[f.id]=1;out.push(f);});
+    Object.keys(S.pin).forEach(function(id){var f=S.pin[id];if(seen[id]||S.gone[id])return;if(cid&&(f.appProperties||{}).jvCid!==cid)return;out.push(f);});
+    out.sort(function(a,b){return a.createdTime<b.createdTime?1:a.createdTime>b.createdTime?-1:0;});
+    return out;
+  }
   function fbGone(ids){
-    var g={};ids.forEach(function(i){g[i]=1;delete FB.sel[i];});
+    ids.forEach(function(i){S.gone[i]=1;delete S.pin[i];var f=FB.files.find(function(x){return x.id===i;});if(f)S.goneMeta[i]=Object.assign({},f,{trashedTime:new Date().toISOString()});});
+    var g={};ids.forEach(function(i){g[i]=1;delete FB.sel[i];
+      var ln=document.querySelector('#mjdUp [data-fid="'+i+'"] .st');if(ln){ln.textContent='🗑 지웠어요';ln.style.color='#8A93A8';}});
+    var up=$('mjdUp');
+    if(up&&up.querySelector('[data-fid]')&&!Array.prototype.some.call(up.querySelectorAll('[data-fid] .st'),function(x){return /저장됐어요/.test(x.textContent);})){var tp=up.querySelector('.mjd-wt');if(tp)tp.remove();}
     FB.files=FB.files.filter(function(f){return !g[f.id];});
     if(S.allFiles)S.allFiles=S.allFiles.filter(function(f){return !g[f.id];});
     if(S.allFiles)Array.prototype.forEach.call(document.querySelectorAll('#mjdOv .mjd-tabn'),function(x){x.textContent=S.allFiles.length+'건';});
@@ -1019,7 +1037,9 @@
     var q=prop('jvRole','file')+' and trashed=true';
     dfetch('/drive/v3/files?q='+enc(q)+'&spaces=drive&pageSize=1000&orderBy='+enc('modifiedTime desc')+'&fields='+enc('files(id,name,appProperties,trashedTime,modifiedTime)'))
       .then(function(r){return r.json();}).then(function(j){
-        var fs=j.files||[];if(!document.body.contains(box))return;
+        var fs=(j.files||[]).filter(function(f){return !S.pin[f.id];}),have={};fs.forEach(function(f){have[f.id]=1;});
+        Object.keys(S.goneMeta).forEach(function(id){if(S.gone[id]&&!have[id])fs.unshift(S.goneMeta[id]);});
+        if(!document.body.contains(box))return;
         if(!fs.length){box.innerHTML='<p class="mjd-acc">최근 지운 자료가 없어요.</p>';return;}
         box.innerHTML=fs.map(function(f){var a=f.appProperties||{},k=KIND[a.jvKind]||null,c=cm[a.jvCid];
           var t=Date.parse(f.trashedTime||f.modifiedTime||'')||Date.now(),left=Math.max(0,30-Math.floor((Date.now()-t)/86400000));
@@ -1027,8 +1047,14 @@
             +'<button type="button" class="mjd-res">되살리기</button></div>';}).join('');
         Array.prototype.forEach.call(box.querySelectorAll('.mjd-res'),function(bt){bt.onclick=async function(){
           var row=bt.closest('.mjd-frow');bt.disabled=true;bt.textContent='되살리는 중…';
-          try{await patchMeta(row.getAttribute('data-id'),{trashed:false});S.allFilesAt=0;row.remove();toast('되살렸어요');
-            if(!box.querySelector('.mjd-frow'))box.innerHTML='<p class="mjd-acc">최근 지운 자료가 없어요.</p>';}
+          try{var id=row.getAttribute('data-id');await patchMeta(id,{trashed:false});
+            delete S.gone[id];delete S.goneMeta[id];
+            try{var r=await dfetch('/drive/v3/files/'+id+'?fields='+enc(FB_FIELDS));var f=await r.json();if(f&&f.id){S.pin[id]=f;
+              if(S.allFiles&&!S.allFiles.some(function(x){return x.id===id;})){S.allFiles.unshift(f);}}}catch(_g){}
+            var n=S.allFiles?S.allFiles.length:null;if(n!=null)Array.prototype.forEach.call(document.querySelectorAll('#mjdOv .mjd-tabn'),function(x){x.textContent=n+'건';});
+            bt.outerHTML='<button type="button" class="mjd-res done">✓ 되살림 · 보기 ›</button>';
+            row.querySelector('.mjd-res').onclick=renderAll;
+            toast('되살렸어요. 올린 자료 전체에 바로 보여요');}
           catch(e){bt.disabled=false;bt.textContent='되살리기';toast('되살리지 못했어요. 잠시 뒤 다시 해 주세요');}};});
       }).catch(function(){box.innerHTML='<p class="mjd-acc">목록을 불러오지 못했어요.</p>';});
   }
