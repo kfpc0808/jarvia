@@ -37,7 +37,14 @@
   function vault(){try{return String(window.ccVaultId?window.ccVaultId():'');}catch(e){return '';}}
   function isOwner(){return window.__ccOwnerView===true&&/^fc:/.test(vault());}
   function lid(){return vault().replace(/^fc:/,'').toLowerCase();}
-  function allowed(){return isOwner()&&PILOT.indexOf(lid())>=0;}
+  function pilotOk(){return !PILOT.length||PILOT.indexOf(lid())>=0;}   /* 전체 오픈 때 PILOT=[] 로 비우면 모든 회원 */
+  /* ★ [2026-12-09] 엑셀금융서비스 소속 — 회사 드라이브 저장 방식이 준비될 때까지(1월 초) 자료실 대신 「오픈 예정」 안내.
+     판단: orgPolicy==='excel' 또는 소속사2(companyStd)·소속사(company)에 「엑셀」. 회원 정보를 아직 못 읽었으면 막는다(안전 쪽) */
+  function orgInfo(){try{return window.__mjdOrg?window.__mjdOrg():null;}catch(e){return null;}}
+  function isExcel(){var o=orgInfo();if(!o)return true;return o.pol==='excel'||/엑셀/.test(o.std||'')||/엑셀/.test(o.co||'');}
+  function allowed(){return isOwner()&&pilotOk()&&!isExcel();}
+  function soon(){var o=orgInfo();return isOwner()&&pilotOk()&&!!o&&isExcel();}
+  var SOON_TXT='1월 초 오픈 예정';
   function lsGet(k,d){try{var v=localStorage.getItem('mjd_'+k+'_'+vault());return v==null?d:JSON.parse(v);}catch(e){return d;}}
   function lsSet(k,v){try{localStorage.setItem('mjd_'+k+'_'+vault(),JSON.stringify(v));}catch(e){}}
   function isOn(){return allowed()&&lsGet('on',false)===true;}
@@ -421,6 +428,14 @@
     return $('mjdIn');
   }
   function close(){var ov=$('mjdOv');if(ov)ov.style.display='none';ui.open=false;}
+  function renderSoon(){
+    var b=shell();
+    b.innerHTML='<div class="mjd-card" style="text-align:center;padding:28px 18px"><p style="font-size:34px;margin:0">📁</p>'
+      +'<p class="mjd-h" style="margin-top:8px">MyJai 고객 자료실은 1월 초에 열려요</p>'
+      +'<p class="mjd-p">그때 고객 등록과 증권·재무자료 올리기를 여기서 하실 수 있어요.<br>지금은 고객입력 화면과 📎 파일 첨부를 그대로 이용해 주세요.</p>'
+      +'<button type="button" class="mjd-btn" id="mjdSoonX" style="margin-top:14px">닫기</button></div>';
+    $('mjdSoonX').onclick=close;
+  }
   function steps(n){
     var t=['① 구글 연결','② 고객 자료','③ MyJai 쓰기'];
     return '<div class="mjd-steps">'+t.map(function(x,i){return '<div class="mjd-step '+(i<n?'ok':(i===n?'on':''))+'">'+(i<n?'✓ ':'')+x+'</div>';}).join('')+'</div>';
@@ -703,7 +718,8 @@
   async function mjdOpen(opt){
     opt=opt||{};
     if(!allowed()){
-      await waitFor(function(){return window.__ccOwnerView===true;},6000);
+      await waitFor(function(){return window.__ccOwnerView===true&&!!orgInfo();},6000);
+      if(soon()){renderSoon();return;}
       if(!allowed()){toast('MyJai 고객 자료실은 준비 중이에요');return;}
     }
     shell().innerHTML='<p class="mjd-acc" style="text-align:center;padding:40px 0">불러오는 중…</p>';
@@ -721,6 +737,7 @@
 
   /* 기존 고객입력 화면의 안내 띠 */
   window.mjdBannerHtml=function(){
+    if(soon())return '<div style="background:#F4F7FB;border:1px solid #DDE3EC;border-radius:11px;padding:10px 12px;margin-bottom:10px;font-size:12.5px;line-height:1.6;color:#475569">📁 <b style="color:#15294A">MyJai 고객 자료실</b> — '+SOON_TXT+'이에요. 조금만 기다려 주세요.</div>';
     if(!allowed())return '';
     if(isOn())return '<div style="background:#EEF8F1;border:1px solid #9BC9A8;border-radius:11px;padding:10px 12px;margin-bottom:10px;font-size:12.5px;line-height:1.6;color:#1F5133">✅ 여기서 등록해도 MyJai에 자동으로 연결돼요. 증권 등 자료 파일은 <button type="button" onclick="window.mjdOpen()" style="border:0;background:none;padding:0;color:#15294A;font-weight:800;text-decoration:underline;font-size:12.5px;font-family:inherit;cursor:pointer">MyJai 고객 자료실</button>에서 올려 주세요.</div>';
     return '<div style="background:#FFF8E7;border:1.5px solid #E0C36B;border-radius:12px;padding:12px 13px;margin-bottom:10px">'
@@ -734,5 +751,5 @@
     mjdOpen({cid:cid});return true;
   };
 
-  window.MJD={open:mjdOpen,sync:function(){return syncAll(customersNow());},isOn:isOn,allowed:allowed};
+  window.MJD={open:mjdOpen,sync:function(){return isOn()?syncAll(customersNow()):Promise.resolve(null);},isOn:isOn,allowed:allowed};
 })();
