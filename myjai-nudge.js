@@ -7,6 +7,7 @@
    - 화면에 넣는 방법: </body> 앞에 <script src="myjai-nudge.js" defer></script> 한 줄. ═══ */
 (function(){
   if(window.MJN)return;
+  window.MJN={refresh:function(){}};return;   /* ★ [2026-12-09] MyJai 안내 줄 전체 중지(자비아 모든 화면·계산기) — 다시 켜려면 이 한 줄만 지우면 됨 */
   var CLAUDE='https://claude.ai/new?q=';
   var LS={get:function(k){try{return localStorage.getItem(k);}catch(e){return null;}},set:function(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
   var today=function(){return new Date(Date.now()+9*3600000).toISOString().slice(0,10);};
