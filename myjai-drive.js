@@ -787,14 +787,14 @@
       +'<div id="mjdOrgW"><label class="mjd-lab" id="mjdOrgL">보험사</label><input class="mjd-inp" id="mjdOrg" maxlength="30"></div></div>'
       +'<div id="mjdDocW" hidden><label class="mjd-lab">자료 이름 (필수)</label><div class="mjd-docs" id="mjdDocs"></div></div>'
       +'<label class="mjd-lab" id="mjdMemoL">짧은 메모 (선택 · 파일 고르기 전에 적어 주세요)</label><input class="mjd-inp" id="mjdMemo" maxlength="40" placeholder="예: 종신보험 리모델링 전">'
-      +'<div class="mjd-drop" id="mjdDrop">📎 여기를 눌러 파일 고르기<br><span style="font-size:12px;font-weight:600;color:#9A8350">또는 파일을 끌어다 놓으세요 · PDF·사진·엑셀·워드·파워포인트</span></div>'
+      +'<div class="mjd-drop" id="mjdDrop">📎 여기를 눌러 파일 고르기<br><span style="font-size:12px;font-weight:600;color:#9A8350">또는 파일을 끌어다 놓으세요 · PDF·사진·엑셀·워드·파워포인트</span><br><span style="font-size:11.5px;font-weight:600;color:#A8956A">여러 개 한 번에 OK · 파일 1개당 100MB까지 · 한글(hwp)은 PDF로 저장해서</span></div>'
       +'<input type="file" id="mjdFile" multiple style="display:none">'
       +'<div id="mjdUp"></div></div>'
       +'<div class="mjd-card"><p class="mjd-h" style="font-size:14px">올린 자료</p><div id="mjdFiles"><p class="mjd-acc">불러오는 중…</p></div>'
       +(e&&e.card?'<p style="margin:10px 0 0"><a class="mjd-link" style="color:#1B3A5C" target="_blank" rel="noopener" href="https://docs.google.com/document/d/'+esc(e.card)+'/edit">고객카드 열기 ›</a></p>':'')+'</div>';
     $('mjdBackList').onclick=function(){ui.cid=null;renderMain();};
     var setKind=function(k){ui.kind=k;Array.prototype.forEach.call(document.querySelectorAll('#mjdKinds button'),function(x){x.classList.toggle('on',x.getAttribute('data-k')===k);});
-      var o=KIND[k]||{};var w=$('mjdOrgW');if(w)w.style.visibility=o.org?'visible':'hidden';var l=$('mjdOrgL');if(l)l.textContent=o.org?(o.org+' (필수)'):'';var i=$('mjdOrg');if(i)i.placeholder=o.orgPh||'';
+      var o=KIND[k]||{};var w=$('mjdOrgW');if(w)w.style.display=o.org?'':'none';var l=$('mjdOrgL');if(l)l.textContent=o.org?(o.org+' (필수)'):'';var i=$('mjdOrg');if(i)i.placeholder=o.orgPh||'';
       var hn=$('mjdHint');if(hn)hn.textContent=KHINT[k]?('💡 MyJai가 '+KHINT[k][0]):'';
       ui.doc='';var dw=$('mjdDocW'),dc=$('mjdDocs');
       if(dw){dw.hidden=!o.docs;dc.innerHTML=(o.docs||[]).map(function(n){return '<button type="button" data-d="'+esc(n)+'">'+esc(n)+'</button>';}).join('');
@@ -811,7 +811,7 @@
     var refreshDrop=function(){var o=KIND[ui.kind]||{},d=$('mjdDrop');if(!d)return;
       var miss=!o.k?'👆 먼저 위에서 자료 종류를 골라 주세요':(needOrg()?('👆 '+esc(orgAsk(o.org))+' 먼저 적어 주세요'):(needDoc()?('👆 '+needDoc()):''));
       d.classList.toggle('lock',!!miss);
-      d.innerHTML=miss||('📎 여기를 눌러 <b>'+esc(o.l)+'</b> 파일 고르기<br><span style="font-size:12px;font-weight:600;color:#9A8350">또는 파일을 끌어다 놓으세요 · PDF·사진·엑셀·워드·파워포인트</span>');};
+      d.innerHTML=miss||('📎 여기를 눌러 <b>'+esc(o.l)+'</b> 파일 고르기<br><span style="font-size:12px;font-weight:600;color:#9A8350">또는 파일을 끌어다 놓으세요 · PDF·사진·엑셀·워드·파워포인트</span><br><span style="font-size:11.5px;font-weight:600;color:#A8956A">여러 개 한 번에 OK · 파일 1개당 100MB까지 · 한글(hwp)은 PDF로 저장해서</span>');};
     var blockMsg=function(){var o=KIND[ui.kind]||{};if(!o.k){toast('먼저 자료 종류를 골라 주세요');return true;}if(needOrg()){toast(orgAsk(o.org)+' 먼저 적어 주세요');var i=$('mjdOrg');if(i)i.focus();return true;}if(needDoc()){toast(needDoc());return true;}return false;};
     $('mjdOrg').oninput=refreshDrop;$('mjdMemo').oninput=refreshDrop;
     $('mjdDt').onchange=function(){if(!this.value)this.value=today();};
