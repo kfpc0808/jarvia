@@ -77,6 +77,7 @@
       var h=Object.assign({Authorization:'Bearer '+t},opt.headers||{});
       var r=await fetch(path.indexOf('http')===0?path:API+path,Object.assign({},opt,{headers:h}));
       if(r.ok)return r;
+      if(r.status===401&&a===0&&window.ccStorage.dropToken){window.ccStorage.dropToken();continue;}   /* ★ [2026-12-10] 보관 토큰이 거절되면 한 번 새로 받아 다시 시도 */
       if(a<4&&retryable(r.status)){var why='';if(r.status===403){try{why=await r.clone().text();}catch(_e){}if(!/rate|quota|limit/i.test(why)){var e0=new Error('drive-403');e0.status=403;throw e0;}}
         await sleep(800*Math.pow(2,a)+Math.random()*400);continue;}
       var e=new Error('drive-'+r.status);e.status=r.status;throw e;

@@ -6174,7 +6174,7 @@ function ccOpenSettings(){
     try{localStorage.removeItem('cc_pin_'+window._ccSlug);}catch(_e){}
     try{indexedDB.deleteDatabase('mycustomers_db');}catch(_e){}
     try{indexedDB.deleteDatabase('myplaces_db');}catch(_e){}
-    try{var _rm=[];for(var _i=0;_i<localStorage.length;_i++){var _k=localStorage.key(_i);if(/^(mpc_|cc_pin_)/.test(_k)&&_k!=='mpc_custom_rels')_rm.push(_k);   /* custom_rels는 드라이브 백업에 없어 보존 (고객정보 아님) */}_rm.forEach(function(k){try{localStorage.removeItem(k);}catch(_e2){}});}catch(_e){}
+    try{var _rm=[];for(var _i=0;_i<localStorage.length;_i++){var _k=localStorage.key(_i);if(/^(mpc_|cc_pin_|jv_gdtok_)/.test(_k)&&_k!=='mpc_custom_rels')_rm.push(_k);   /* custom_rels는 드라이브 백업에 없어 보존 (고객정보 아님) */}_rm.forEach(function(k){try{localStorage.removeItem(k);}catch(_e2){}});}catch(_e){}
     try{if(window.SmsCore&&typeof SmsCore.clearAll==='function')SmsCore.clearAll();}catch(_e){}
     toast('로그아웃되었습니다','info');setTimeout(()=>location.reload(),500);
   });
@@ -6243,14 +6243,17 @@ window.ccStorage=(function(){
   const connected=()=>{try{return localStorage.getItem('cc_gd_'+slug())==='1';}catch(_e){return false;}};
   /* ── 접근토큰 (서버가 리프레시로 발급 — 재로그인 없음) ── */
   let _tokP=null;   /* ★ [2026-11-05] 동시 요청 묶기 — 접속 직후 여러 기능이 한꺼번에 토큰을 요청해도 서버 호출은 1번 */
+  const _tkKey=()=>'jv_gdtok_'+slug();   /* ★ [2026-12-10] 접근 토큰을 브라우저에 보관 — 메인 화면·고객입력·자료실이 함께 재사용(만료 1시간) */
   async function token(){
     if(_tok&&Date.now()<_exp-60000)return _tok;
+    try{const c=JSON.parse(localStorage.getItem(_tkKey())||'null');if(c&&c.t&&Date.now()<c.e-60000){_tok=c.t;_exp=c.e;return _tok;}}catch(_e){}
     if(_tokP)return _tokP;
     _tokP=(async()=>{
     const r=await httpsCallable(fns,'gdAccessToken')({slug:slug(),pin:pin()});
     const d=r.data||{};if(!d.ok)throw new Error('token');
     _tok=d.accessToken;_exp=Date.now()+((d.expiresIn||3500)*1000);
     try{localStorage.setItem('cc_gd_'+slug(),'1');}catch(_e){}
+    try{localStorage.setItem(_tkKey(),JSON.stringify({t:_tok,e:_exp}));}catch(_e){}
     return _tok;
     })();
     try{return await _tokP;}finally{_tokP=null;}
@@ -6271,7 +6274,7 @@ window.ccStorage=(function(){
             if(!resp||!resp.code)throw new Error('no-code');
             const r=await httpsCallable(fns,'gdExchangeCode')({slug:slug(),pin:pin(),code:resp.code});
             const d=r.data||{};if(!d.ok)throw new Error('exchange');
-            if(d.accessToken){_tok=d.accessToken;_exp=Date.now()+((d.expiresIn||3500)*1000);}
+            if(d.accessToken){_tok=d.accessToken;_exp=Date.now()+((d.expiresIn||3500)*1000);try{localStorage.setItem(_tkKey(),JSON.stringify({t:_tok,e:_exp}));}catch(_e){}}
             try{localStorage.setItem('cc_gd_'+slug(),'1');}catch(_e){}
             res(true);
           }catch(e){rej(e);}
@@ -6285,6 +6288,7 @@ window.ccStorage=(function(){
   async function api(path,opt){
     const t=await token();
     const r=await fetch('https://www.googleapis.com'+path,Object.assign({},opt,{headers:Object.assign({'Authorization':'Bearer '+t},(opt&&opt.headers)||{})}));
+    if(r.status===401){_tok='';_exp=0;try{localStorage.removeItem(_tkKey());}catch(_e){}}   /* ★ [2026-12-10] 거절된 토큰은 버리고 다음에 새로 받음 */
     if(!r.ok)throw new Error('drive-'+r.status);
     return r;
   }
@@ -6441,7 +6445,8 @@ window.ccStorage=(function(){
     const r=await api('/drive/v3/files?q='+encodeURIComponent("'"+parent+"' in parents and trashed=false")+'&fields=files(id,name,mimeType,size,createdTime,thumbnailLink)&pageSize=200&orderBy=createdTime desc',{});
     return (await r.json()).files||[];
   }
-  return {connect:connect,connected:connected,token:token,ensureFolders:ensureFolders,
+  function dropToken(){_tok='';_exp=0;try{localStorage.removeItem(_tkKey());}catch(_e){}}   /* ★ [2026-12-10] 구글이 거절한 토큰 버리기(자료실 등에서 사용) */
+  return {connect:connect,connected:connected,token:token,dropToken:dropToken,ensureFolders:ensureFolders,
           saveJson:saveJson,loadJson:loadJson,uploadBytes:upsert,download:download,enc:enc,dec:dec,listFiles:listFiles};
 })();
 
@@ -10115,6 +10120,7 @@ async function ccVaultUI(next){
     const pin=await ccRequirePin();if(!pin)return;
     let _srvOk=true;
     try{await httpsCallable(fns,'gdDisconnect')({slug:ccVaultId(),pin:pin});}catch(_e){_srvOk=false;}
+    try{localStorage.removeItem('jv_gdtok_'+ccVaultId());}catch(_e){}   /* ★ [2026-12-10] 보관된 접근 토큰도 함께 삭제 */
     try{localStorage.removeItem('cc_gd_'+ccVaultId());localStorage.removeItem('cc_gdf_'+ccVaultId());localStorage.removeItem('myplaces_drive_on');}catch(_e){}   /* 나의 장소 플래그도 동시 해제 (2026-07-15) */
     try{if(window.ccSync)ccSync.setOff(true);}catch(_e){}   /* ★ 자동 재연결 금지 (2026-07-19) */
     try{ccGdChipsRefresh();}catch(_e){}                      /* ★ 화면의 '드라이브 연결됨' 표시 즉시 갱신 (2026-07-19) */
