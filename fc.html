@@ -2633,6 +2633,8 @@ async function init(){
       if(isOwnerView&&!window._ccSlug){ // ★ channelV2: 고객 채널 화면에서는 컨설턴트 도구(편집·매뉴얼·⋮·새요청 알림바) 미표시
         // ★ 자가치유: loginIdLower 미보유/불일치 시 본인 users 문서에만 조용히 보강 (대소문자 무시 조회 완결 — 새 파일·관리자 작업 불필요)
         try{const _need=((fcData&&fcData.loginId)||'').toLowerCase();if(_need&&fcData.loginIdLower!==_need){updateDoc(doc(db,'users',fcUid),{loginIdLower:_need}).catch(()=>{});}}catch(_e){}
+        /* ★ [2026-12-11] 기기 고객 저장소 주인 확인 — 이 기기에 다른 계정의 고객 자료가 남아 있으면 비운다(계정 전환 시 이전 계정 고객 노출·드라이브 혼입 방지). 표시가 없던 기존 기기는 지금 계정을 주인으로 기록만 한다 */
+        try{var _jvOwn='fc:'+String((fcData&&fcData.loginId)||loginId||'').toLowerCase();if(_jvOwn!=='fc:'){var _jvPrev=localStorage.getItem('jv_mc_owner');if(_jvPrev&&_jvPrev!==_jvOwn){try{indexedDB.deleteDatabase('mycustomers_db');}catch(_e){}try{indexedDB.deleteDatabase('myplaces_db');}catch(_e){}try{var _rm=[];for(var _i=0;_i<localStorage.length;_i++){var _k=localStorage.key(_i);var _kl=String(_k).toLowerCase();if((/^mpc_/.test(_k)&&_k!=='mpc_custom_rels')||_kl.indexOf('cc_v_'+_jvPrev+'_')===0||_kl==='jv_gdtok_'+_jvPrev)_rm.push(_k);}_rm.forEach(function(k){localStorage.removeItem(k);});}catch(_e){}try{if(window.SmsCore&&typeof SmsCore.clearAll==='function')SmsCore.clearAll();}catch(_e){}}localStorage.setItem('jv_mc_owner',_jvOwn);}}catch(_e){}
         loadFcAdminSection();
         fcNotifyStart();
         try{if(params.get('mjinbox')==='1'){setTimeout(function(){mjInboxCheck(true);},1200);}else setTimeout(function(){mjInboxCheck(false);},6000);}catch(_e){}   /* ★ [2026-11-27] MyJai 업무함 — 남은 요청이 있으면 접속마다 1번 보여준다 · ★ [2026-11-28] MyJai 「자비아에서 보기」(?mjinbox=1)는 바로 연다 */
@@ -16022,7 +16024,9 @@ function mpcRenderList(){var rows=$("mpcListRows"),lctl=$("mpcLctl");if(!rows)re
      삭제는 업로드 완료 전에 완료 알림이 떠서, 사용자가 바로 창을 닫으면 드라이브에 옛 목록이 남고
      다음 접속의 mpcGdPull → mpcMergeRemote가 remote-only 레코드를 전부 되살렸다(툼스톤 없음).
      기존 mpcGdPush(무음·재시도)는 그대로 두고, 결과를 알아야 하는 곳에서만 사용한다. */
+  function mpcOwnerBad(){try{var o=localStorage.getItem('jv_mc_owner');var v=String((window.ccVaultId&&window.ccVaultId())||'');return !!(o&&/^fc:/.test(v)&&o!==v.toLowerCase());}catch(_e){return false;}}   /* ★ [2026-12-11] 기기 저장소 주인이 지금 계정과 다르면 드라이브 저장 금지(다른 계정 고객 혼입 방지) */
   function mpcGdPushAwait(){
+    if(mpcOwnerBad())return Promise.resolve("off");
     try{localStorage.setItem("mpc_dirty","1");}catch(_e){}
     if(!mpcGdOn())return Promise.resolve("off");
     try{
@@ -16036,6 +16040,7 @@ function mpcRenderList(){var rows=$("mpcListRows"),lctl=$("mpcLctl");if(!rows)re
     try{localStorage.setItem("mpc_dirty","1");}catch(_e){}
     clearTimeout(_mpcGdT);_mpcGdT=setTimeout(function(){_mpcGdT=null;mpcGdPush();},600);}
   function mpcGdPushQ(retry){
+    if(mpcOwnerBad())return;
     try{localStorage.setItem("mpc_dirty","1");}catch(_e){}   /* 성공 확인 전까지 '백업 미완료' 표시 */
     if(!mpcGdOn())return;   /* 미연결: 플래그만 남김 → 다음 연결 시 자동 백업 */
     try{
