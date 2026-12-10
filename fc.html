@@ -6239,6 +6239,12 @@ const CC_FOLDERS=['문서함','문서함/보험·증권','문서함/계약서','
 /* ★ 채널 식별자 — 고객: 슬러그 / 컨설턴트 소유자뷰: fc:{loginId} (로그인=소유자). 2026-07 */
 function ccVaultId(){return window._ccSlug||((isOwnerView&&loginId)?('fc:'+loginId):'');}
 window.ccVaultId=ccVaultId;   /* ★ [2026-09-03] 고객 지도(classic 스크립트)의 캐시 키 계산용 노출 */
+/* ★ [2026-12-10] 앱 안 브라우저 연결 안내 문구 (공용) */
+window.ccInAppMsg=function(m){
+  if(m==='inapp-moved')return '크롬(일반 브라우저)이 열리면 「드라이브 연결하기」를 한 번 더 눌러 주세요';
+  if(m==='inapp')return '앱 안 브라우저에서는 구글 연결이 막혀요 — 화면 메뉴(⋯)에서 「Safari로 열기」 또는 「다른 브라우저로 열기」를 누른 뒤 연결해 주세요';
+  return '';
+};
 window.ccStorage=(function(){
   let _tok='',_exp=0,_key=null,_folders=null;
   const slug=()=>ccVaultId();
@@ -6266,7 +6272,16 @@ window.ccStorage=(function(){
     return new Promise(async(res,rej)=>{
       // 인앱 브라우저(카톡 등)에서는 구글 로그인 팝업이 정책상 차단됨 — 사전 안내
       const _ua=navigator.userAgent||'';
-      if(/KAKAOTALK|NAVER\(inapp|Instagram|FBAV|FBAN|Line\//i.test(_ua)){rej(new Error('inapp'));return;}
+      if(/KAKAOTALK|NAVER\(inapp|Instagram|FBAV|FBAN|Line\//i.test(_ua)){
+        /* ★ [2026-12-10] 앱 안 브라우저 → 일반 브라우저로 자동 전환해 연결 화면(open=drive)으로. 카톡=외부 브라우저, 안드로이드=크롬. 아이폰(카톡 외)은 전환 불가 → 안내 */
+        try{
+          const _u=new URL(location.href);_u.searchParams.set('open','drive');const _url=_u.toString();
+          /* 전환 후 2초 뒤에도 이 화면이 그대로 보이면(=다른 브라우저가 열리지 않음) 메뉴 안내로 바꾼다 */
+          const _go=function(h){location.href=h;setTimeout(function(){rej(new Error(document.visibilityState==='hidden'?'inapp-moved':'inapp'));},2000);};
+          if(/KAKAOTALK/i.test(_ua)){_go('kakaotalk://web/openExternal?url='+encodeURIComponent(_url));return;}
+          if(/Android/i.test(_ua)){_go('intent://'+_url.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(_url)+';end');return;}
+        }catch(_e){}
+        rej(new Error('inapp'));return;}
       // GIS 스크립트 로딩 대기 (async defer — 최대 4초)
       for(let i=0;i<20&&!(window.google&&google.accounts&&google.accounts.oauth2);i++){await new Promise(r=>setTimeout(r,200));}
       if(!(window.google&&google.accounts&&google.accounts.oauth2)){rej(new Error('gis'));return;}
@@ -6620,7 +6635,7 @@ window.__ccSyncConnect=function(){   /* ★ 배지 '연결 필요' 클릭 → �
       try{if(window.ccGdChipsRefresh)ccGdChipsRefresh();}catch(_e){}                    /* 연결 표시 갱신 */
       try{if(window.__aiSideRefresh)window.__aiSideRefresh();}catch(_e){}               /* ★ 지난 대화 사이드바 갱신 (2026-07-19) */
       toast(n?('백업 대기 '+n+'건을 드라이브에 저장했어요'):'구글 드라이브가 연결됐어요');});});})
-      .catch(function(e){toast(((e&&e.message)==='inapp')?'카카오톡·인스타 등 앱 안 브라우저에서는 구글 로그인이 막혀요 — Chrome·Safari로 열어주세요':'연결하지 못했어요. 잠시 후 다시 시도해주세요','warn');});
+      .catch(function(e){toast(window.ccInAppMsg((e&&e.message)||'')||'연결하지 못했어요. 잠시 후 다시 시도해주세요','warn');});
   }catch(_e){}
 };
 
@@ -7193,7 +7208,7 @@ function aiChkRecoverFail(why){
       window.__mpcDriveConnect(function(ok,err){
         if(ok){aiChkRecover();return;}
         b.disabled=false;b.textContent='구글 드라이브 연결하기 ›';
-        toast(err==='inapp'?'카카오톡·인스타 등 앱 안 브라우저에서는 구글 로그인이 막혀요 — Chrome·Safari로 열어주세요':'연결하지 못했어요. 잠시 후 다시 시도해주세요','warn');
+        toast(window.ccInAppMsg(err)||'연결하지 못했어요. 잠시 후 다시 시도해주세요','warn');
       });
     };
     return;
@@ -10103,7 +10118,7 @@ async function ccVaultUI(next){
     }catch(e){
       goBtn.disabled=false;goBtn.innerHTML='<span style="font-weight:900">G</span>&nbsp; Google 계정으로 연결';
       const em=(e&&e.message)||'';
-      if(em==='inapp')toast('카카오톡 등 앱 안 브라우저에서는 구글 연결이 제한돼요.\n⋮ 메뉴 → "다른 브라우저로 열기" 후 다시 시도해주세요','warn');
+      if(em==='inapp'||em==='inapp-moved')toast(window.ccInAppMsg(em),'warn');
       else if(em==='popup_failed_to_open')toast('브라우저가 팝업을 차단했어요 — 주소창의 팝업 차단 아이콘을 눌러 허용 후 다시','warn');
       else if(em==='popup_closed')toast('연결 창이 닫혔어요 — 다시 시도해주세요','warn');
       else if(em==='gis')toast('연결 도구를 불러오는 중이에요 — 잠시 후 다시 눌러주세요','warn');
@@ -15963,7 +15978,7 @@ function mpcRenderList(){var rows=$("mpcListRows"),lctl=$("mpcLctl");if(!rows)re
       }).catch(function(e){
         g.disabled=false;g.textContent="드라이브 연결하기";
         var m=String((e&&e.message)||"");
-        alert(m==="inapp"?"카카오톡 등 앱 안의 브라우저에서는 구글 연결 창이 열리지 않아요.\n크롬·사파리 등 일반 브라우저로 열어주세요.":(m==="gis"?"구글 연결 모듈을 불러오지 못했어요. 인터넷을 확인하고 다시 시도해 주세요.":"드라이브 연결이 완료되지 않았어요. 다시 시도해 주세요."));
+        alert((m==="inapp"||m==="inapp-moved")?window.ccInAppMsg(m):(m==="gis"?"구글 연결 모듈을 불러오지 못했어요. 인터넷을 확인하고 다시 시도해 주세요.":"드라이브 연결이 완료되지 않았어요. 다시 시도해 주세요."));
       });
     };
   }
