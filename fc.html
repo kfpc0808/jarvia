@@ -13065,8 +13065,19 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return
   });}
   function cst(m){return cdb.transaction(CSTORE,m).objectStore(CSTORE);}
   function custAll(){return new Promise(function(res){if(!cdb){res([]);return;}var out=[],c=cst("readonly").openCursor();c.onsuccess=function(e){var x=e.target.result;if(x){out.push(x.value);x.continue();}else res(out);};c.onerror=function(){res([]);};});}
-  function custPut(o,keepTs){try{if(!keepTs)o.updatedAt=Date.now();}catch(_e){}try{if(o&&o.id&&window.mpcHayDrop)window.mpcHayDrop(o.id);}catch(_e){}   /* ★ [2026-08-26] 저장 시 검색 색인 무효화 */return new Promise(function(res,rej){var r=cst("readwrite").put(o);r.onsuccess=function(){res();try{window.__ownerCustBadgeRefresh&&window.__ownerCustBadgeRefresh();}catch(_e){}};r.onerror=function(){rej(r.error);};});}
-  function custDel(id){try{if(window.mpcHayDrop)window.mpcHayDrop(id);}catch(_e){}   /* ★ [2026-08-26] 삭제 시 색인 제거 */return new Promise(function(res){var r=cst("readwrite").delete(id);r.onsuccess=r.onerror=function(){res();try{window.__ownerCustBadgeRefresh&&window.__ownerCustBadgeRefresh();}catch(_e){}};});}
+  /* ★ [2026-12-10] 고객 수 배지는 저장·삭제가 다 끝난 뒤 1초 후 한 번만 — 한 명 저장할 때마다 전체를 다시 읽고(수백 번)
+     30초마다 드라이브 동기화까지 따로 시작해, 「다시 불러오기」와 겹치며 같은 고객이 두 번 저장되던 문제 차단.
+     동기화·다시 불러오기가 진행 중이면 끝날 때까지 미룬다. */
+  var _mpcBadgeT=null;
+  function _mpcBadgeSoon(){
+    clearTimeout(_mpcBadgeT);
+    _mpcBadgeT=setTimeout(function(){
+      if(mpcSyncBusy){_mpcBadgeSoon();return;}
+      try{window.__ownerCustBadgeRefresh&&window.__ownerCustBadgeRefresh();}catch(_e){}
+    },1000);
+  }
+  function custPut(o,keepTs){try{if(!keepTs)o.updatedAt=Date.now();}catch(_e){}try{if(o&&o.id&&window.mpcHayDrop)window.mpcHayDrop(o.id);}catch(_e){}   /* ★ [2026-08-26] 저장 시 검색 색인 무효화 */return new Promise(function(res,rej){var r=cst("readwrite").put(o);r.onsuccess=function(){res();try{_mpcBadgeSoon();}catch(_e){}};r.onerror=function(){rej(r.error);};});}
+  function custDel(id){try{if(window.mpcHayDrop)window.mpcHayDrop(id);}catch(_e){}   /* ★ [2026-08-26] 삭제 시 색인 제거 */return new Promise(function(res){var r=cst("readwrite").delete(id);r.onsuccess=r.onerror=function(){res();try{_mpcBadgeSoon();}catch(_e){}};});}
   /* ★ [2026-11-06] 기기 저장소 연결(cdb)이 비어 있으면 다시 연결한 뒤 저장·삭제한다.
      열기 실패(8초 초과·차단)나 연결 해제 뒤에 드라이브 병합이 저장을 시도하면 cst() 의 cdb.transaction 에서
      "Cannot read properties of null" → 드라이브 확인 실패로 보이던 경로 차단. 연결이 있으면 종전과 완전히 같다(동기 동작 유지). */
