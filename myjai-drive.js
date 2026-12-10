@@ -277,7 +277,9 @@
       var todo=(list||[]).filter(function(c){return c&&c.id&&String(c.name||'').trim();});
       var ids={};todo.forEach(function(c){ids[c.id]=1;});
       var done=0;
-      errs+=await pool(todo,4,async function(c){await syncOne(c,map,root);done++;if(onProg)onProg(done,todo.length);if(done%20===0)lsSet('map',map);});
+      /* ★ [2026-12-10] 고객 폴더는 그 고객에게 처음 자료를 올릴 때 만든다(ensureCustFolder) — 여기서는 이미 폴더가 있는 고객만 고객카드·폴더 이름을 맞춤 */
+      var upd=todo.filter(function(c){var e=map[c.id];return e&&e.f;});
+      errs+=await pool(upd,4,async function(c){await syncOne(c,map,root);done++;if(onProg)onProg(done,upd.length);if(done%20===0)lsSet('map',map);});
       /* 안전장치: 고객 목록이 아직 덜 불러와졌을 때 폴더를 한꺼번에 「정리 대기」로 옮기지 않는다 */
       var gone=Object.keys(map).filter(function(k){return k!=='__root'&&!ids[k];});
       var mapN=Object.keys(map).length-1;
@@ -342,7 +344,7 @@
       var bytes=await window.ccStorage.download(it.f.driveId);
       var plain=await window.ccStorage.dec(bytes);
       var nm=String(it.f.name||'첨부');var kind=guessKind(nm+' '+String(it.f.desc||''));
-      var sub=await ensureSub(it.c.id,kind);var conv=convOf(nm);
+      await ensureCustFolder(it.c);var sub=await ensureSub(it.c.id,kind);var conv=convOf(nm);
       var base=nm.replace(/\.[^.]+$/,''),ext=conv?'':((nm.match(/\.[^.]+$/)||[''])[0]);
       await upload({name:(it.f.ts?new Date(it.f.ts+9*3600000).toISOString().slice(0,10).replace(/-/g,''):today().replace(/-/g,''))+'_'+KIND[kind].l+'_'+clean(base,80)+ext,
         mimeType:conv||undefined,parents:[sub],appProperties:{jvRole:'file',jvCid:it.c.id,jvKind:kind,jvSrc:it.f.driveId}},
@@ -361,7 +363,7 @@
   };
 
   /* ───────── 화면 ───────── */
-  var ui={open:false,cid:null,q:'',more:100,kind:'',busy:false};
+  var ui={open:false,cid:null,q:'',more:20,page:1,per:20,sort:'name',kind:'',busy:false};
   var CSS='#mjdOv{position:fixed;inset:0;z-index:9700;background:#F4F6FA;display:flex;flex-direction:column;font-family:inherit;color:#1F2937}'
     +'#mjdOv *{box-sizing:border-box}'
     +'#mjdOv .mjd-top{background:#15294A;color:#fff;display:flex;align-items:center;gap:10px;padding:12px max(16px,env(safe-area-inset-left));padding-top:calc(12px + env(safe-area-inset-top,0px))}'
@@ -389,6 +391,11 @@
     +'#mjdOv .mjd-li{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #E3E8F0;border-radius:11px;padding:11px 12px;margin-bottom:6px;cursor:pointer;width:100%;text-align:left;font-family:inherit}'
     +'#mjdOv .mjd-li .nm{font-size:14.5px;font-weight:800;color:#15294A;flex-shrink:0}'
     +'#mjdOv .mjd-li .sub{font-size:12px;color:#6B7280;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    +'#mjdOv .mjd-lbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 8px}#mjdOv .mjd-lbar .t{flex:1;min-width:0;font-size:12.5px;color:#5C6678;font-weight:700}'
+    +'#mjdOv .mjd-lbar select{border:1px solid #CDD5E1;border-radius:9px;padding:7px 8px;font-size:12.5px;font-family:inherit;background:#fff;color:#15294A;font-weight:700;max-width:100%}'
+    +'#mjdOv .mjd-pg{display:flex;justify-content:center;align-items:center;gap:4px;flex-wrap:wrap;margin:10px 0 2px}'
+    +'#mjdOv .mjd-pg button{min-width:34px;height:34px;border:1px solid #DDE3EC;background:#fff;border-radius:9px;font-size:13px;font-weight:700;color:#15294A;font-family:inherit;cursor:pointer;padding:0 8px}'
+    +'#mjdOv .mjd-pg button.on{background:#15294A;border-color:#15294A;color:#fff}#mjdOv .mjd-pg button:disabled{opacity:.35;cursor:default}#mjdOv .mjd-pg i{font-style:normal;color:#9AA3B2;padding:0 2px}'
     +'#mjdOv .mjd-li .ok{font-size:11px;color:#1F7A3E;font-weight:700;flex-shrink:0}'
     +'#mjdOv .mjd-kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}'
     +'#mjdOv .mjd-st{margin:8px 0 2px;min-width:0}'
@@ -565,10 +572,8 @@
   async function alreadyReady(){
     try{
       var b=shell();b.innerHTML='<p class="mjd-acc" style="text-align:center;padding:40px 0">구글 드라이브의 고객 폴더를 확인하고 있어요…</p>';
-      var list=await ensureCustomers();if(!list.length)return false;
-      var root=await ensureRoot(),m=await loadMap(root);
-      var n=Object.keys(m).filter(function(k){return k!=='__root';}).length;
-      if(n>=Math.floor(list.length*0.9)){lsSet('first',Date.now());renderMain();return true;}
+      var f=await dlist(prop('jvRole','root')+" and mimeType='"+G.FOLDER+"'",'id','createdTime');   /* ★ [2026-12-10] 고객 폴더는 올릴 때 만들므로 개수 대신 기본 폴더로 판단 */
+      if(f.length){S.root=f[0].id;lsSet('root',S.root);lsSet('first',Date.now());renderMain();return true;}
     }catch(e){}
     return false;
   }
@@ -580,8 +585,8 @@
     var setP=function(t,a,n,sub){var e=$('mjdPT');if(e&&t)e.textContent=t;var s=$('mjdPS');if(s&&sub)s.textContent=sub;var p=$('mjdPB');if(p)p.style.width=(n?Math.round(a/n*100):0)+'%';var c=$('mjdPN');if(c)c.textContent=n?(a+' / '+n):'';};
     try{
       var list=await ensureCustomers();
-      setP('고객 목록을 준비하고 있어요',0,list.length);
-      var r=await syncAll(list,function(a,n){setP('구글 드라이브에 고객별 폴더를 만드는 중',a,n,'처음 한 번만 해요. 창을 닫아도 다음에 이어서 진행됩니다.');});
+      setP('구글 드라이브에 「자비아 고객자료」 폴더를 만드는 중',0,0,'몇 초면 끝나요. 고객별 폴더는 자료를 처음 올릴 때 만들어져요.');
+      var r=await syncAll(list);
       var errN=(r&&r.errs)||0;
       if(r&&r.queued){await waitFor(function(){return !S.busy;},120000);}
       var c=await copyAttachments(list,function(a,n){setP('기존 첨부 파일 복사 중',a,n,'신분증·건강 서류처럼 민감한 파일은 복사하지 않아요.');});
@@ -622,17 +627,42 @@
   function listPart(list,map){
     var q=ui.q.trim().toLowerCase();
     var hits=list.filter(function(c){return c&&c.name&&(!q||String(c.name).toLowerCase().indexOf(q)>=0||String(c.phone||'').replace(/-/g,'').indexOf(q.replace(/-/g,''))>=0||String(c.company||'').toLowerCase().indexOf(q)>=0);})
-      .sort(function(a,b){return String(a.name).localeCompare(String(b.name),'ko');});
-    var shown=hits.slice(0,ui.more);
-    return '<div id="mjdList">'+(shown.length?shown.map(function(c){
+      .sort(custSort);
+    /* ★ [2026-12-10] 페이지 번호 방식 — 표시 수(10·20·50·100)와 정렬(가나다·최근 등록·생일)은 회원이 고름 */
+    var pages=Math.max(1,Math.ceil(hits.length/ui.per));if(ui.page>pages)ui.page=pages;if(ui.page<1)ui.page=1;
+    var shown=hits.slice((ui.page-1)*ui.per,ui.page*ui.per);
+    var opt=function(v,l,cur){return '<option value="'+v+'"'+(String(cur)===String(v)?' selected':'')+'>'+l+'</option>';};
+    var bar='<div class="mjd-lbar"><span class="t">'+(q?'찾은 고객 ':'전체 ')+hits.length+'명'+(pages>1?' · '+ui.page+'/'+pages+'쪽':'')+'</span>'
+      +'<select id="mjdSort" aria-label="정렬">'+opt('name','가나다순',ui.sort)+opt('new','최근 등록순',ui.sort)+opt('bday','생일순(1월부터)',ui.sort)+'</select>'
+      +'<select id="mjdPer" aria-label="표시 수">'+[10,20,50,100].map(function(n){return opt(n,n+'명씩',ui.per);}).join('')+'</select></div>';
+    return bar+'<div id="mjdList">'+(shown.length?shown.map(function(c){
           var e=map[c.id];var m=md(c);
           var sub=[m?(m.slice(0,2)+'.'+m.slice(2)):'',c.job||'',c.company||''].filter(Boolean).join(' · ');
           return '<button type="button" class="mjd-li" data-mjdc="'+esc(c.id)+'"><span class="nm">'+esc(c.name)+'</span><span class="sub">'+esc(sub)+'</span>'+'<span class="go">자료 올리기 ›</span></button>';
         }).join(''):'<p class="mjd-p" style="text-align:center;padding:18px 0">'+(q?'찾는 고객이 없어요':'아직 등록된 고객이 없어요 — [+ 고객 추가] 또는 엑셀 명단을 올려 주세요')+'</p>')+'</div>'
-      +(hits.length>shown.length?'<button type="button" class="mjd-btn line" id="mjdMore" style="margin-top:6px">더 보기 ('+(hits.length-shown.length)+'명)</button>':'');
+      +pager(ui.page,pages);
+  }
+  function custMs(v){try{if(!v)return 0;if(typeof v==='number')return v;if(v.toMillis)return v.toMillis();if(v.seconds)return v.seconds*1000;var t=Date.parse(v);return isNaN(t)?0:t;}catch(e){return 0;}}
+  function custSort(a,b){
+    var byName=String(a.name).localeCompare(String(b.name),'ko');
+    if(ui.sort==='new'){var d=custMs(b.createdAt)-custMs(a.createdAt);return d||byName;}
+    if(ui.sort==='bday'){var x=md(a)||'9999',y=md(b)||'9999';return x<y?-1:x>y?1:byName;}
+    return byName;
+  }
+  function pager(p,n){
+    if(n<=1)return '';
+    var h='<div class="mjd-pg"><button type="button" data-pg="'+(p-1)+'"'+(p<=1?' disabled':'')+' aria-label="이전 쪽">‹</button>';
+    var from=Math.max(1,p-2),to=Math.min(n,p+2);
+    if(from>1)h+='<button type="button" data-pg="1">1</button>'+(from>2?'<i>…</i>':'');
+    for(var i=from;i<=to;i++)h+='<button type="button" data-pg="'+i+'"'+(i===p?' class="on"':'')+'>'+i+'</button>';
+    if(to<n)h+=(to<n-1?'<i>…</i>':'')+'<button type="button" data-pg="'+n+'">'+n+'</button>';
+    return h+'<button type="button" data-pg="'+(p+1)+'"'+(p>=n?' disabled':'')+' aria-label="다음 쪽">›</button></div>';
   }
   function wireList(list,map){
-    var mo=$('mjdMore');if(mo)mo.onclick=function(){ui.more+=200;var w=$('mjdListWrap');if(w){w.innerHTML=listPart(list,map);wireList(list,map);}};
+    var redraw=function(top){var w=$('mjdListWrap');if(!w)return;w.innerHTML=listPart(list,map);wireList(list,map);if(top){var sr=$('mjdSrch');if(sr&&sr.scrollIntoView)sr.scrollIntoView({block:'start',behavior:'smooth'});}};
+    var so=$('mjdSort');if(so)so.onchange=function(){ui.sort=so.value;ui.page=1;redraw();};
+    var pe=$('mjdPer');if(pe)pe.onchange=function(){ui.per=+pe.value||20;ui.page=1;redraw();};
+    Array.prototype.forEach.call(document.querySelectorAll('#mjdOv [data-pg]'),function(bt){bt.onclick=function(){if(bt.disabled)return;ui.page=+bt.getAttribute('data-pg')||1;redraw(true);};});
     Array.prototype.forEach.call(document.querySelectorAll('#mjdOv [data-mjdc]'),function(bt){bt.onclick=function(){openCust(bt.getAttribute('data-mjdc'));};});
   }
   async function renderMain(){
@@ -658,7 +688,7 @@
     wireTabs();
     /* ★ 검색: 입력칸은 그대로 두고 목록만 다시 그림 — 한글 조합(ㅎ+ㅗ+ㅇ→홍)이 끊기지 않게 */
     var sr=$('mjdSrch');
-    var upd=function(){ui.q=sr.value;ui.more=100;var w=$('mjdListWrap');if(w){w.innerHTML=listPart(list,map);wireList(list,map);}};
+    var upd=function(){ui.q=sr.value;ui.page=1;var w=$('mjdListWrap');if(w){w.innerHTML=listPart(list,map);wireList(list,map);}};
     sr.oninput=function(){clearTimeout(sr._t);sr._t=setTimeout(upd,200);};   /* 입력칸을 다시 그리지 않으므로 조합 중에도 그대로 검색 */
     sr.addEventListener('compositionend',function(){clearTimeout(sr._t);sr._t=setTimeout(upd,0);});
     wireList(list,map);
@@ -778,7 +808,7 @@
     ui.kind='';   /* 고객마다 종류를 새로 고르게 — 미리 눌려 있으면 대부분 한 종류로 들어감 */
     var _m=md(c),_sb=[_m?(_m.slice(0,2)+'.'+_m.slice(2)):'',c.job||'',c.company||''].filter(Boolean).join(' · ');
     b.innerHTML=steps(1)
-      +'<div class="mjd-who"><span>📁</span><span class="nm">'+esc(c.name)+' 고객</span><span class="sb">'+esc(_sb)+'</span><button type="button" id="mjdBackList">고객 바꾸기</button></div>'
+      +'<div class="mjd-who"><span>📁</span><span class="nm">'+esc(c.name)+' 고객</span><span class="sb">'+esc(_sb)+'</span><button type="button" id="mjdBackList">‹ 이전 화면</button></div>'
       +'<div class="mjd-card"><p class="mjd-h">'+esc(c.name)+' 고객 자료 올리기</p>'
       +'<p class="mjd-p">파일 이름과 폴더는 자비아가 알아서 정리해요. 주민번호 뒷자리는 가리고 올려 주세요.</p>'
       +'<p class="mjd-sth">① 자료 종류를 고르세요</p>'
@@ -838,9 +868,13 @@
       return [y,dn,clean(org,30),mo||((dn&&!multi)?'':clean(base,60)||'자료')].filter(Boolean).join('_')+ext;}
     return ymd+'_'+KIND[kind].l+(clean(org,30)?'_'+clean(org,30):'')+'_'+m+ext;
   }
+  var _custP={};   /* ★ [2026-12-10] 같은 고객 폴더를 동시에 두 번 만들지 않게 */
   async function ensureCustFolder(c){
     var root=await ensureRoot(),map=await loadMap(root);
-    if(!map[c.id]||!map[c.id].f){await syncOne(c,map,root);lsSet('map',map);}
+    if(!map[c.id]||!map[c.id].f){
+      if(!_custP[c.id])_custP[c.id]=syncOne(c,map,root).then(function(){lsSet('map',map);delete _custP[c.id];},function(er){delete _custP[c.id];throw er;});
+      await _custP[c.id];
+    }
     return map[c.id];
   }
   async function uploadFiles(c,files){
