@@ -640,7 +640,7 @@
           var e=map[c.id];var m=md(c);
           var sub=[m?(m.slice(0,2)+'.'+m.slice(2)):'',c.job||'',c.company||''].filter(Boolean).join(' · ');
           return '<button type="button" class="mjd-li" data-mjdc="'+esc(c.id)+'"><span class="nm">'+esc(c.name)+'</span><span class="sub">'+esc(sub)+'</span>'+'<span class="go">자료 올리기 ›</span></button>';
-        }).join(''):'<p class="mjd-p" style="text-align:center;padding:18px 0">'+(q?'찾는 고객이 없어요':'아직 등록된 고객이 없어요 — [+ 고객 추가] 또는 엑셀 명단을 올려 주세요')+'</p>')+'</div>'
+        }).join(''):'<p class="mjd-p" style="text-align:center;padding:18px 0">'+(q?'찾는 고객이 없어요':'아직 등록된 고객이 없어요 — [+ 고객 추가] 또는 엑셀로 명단을 올려 주세요')+'</p>')+'</div>'
       +pager(ui.page,pages);
   }
   function custMs(v){try{if(!v)return 0;if(typeof v==='number')return v;if(v.toMillis)return v.toMillis();if(v.seconds)return v.seconds*1000;var t=Date.parse(v);return isNaN(t)?0:t;}catch(e){return 0;}}
@@ -674,10 +674,11 @@
       +'<div id="mjdWhy">'+whyHtml()+'</div>'
       +'<div class="mjd-card">'+tabs('up')+'<p class="mjd-h">② 고객 자료 올리기</p>'
       +'<div class="mjd-guide"><b>자료 올리기</b> ① 고객 고르기 <i>›</i> ② 자료 종류 고르기 <i>›</i> ③ 파일 올리기</div>'
+      +'<div class="mjd-row2 mjd-sm" style="margin-top:12px"><button type="button" class="mjd-btn line" id="mjdAddT">+ 고객 추가</button><button type="button" class="mjd-btn" id="mjdXlsT">📊 엑셀로 명단 올리기</button></div>'   /* ★ [2026-12-12] 고객이 많으면 아래 버튼이 안 보여 목록 위에도 둔다 */
       +'<input class="mjd-srch" id="mjdSrch" type="search" placeholder="자료를 올릴 고객 찾기 (이름·회사·전화번호)" value="'+esc(ui.q)+'">'
       +'<div id="mjdListWrap">'+listPart(list,map)+'</div>'
-      +'<p class="mjd-acc" style="margin:12px 0 0">찾는 고객이 없나요? 새 고객은 [+ 고객 추가], 여러 명은 엑셀 명단으로 올리면 고객관리·고객 지도에도 함께 반영돼요.</p>'
-      +'<div class="mjd-row2 mjd-sm" style="margin-top:8px"><button type="button" class="mjd-btn line" id="mjdAdd">+ 고객 추가</button><button type="button" class="mjd-btn line" id="mjdXls">📊 엑셀 명단 올리기</button></div>'
+      +'<p class="mjd-acc" style="margin:12px 0 0">찾는 고객이 없나요? 새 고객은 [+ 고객 추가], 여러 명은 엑셀로 명단을 올리면 고객관리·고객 지도에도 함께 반영돼요.</p>'
+      +'<div class="mjd-row2 mjd-sm" style="margin-top:8px"><button type="button" class="mjd-btn line" id="mjdAdd">+ 고객 추가</button><button type="button" class="mjd-btn line" id="mjdXls">📊 엑셀로 명단 올리기</button></div>'
       +'<p class="mjd-acc" style="margin-top:10px">전체 '+list.length+'명 · '+(S.busy?'반영 중…':('마지막 반영 '+(lsGet('last',0)?new Date(lsGet('last',0)).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'-')))+'</p></div>'
       +(list.length?claudeCard(list):'')
       +'<p class="mjd-acc" id="mjdAcc">'+(S.email?('연결된 구글 계정: '+esc(S.email)+' — Claude에도 같은 계정으로 드라이브를 연결해 주세요'):'')+'</p>'
@@ -685,6 +686,7 @@
       +'<p style="text-align:center;margin:8px 0 0"><button type="button" class="mjd-link" id="mjdRoot">내 드라이브에서 「자비아 고객자료」 열기</button> · <button type="button" class="mjd-link" id="mjdOff">MyJai 연결 끄기</button></p>';
     $('mjdAdd').onclick=function(){renderAdd();};
     $('mjdXls').onclick=openExcel;
+    $('mjdAddT').onclick=function(){renderAdd();};$('mjdXlsT').onclick=openExcel;
     wireWhy();
     wireTabs();
     /* ★ 검색: 입력칸은 그대로 두고 목록만 다시 그림 — 한글 조합(ㅎ+ㅗ+ㅇ→홍)이 끊기지 않게 */
@@ -789,14 +791,57 @@
     });
   }
 
-  /* 엑셀 명단 — 기존 엑셀 업로드(열 자동 맞춤·분석 화면·동명이인 확인)를 그대로 쓴다 */
+  /* 엑셀 명단 — 기존 엑셀 업로드(열 자동 맞춤·분석 화면·동명이인 확인)를 그대로 쓴다
+     ★ [2026-12-12] 자료실을 닫지 않는다 — 안내 창 → 파일 고르기 → 진행·결과를 자료실 위에 띄우고, 끝나면 목록을 새로 그린다 */
+  var _xlWatch=null;
+  function xlProg(){return document.getElementById('mpcXlsxProg');}
+  function xlBusy(){var p=xlProg();return !!((p&&p.classList.contains('show'))||$('mpcResOv')||$('mpcGateOv'));}
+  function xlFinish(){
+    if(_xlWatch){clearInterval(_xlWatch);_xlWatch=null;}
+    var p=xlProg();if(p)p.style.zIndex='';
+    if(ui.open&&!ui.cid)renderMain();
+  }
+  function xlOnPick(){
+    var inp=document.getElementById('mpcXlsxFile');if(inp)inp.removeEventListener('change',xlOnPick);
+    if(!inp||!inp.value)return;   /* 확인 창에서 [취소] → 안내 창에 그대로 남는다 */
+    var g=$('mjdXlOv');if(g)g.remove();
+    var p=xlProg();if(p)p.style.zIndex='9750';   /* 진행 창(기본 1600)이 자료실(9700) 밑에 가려지지 않게 */
+    var seen=false,idle=0,t0=Date.now();
+    if(_xlWatch)clearInterval(_xlWatch);
+    _xlWatch=setInterval(function(){
+      if(xlBusy()){seen=true;idle=0;return;}
+      idle++;
+      if((seen&&idle>=2)||(!seen&&Date.now()-t0>20000)||Date.now()-t0>1800000)xlFinish();
+    },500);
+  }
   function openExcel(){
     if(!window.__mpcExcelOpen){toast('고객 목록을 준비하고 있어요. 잠시 뒤 다시 눌러 주세요');return;}
-    close();
-    var bk=document.createElement('button');bk.type='button';bk.id='mjdBack';bk.textContent='← MyJai 고객 자료실로 돌아가기';
-    bk.onclick=function(){bk.remove();mjdOpen();};
-    document.body.appendChild(bk);
-    try{window.__mpcExcelOpen();}catch(e){toast('엑셀 올리기를 열지 못했어요');}
+    var old=$('mjdXlOv');if(old)old.remove();
+    var o=document.createElement('div');o.id='mjdXlOv';
+    o.style.cssText='position:fixed;inset:0;z-index:9740;background:rgba(15,27,51,.5);display:flex;align-items:center;justify-content:center;padding:16px;font-family:inherit';
+    o.innerHTML='<div style="background:#fff;border-radius:16px;max-width:400px;width:100%;max-height:88vh;overflow-y:auto;box-shadow:0 12px 40px rgba(0,0,0,.25)">'
+      +'<div style="background:#15294A;color:#fff;padding:15px 17px;font-size:15.5px;font-weight:800;border-radius:16px 16px 0 0">📊 엑셀로 명단 올리기</div>'
+      +'<div style="padding:16px 17px;font-size:13.5px;line-height:1.75;color:#31456B">'
+        +'<p style="margin:0 0 6px">✔ <b>이름</b>만 있어도 등록돼요</p>'
+        +'<p style="margin:0 0 6px">✔ <b>생년월일</b>도 있으면 생일·상령일 알림까지 챙겨 드려요</p>'
+        +'<p style="margin:0 0 6px">✔ 쓰시던 엑셀 그대로 올려도 돼요 · 한 번에 5,000명까지</p>'
+        +'<p style="margin:0;color:#6B7280;font-size:12.5px">이미 있는 고객은 바뀐 내용만 고치고, 새 고객만 더해져요</p>'
+      +'</div>'
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap;padding:0 17px 17px">'
+        +'<button type="button" id="mjdXlTpl" style="flex:1;min-width:120px;border:1.5px solid #15294A;background:#fff;color:#15294A;border-radius:11px;padding:12px 0;font-size:13.5px;font-weight:800;font-family:inherit;cursor:pointer">📥 양식 받기</button>'
+        +'<button type="button" id="mjdXlGo" style="flex:1.6;min-width:160px;border:0;background:#15294A;color:#fff;border-radius:11px;padding:12px 0;font-size:13.5px;font-weight:800;font-family:inherit;cursor:pointer">📂 내 엑셀 파일 고르기</button>'
+        +'<button type="button" id="mjdXlX" style="width:100%;border:0;background:none;color:#6B7280;padding:8px 0 0;font-size:13px;font-family:inherit;cursor:pointer">닫기</button>'
+      +'</div></div>';
+    document.body.appendChild(o);
+    var x=function(){var inp=document.getElementById('mpcXlsxFile');if(inp)inp.removeEventListener('change',xlOnPick);o.remove();};
+    $('mjdXlX').onclick=x;
+    o.addEventListener('click',function(ev){if(ev.target===o)x();});
+    $('mjdXlTpl').onclick=function(){try{if(window.__mpcTplDown)window.__mpcTplDown();else toast('양식을 불러오지 못했어요');}catch(e){toast('양식을 불러오지 못했어요');}};
+    $('mjdXlGo').onclick=function(){
+      var inp=document.getElementById('mpcXlsxFile');
+      if(inp){inp.removeEventListener('change',xlOnPick);inp.addEventListener('change',xlOnPick);}   /* 화면 원래 처리(onchange) 뒤에 실행됨 */
+      try{window.__mpcExcelOpen();}catch(e){toast('엑셀 올리기를 열지 못했어요');}
+    };
   }
 
   /* 고객 한 명 — 자료 올리기 */
