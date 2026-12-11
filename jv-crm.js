@@ -13,7 +13,9 @@ const ROLE_LABEL={free_user:'자비아(기간제)',user:'일반회원',jarvia_me
 const SVC={main_access:'메인 화면 진입',my_platform:'내채널',jdr:'데일리리포트',case_report:'클로징',tax_weekly:'택스컨설팅위클리',medical_weekly:'메디컬위클리',master_guide:'마스터가이드',report:'특급보고서',weekly_lecture:'토요특강',
  bizinfo:'기업마당',research_note:'연구노트',tax_navi:'예규판례',snapshot:'금융통계',calc:'계산기(전문가용)',pptgen:'PPT생성',hospital_search:'병의원',new_hospital:'신규개원',morning_reading:'아침독서',client_report:'고객Report',medical_archive:'메디컬진입',
  sms_page:'문자화면',sms_send:'문자발송',ai_proposal:'AI제안서',voice_input:'고객입력',ai_assistant:'AI비서',monthly_report:'월간전략',signals:'실시간자료실',morning_consensus:'모닝컨센서스',fcc_quick:'생일상령일',policy_analysis:'약관분석',
- corp_report:'기업진단',worklog:'업무일지',report_alim:'알림톡',inner_platform:'이너서클',easy_memo:'이지M²',sales_talk:'영업주제',sales_talk_week:'영업주제 주간모음',stat_corner:'상담용통계',mypb_check:'재무검진',quick_calc:'간편계산기',quick_use:'간편계산기 사용',content_gift:'콘텐츠 선물 공유'};
+ corp_report:'기업진단',worklog:'업무일지',report_alim:'알림톡',inner_platform:'이너서클',easy_memo:'이지M²',sales_talk:'영업주제',sales_talk_week:'영업주제 주간모음',stat_corner:'상담용통계',mypb_check:'재무검진',quick_calc:'간편계산기',quick_use:'간편계산기 사용',content_gift:'콘텐츠 선물 공유',
+ myjai:'MyJai',myjai_page:'MyJai 홈',myjai_vault:'MyJai 보관함 열람',mypb:'마이PB',perk_kmi:'KMI검진',tax_topic:'세무예규·판례 영업주제'};   /* ★ [2026-12-11] 빠진 기능 이름 추가 */
+const fnName=r=>r.c==='콘텐츠'?'콘텐츠 열람':r.c==='계산기'?(r.k==='quick_use'?'간편계산기 사용':'계산기(전문가용)'):(SVC[r.k]||'기타 기능');   /* ★ [2026-12-11] 기능 이름 한 곳에서 (영문 코드·「기능」 표시 없앰) */
 const TOUCH=[['client_report','고객 리포트'],['morning_consensus','모닝 컨센서스'],['sales_talk','오늘의 영업주제'],['customer_letter','고객 레터'],['mypb_check','마이PB 재무검진']];
 const HOWS=['📞 전화','💬 카톡','💬 알림톡','🏢 방문','🎥 줌','🏢 설명회','🗒 기타'];
 const RESS=[['통화 완료','ok'],['재연락 요청','re'],['문자 남김','msg'],['부재중','miss']];
@@ -315,7 +317,7 @@ async function loadLogs(days){
   const [sv,vl,cl,tx]=await Promise.all([q('service_logs'),q('view_logs'),q('calc_logs'),q('transactions')]);
   if(C.det!==d)return;
   const rows=[];
-  if(sv)sv.docs.forEach(x=>{const v=x.data();const k=String(v.service||'');rows.push({t:ms(v.createdAt),c:k==='main_access'?'접속':'기능',k,x:SVC[k]||k,main:k==='main_access',dev:devOf(v)});});
+  if(sv)sv.docs.forEach(x=>{const v=x.data();const k=String(v.service||'');rows.push({t:ms(v.createdAt),c:k==='main_access'?'접속':'기능',k,x:SVC[k]||'기타 기능',main:k==='main_access',dev:devOf(v)});});
   const cids=new Set();if(vl)vl.docs.forEach(x=>{const v=x.data();if(v.contentId)cids.add(String(v.contentId));});
   const ttl={};await Promise.all([...cids].slice(0,80).map(async c=>{try{const s=await getDoc(doc(C.db,'contents',c));if(s.exists())ttl[c]=s.data().title||'';}catch(_e){}}));
   if(vl)vl.docs.forEach(x=>{const v=x.data();const c=String(v.contentId||'');rows.push({t:ms(v.createdAt),c:'콘텐츠',k:'view',x:(ttl[c]||(c.startsWith('cr_')?'클로징리포트':'콘텐츠'))+' 열람',dev:devOf(v)});});
@@ -496,15 +498,15 @@ function tPat(d,m){
   const dsorted=[...dayset].sort();let best=0,run=0,prev=null;dsorted.forEach(k=>{run=(prev&&addD(prev,1)===k)?run+1:1;best=Math.max(best,run);prev=k;});
   const fv=Object.values(first);const avgFirst=fv.length?Math.round(fv.reduce((a,b)=>a+b,0)/fv.length):null;
   const dev={};L.forEach(r=>{if(r.dev)dev[r.dev]=(dev[r.dev]||0)+1;});const devTot=Object.values(dev).reduce((a,b)=>a+b,0);
-  const fc={},pc={};L.forEach(r=>{if(r.c==='접속'||r.c==='결제·포인트')return;const k=r.c==='콘텐츠'?'콘텐츠 열람':r.c==='계산기'?(r.k==='quick_use'?'간편계산기 사용':'계산기(전문가용)'):(SVC[r.k]||r.k);fc[k]=(fc[k]||0)+1;});
-  P.forEach(r=>{if(r.c==='접속'||r.c==='결제·포인트')return;const k=r.c==='콘텐츠'?'콘텐츠 열람':r.c==='계산기'?(r.k==='quick_use'?'간편계산기 사용':'계산기(전문가용)'):(SVC[r.k]||r.k);pc[k]=(pc[k]||0)+1;});
+  const fc={},pc={};L.forEach(r=>{if(r.c==='접속'||r.c==='결제·포인트')return;const k=fnName(r);fc[k]=(fc[k]||0)+1;});
+  P.forEach(r=>{if(r.c==='접속'||r.c==='결제·포인트')return;const k=fnName(r);pc[k]=(pc[k]||0)+1;});
   const F=Object.entries(fc).sort((a,b)=>b[1]-a[1]);const fmx=F.length?F[0][1]:1;
   const keyCnt={};L.forEach(r=>{if(r.k)keyCnt[r.k]=(keyCnt[r.k]||0)+1;});
   const TP=TOUCH.map(t=>[t[1],keyCnt[t[0]]||0,t[0]==='customer_letter']);
   const unusedAll=['client_report','morning_consensus','sales_talk','mypb_check','morning_reading','worklog','easy_memo','stat_corner','quick_calc','bizinfo','monthly_report'].filter(k=>!keyCnt[k]).map(k=>SVC[k]);
   // 흐름: 같은 날 이어진 기능 3개
   const flows={};const byDay={};L.slice().sort((a,b)=>a.t-b.t).forEach(r=>{if(r.c==='접속'||r.c==='결제·포인트')return;const k=ymd(new Date(r.t));(byDay[k]=byDay[k]||[]).push(r);});
-  Object.values(byDay).forEach(arr=>{for(let i=0;i+1<arr.length;i++){const a=arr[i],b=arr[i+1];if(b.t-a.t>40*60e3)continue;const na=a.c==='콘텐츠'?'콘텐츠 열람':(SVC[a.k]||a.c),nb=b.c==='콘텐츠'?'콘텐츠 열람':(SVC[b.k]||b.c);if(na===nb)continue;const key=na+' → '+nb;flows[key]=(flows[key]||0)+1;}});
+  Object.values(byDay).forEach(arr=>{for(let i=0;i+1<arr.length;i++){const a=arr[i],b=arr[i+1];if(b.t-a.t>40*60e3)continue;const na=fnName(a),nb=fnName(b);if(na===nb)continue;const key=na+' → '+nb;flows[key]=(flows[key]||0)+1;}});
   const FL=Object.entries(flows).sort((a,b)=>b[1]-a[1]).slice(0,4);
   // 비교
   const ag=C.agg;const rr=ag&&ag.byRole[m.role];
@@ -532,7 +534,7 @@ function tPat(d,m){
    ${sec('🔁 접속 규칙성')}<div class="kv"><div><span>접속일</span><b>${dayset.size}일 / ${days}일</b></div><div><span>평균 접속 간격</span><b>${dayset.size?(days/dayset.size).toFixed(1)+'일':'-'}</b></div>
     <div><span>최장 연속 접속</span><b>${best}일</b></div><div><span>평균 첫 이용 시각</span><b>${avgFirst==null?'-':(avgFirst<720?'오전 ':'오후 ')+(Math.floor(avgFirst/60)%12||12)+':'+pad(avgFirst%60)}</b></div>
     <div><span>접속한 날 평균 기능 이용</span><b>${dayset.size?(fn/dayset.size).toFixed(1)+'회':'-'}</b></div><div><span>마지막 접속</span><b>${agoTxt(m.ago)}</b></div></div></div>
-   ${sec('💻 이용 기기')}${devTot?`<div class="devbar2">${Object.entries(dev).map(([k,v],i)=>`<i style="width:${Math.round(v/devTot*100)}%;background:${['#2E86AB','#48A6CB','#A9D3E4'][i%3]}"></i>`).join('')}</div><div class="kv">${Object.entries(dev).map(([k,v])=>`<div><span>${k}</span><b>${Math.round(v/devTot*100)}%</b></div>`).join('')}</div>`:'<div class="sub">기기 정보가 아직 기록되지 않았습니다 (2차 「접속 기록 보강」 후 표시)</div>'}</div>
+   ${devTot?sec('💻 이용 기기'):''}${devTot?`<div class="devbar2">${Object.entries(dev).map(([k,v],i)=>`<i style="width:${Math.round(v/devTot*100)}%;background:${['#2E86AB','#48A6CB','#A9D3E4'][i%3]}"></i>`).join('')}</div><div class="kv">${Object.entries(dev).map(([k,v])=>`<div><span>${k}</span><b>${Math.round(v/devTot*100)}%</b></div>`).join('')}</div>`:''}${devTot?'</div>':''}
    ${sec('🧩 자주 이어지는 이용 흐름')}${FL.length?FL.map(f=>`<div class="flow">${f[0].split(' → ').map(x=>`<span>${esc(x)}</span>`).join('<i>→</i>')}<b>${f[1]}회</b></div>`).join(''):'<div class="sub">이어진 이용이 아직 적습니다</div>'}<div class="pnote">같은 날 40분 안에 이어서 쓴 기능을 묶어 셉니다</div></div>
    </div>
    ${sec('🎯 고객 접점 5가지 활용도')}<div class="tp5">${TP.map(t=>`<div class="${t[1]?'on':''}"><b>${t[1]?'✅':'⬜'}</b><span>${t[0]}</span><small>${t[2]?'기록 준비 중':(t[1]?t[1]+'회':'안 씀')}</small></div>`).join('')}</div><div class="pnote">5개 중 <b>${TP.filter(t=>t[1]).length}개</b> 활용 · 고객 레터는 이용 기록이 2차에 추가됩니다</div></div>
@@ -549,8 +551,8 @@ function tMon(d,m){
   (d.notes||[]).forEach(n=>{if(n.d)add(n.d.slice(0,7),o=>o.note++);});(d.reqs||[]).forEach(r=>{if(r.d)add(r.d.slice(0,7),o=>o.req++);});
   const mo=(C.lms[d.uid]||{}).months||{};Object.keys(mo).forEach(k=>{const kk=String(k).includes('-')?k:String(k).slice(0,4)+'-'+String(k).slice(4,6);add(kk,o=>o.lm+=Number(mo[k].playedSec)||0);});
   const keys=Object.keys(R).sort().reverse().slice(0,24);
-  return `<div class="crm-tw2"><table class="mtbl"><thead><tr><th>월</th><th>접속일</th><th>기능 이용</th><th>콘텐츠 열람</th><th>학습 시간</th><th>소통 기록</th><th>요청</th></tr></thead><tbody>
-   ${keys.map(k=>{const o=R[k];return `<tr><td>${k.slice(0,4)}년 ${Number(k.slice(5,7))}월</td><td>${o.days.size}일</td><td>${fmt(o.fn)}회</td><td>${fmt(o.view)}회</td><td>${hm(o.lm)}</td><td>${o.note}건</td><td>${o.req}건</td></tr>`;}).join('')||'<tr><td colspan="7" class="crm-empty">기록이 없습니다</td></tr>'}</tbody></table></div>
+  return `<div class="crm-tw2"><table class="mtbl"><thead><tr><th>월</th><th>접속일</th><th>기능 이용<br><small>콘텐츠 포함</small></th><th>그중 콘텐츠 열람</th><th>학습 시간</th><th>소통 기록</th><th>요청</th></tr></thead><tbody>
+   ${keys.map(k=>{const o=R[k];return `<tr><td>${k.slice(0,4)}년 ${Number(k.slice(5,7))}월</td><td>${o.days.size}일</td><td>${fmt(o.fn+o.view)}회</td><td>${fmt(o.view)}회</td><td>${hm(o.lm)}</td><td>${o.note}건</td><td>${o.req}건</td></tr>`;}).join('')||'<tr><td colspan="7" class="crm-empty">기록이 없습니다</td></tr>'}</tbody></table></div>
    <div class="crm-hint">지금 불러온 이용 기록 범위: 최근 ${d.logDays}일${d.logDays<365?' · <a href="#" id="crm-y1">1년 치 불러오기</a>':''} · 이용 기록은 1년 보관, 관리 기록·요청사항은 계속 보관 · 1년이 지난 달의 월별 요약 보관은 2차에서 추가됩니다</div>`;
 }
 function bindTab(d,m){
