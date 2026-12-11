@@ -31,14 +31,37 @@ export async function mountOrg(o) {
 async function renderList() {
   O.root.innerHTML = `<div id="org-app"><div class="og-h"><h2>🏢 단체가입회사</h2><button class="og-btn" id="og-new">+ 새 단체 등록</button></div>
   <p class="og-lead">회사 단위로 자비아를 쓰는 단체(B2B)를 등록하고 조직표·명단·단체 관리자 계정을 관리합니다. 명단은 <b>사번·소속·직급·직책만</b> 저장하며 이름은 받지 않습니다.</p>
-  <div id="og-list" class="og-empty">불러오는 중…</div></div>`;
+  <div id="og-list" class="og-empty">불러오는 중…</div>
+  <div class="og-box" style="margin-top:16px"><b>체험용 단체 (excel-demo)</b> <span class="og-meta">엑셀 조직·인원 구조 그대로 · 이름·사번·이용·실적은 가상 · 실제 회원 장부와 섞이지 않음 · 런칭 직전에 지움</span>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="og-btn" id="og-demo-b">체험 자료 만들기 · 다시 만들기</button><button class="og-btn sec" id="og-demo-w">체험 자료 전부 지우기</button></div>
+    <div id="og-demo-r" class="og-meta" style="margin-top:10px;line-height:1.8"></div></div></div>`;
   $o("og-new").onclick = () => openNew();
+  $o("og-demo-b").onclick = async (e) => {
+    if (!confirm("체험용 단체(excel-demo)를 새로 만듭니다. 이미 있으면 지우고 다시 만들며, 체험 계정 비밀번호도 새로 바뀝니다. 진행할까요?")) return;
+    busy(e.target, true, "만드는 중… (1~2분)");
+    try { const r = await api({ action: "demo_build" }); const url = location.origin + r.url;
+      $o("og-demo-r").innerHTML = `✓ 가상 구성원 ${fmt(r.people)}명(가입 ${fmt(r.joined)}명) · 조직 ${fmt(r.units)}개 · 이용 ${fmt(r.days)}일 · 실적 ${r.months[0]} ~ ${r.months[r.months.length - 1]}<br>
+        주소: <a href="${esc(url)}" target="_blank">${esc(url)}</a><br>${r.accounts.map((a) => `<b>${a.role === "company" ? "회사 전체관리자" : "리더(Win본부장)"}</b> 아이디 <b>${esc(a.loginId)}</b> · 비밀번호 <b>${esc(a.password)}</b>`).join("<br>")}
+        <br><span style="color:#B45309">※ 비밀번호는 지금 한 번만 보입니다. 엑셀 관리자에게 전달할 때 적어 두세요.</span>`;
+      O.toast("체험 단체를 만들었습니다."); await refreshListOnly(); }
+    catch (err) { $o("og-demo-r").textContent = "만들지 못했습니다: " + err.message; } finally { busy(e.target, false); }
+  };
+  $o("og-demo-w").onclick = async (e) => {
+    if (!confirm("체험용 단체(excel-demo)의 가상 자료와 체험 계정을 모두 지웁니다. 되돌릴 수 없습니다. 진행할까요?")) return;
+    busy(e.target, true, "지우는 중…");
+    try { const r = await api({ action: "demo_wipe" }); $o("og-demo-r").textContent = `✓ 체험 자료를 지웠습니다 (${fmt(r.deleted)}건).`; O.toast("체험 자료를 지웠습니다."); await refreshListOnly(); }
+    catch (err) { $o("og-demo-r").textContent = "지우지 못했습니다: " + err.message; } finally { busy(e.target, false); }
+  };
+  const refreshListOnly = async () => { try { await loadList(); } catch (_) { /* 무시 */ } };
+  await loadList();
+}
+async function loadList() {
   try {
     const r = await api({ action: "list" });
-    const el = $o("og-list"); el.className = "";
+    const el = $o("og-list"); el.className = ""; el.innerHTML = "";
     if (!r.orgs.length) { el.className = "og-empty"; el.textContent = "아직 등록된 단체가 없습니다. 「새 단체 등록」으로 시작하세요."; return; }
     el.innerHTML = `<div class="og-cards">${r.orgs.map((g) => `<button class="og-card" data-id="${esc(g.orgId)}">
-      <div class="og-ct">${g.color ? `<i style="background:${esc(g.color)}"></i>` : ""}${esc(g.name)} <small>${esc(g.orgId)}</small>${g.status !== "active" ? '<span class="og-tag red">이용 중지</span>' : ""}</div>
+      <div class="og-ct">${g.color ? `<i style="background:${esc(g.color)}"></i>` : ""}${esc(g.name)} <small>${esc(g.orgId)}</small>${g.demo ? '<span class="og-tag">체험용</span>' : ""}${g.status !== "active" ? '<span class="og-tag red">이용 중지</span>' : ""}</div>
       <div class="og-cs">${esc(g.svcName || "서비스명 미정")}</div>
       <div class="og-cm"><span>명단 <b>${fmt(g.rosterCount)}</b></span><span>가입 <b>${fmt(g.memberCount)}</b></span><span>조직 <b>${fmt(g.unitsCount)}</b></span><span>리더스 권한 <b>${g.adminCount}</b></span></div>
       <div class="og-cd">계약 ${esc(g.contractFrom || "-")} ~ ${esc(g.contractTo || "")} · 석수 ${fmt(g.seats)} · ${g.termsAgreedAt ? "회사 약관 동의 " + esc(fd(g.termsAgreedAt).slice(0, 10)) : "회사 약관 미동의"}</div></button>`).join("")}</div>`;
@@ -302,7 +325,7 @@ async function tLog(b) {
   const tbl = (head, rows) => rows.length ? `<div class="og-tw"><table class="og-tbl"><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>` : '<div class="og-empty">기록이 없습니다.</div>';
   try {
     const [a, r] = await Promise.all([api({ action: "access_log", orgId: O.orgId }), api({ action: "audit", orgId: O.orgId })]);
-    const ea = $o("ol-acc"); ea.className = ""; ea.innerHTML = tbl(["일시", "열람", "열람한 사람", "구분"], a.list.map((x) => `<tr><td class="og-nw">${fd(x.at)}</td><td>${esc(ACC[x.action] || x.action)}</td><td>${esc(x.viewer)}</td><td>${esc(x.role === "hq" ? "본사" : RK[x.role] || (x.role === "leader" ? "조직 리더" : x.role))}</td></tr>`));
+    const ea = $o("ol-acc"); ea.className = ""; ea.innerHTML = tbl(["일시", "열람", "열람한 사람", "구분"], a.list.map((x) => `<tr><td class="og-nw">${fd(x.at)}</td><td>${esc(ACC[x.action] || x.action)}</td><td>${esc(x.viewer)}${x.loginId ? ` <span class="og-meta">(${esc(x.loginId)})</span>` : ""}</td><td>${esc(x.role === "hq" ? "본사" : RK[x.role] || (x.role === "leader" ? "조직 리더" : x.role))}</td></tr>`));
     const el = $o("ol-list"); el.className = ""; el.innerHTML = tbl(["일시", "작업", "내용", "작업자"], r.list.map((x) => `<tr><td class="og-nw">${fd(x.at)}</td><td>${esc(ACT[x.action] || x.action)}</td><td class="og-det">${esc(Object.entries(x.detail || {}).map(([k, v]) => k + ": " + (Array.isArray(v) ? v.join(", ") : v)).join(" · "))}</td><td>${esc(x.by)}${x.byType === "org" ? " (회사)" : ""}</td></tr>`));
   } catch (e) { $o("ol-list").textContent = "불러오지 못했습니다: " + e.message; }
 }
