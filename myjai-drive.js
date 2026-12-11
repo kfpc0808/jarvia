@@ -391,6 +391,7 @@
     +'#mjdOv .mjd-srch{width:100%;border:1px solid #CDD5E1;border-radius:11px;padding:11px 12px;font-size:14px;font-family:inherit;margin:12px 0 8px;background:#fff}'
     +'#mjdOv .mjd-li{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #E3E8F0;border-radius:11px;padding:11px 12px;margin-bottom:6px;cursor:pointer;width:100%;text-align:left;font-family:inherit}'
     +'#mjdOv .mjd-li .nm{font-size:14.5px;font-weight:800;color:#15294A;flex-shrink:0}'
+    +'#mjdOv .mjd-li .ed{font-size:11.5px;font-weight:800;color:#15294A;background:#F4F6FA;border:1.5px solid #C9D2E0;border-radius:7px;padding:3px 8px;flex-shrink:0;white-space:nowrap;cursor:pointer}#mjdOv .mjd-li .ed:hover{border-color:#15294A}'   /* ★ [2026-12-12] 이름 옆 수정 */
     +'#mjdOv .mjd-li .sub{font-size:12px;color:#6B7280;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
     +'#mjdOv .mjd-lbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 8px}#mjdOv .mjd-lbar .t{flex:1;min-width:0;font-size:12.5px;color:#5C6678;font-weight:700}'
     +'#mjdOv .mjd-lbar select{border:1px solid #CDD5E1;border-radius:9px;padding:7px 8px;font-size:12.5px;font-family:inherit;background:#fff;color:#15294A;font-weight:700;max-width:100%}'
@@ -639,7 +640,7 @@
     return bar+'<div id="mjdList">'+(shown.length?shown.map(function(c){
           var e=map[c.id];var m=md(c);
           var sub=[m?(m.slice(0,2)+'.'+m.slice(2)):'',c.job||'',c.company||''].filter(Boolean).join(' · ');
-          return '<button type="button" class="mjd-li" data-mjdc="'+esc(c.id)+'"><span class="nm">'+esc(c.name)+'</span><span class="sub">'+esc(sub)+'</span>'+'<span class="go">자료 올리기 ›</span></button>';
+          return '<button type="button" class="mjd-li" data-mjdc="'+esc(c.id)+'"><span class="nm">'+esc(c.name)+'</span><span class="ed" role="button" tabindex="0" data-mjde="'+esc(c.id)+'">✏️ 수정</span><span class="sub">'+esc(sub)+'</span>'+'<span class="go">자료 올리기 ›</span></button>';
         }).join(''):'<p class="mjd-p" style="text-align:center;padding:18px 0">'+(q?'찾는 고객이 없어요':'아직 등록된 고객이 없어요 — [+ 고객 추가] 또는 엑셀로 명단을 올려 주세요')+'</p>')+'</div>'
       +pager(ui.page,pages);
   }
@@ -664,7 +665,8 @@
     var so=$('mjdSort');if(so)so.onchange=function(){ui.sort=so.value;ui.page=1;redraw();};
     var pe=$('mjdPer');if(pe)pe.onchange=function(){ui.per=+pe.value||20;ui.page=1;redraw();};
     Array.prototype.forEach.call(document.querySelectorAll('#mjdOv [data-pg]'),function(bt){bt.onclick=function(){if(bt.disabled)return;ui.page=+bt.getAttribute('data-pg')||1;redraw(true);};});
-    Array.prototype.forEach.call(document.querySelectorAll('#mjdOv [data-mjdc]'),function(bt){bt.onclick=function(){openCust(bt.getAttribute('data-mjdc'));};});
+    Array.prototype.forEach.call(document.querySelectorAll('#mjdOv [data-mjdc]'),function(bt){bt.onclick=function(ev){var ed=ev&&ev.target&&ev.target.closest?ev.target.closest('[data-mjde]'):null;if(ed){ev.stopPropagation();editCust(ed.getAttribute('data-mjde'));return;}openCust(bt.getAttribute('data-mjdc'));};});
+    Array.prototype.forEach.call(document.querySelectorAll('#mjdOv [data-mjde]'),function(x){x.onkeydown=function(ev){if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();ev.stopPropagation();editCust(x.getAttribute('data-mjde'));}};});
   }
   async function renderMain(){
     var b=shell();var list=customersNow();
@@ -684,9 +686,9 @@
       +'<p class="mjd-acc" id="mjdAcc">'+(S.email?('연결된 구글 계정: '+esc(S.email)+' — Claude에도 같은 계정으로 드라이브를 연결해 주세요'):'')+'</p>'
       +'<div id="mjdQuota">'+quotaHtml(S.quota)+'</div>'
       +'<p style="text-align:center;margin:8px 0 0"><button type="button" class="mjd-link" id="mjdRoot">내 드라이브에서 「자비아 고객자료」 열기</button> · <button type="button" class="mjd-link" id="mjdOff">MyJai 연결 끄기</button></p>';
-    $('mjdAdd').onclick=function(){renderAdd();};
+    $('mjdAdd').onclick=openAddSheet;
     $('mjdXls').onclick=openExcel;
-    $('mjdAddT').onclick=function(){renderAdd();};$('mjdXlsT').onclick=openExcel;
+    $('mjdAddT').onclick=openAddSheet;$('mjdXlsT').onclick=openExcel;
     wireWhy();
     wireTabs();
     /* ★ 검색: 입력칸은 그대로 두고 목록만 다시 그림 — 한글 조합(ㅎ+ㅗ+ㅇ→홍)이 끊기지 않게 */
@@ -789,6 +791,47 @@
         var dp=$('mjdDup');if(dp)dp.onclick=function(){saveNew(true);};
       }else if(er)er.textContent=msg||'저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.';
     });
+  }
+
+  /* ★ [2026-12-12] 고객 추가·수정 — 자비아의 기존 「고객입력」 창과 고객 편집 화면을 자료실 위에 띄워 그대로 쓴다(저장 경로 하나 유지).
+     창이 열려 있는 동안만 자료실(9700)보다 위층(9720)으로 올리고, 닫히면 되돌린 뒤 자료실 목록을 새로 그린다. */
+  var _ovWatch=null;
+  function ovWatch(get,isOpen,onEnd){
+    var seen=false,t0=Date.now();
+    if(_ovWatch)clearInterval(_ovWatch);
+    _ovWatch=setInterval(function(){
+      var el=get();var open=!!(el&&isOpen(el));
+      if(open){seen=true;if(el.style.zIndex!=='9720')el.style.zIndex='9720';return;}
+      if(seen||Date.now()-t0>30000){clearInterval(_ovWatch);_ovWatch=null;try{onEnd&&onEnd(seen);}catch(e){}}
+    },300);
+  }
+  function openAddSheet(){
+    if(!window.__vmOpenMode){renderAdd();return;}
+    try{window.__vmOpenMode('names');}catch(e){renderAdd();return;}
+    ovWatch(function(){return document.getElementById('vmSheet');},function(el){return el.style.display!=='none';},
+      function(){var el=document.getElementById('vmSheet');if(el)el.style.zIndex='';var mo=document.getElementById('mpOverlay');if(mo&&mo.classList.contains('show')){mo.style.zIndex='9720';editWatch();return;}if(ui.open&&!ui.cid)renderMain();});   /* 입력 창의 「고객수정」 탭으로 편집 화면이 열렸으면 그 화면도 자료실 위에서 마치게 */
+  }
+  function editWatch(){   /* 고객관리 화면(편집 창)이 닫히면 자료실로 돌아온다 */
+    var oSeen=false,formSeen=false,t0=Date.now();
+    if(_ovWatch)clearInterval(_ovWatch);
+    _ovWatch=setInterval(function(){
+      var o=document.getElementById('mpOverlay'),f=document.getElementById('mpCustForm');
+      var oOpen=!!(o&&o.classList.contains('show')),fOpen=!!(f&&f.classList.contains('show'));
+      if(oOpen){oSeen=true;if(o.style.zIndex!=='9720')o.style.zIndex='9720';}
+      if(fOpen){formSeen=true;return;}
+      var done=(formSeen&&!fOpen)||(oSeen&&!oOpen)||(!oSeen&&Date.now()-t0>30000);
+      if(!done)return;
+      clearInterval(_ovWatch);_ovWatch=null;
+      if(oOpen){var bk=document.getElementById('mpBack');try{if(bk)bk.click();}catch(e){}}   /* 편집을 마치면 고객관리 화면도 닫고 자료실로 */
+      setTimeout(function(){var o2=document.getElementById('mpOverlay');if(o2)o2.style.zIndex='';if(ui.open&&!ui.cid)renderMain();},250);
+    },300);
+  }
+  function editCust(cid){
+    if(!cid)return;
+    if(!window.__mpcEditById){toast('고객 편집 화면을 준비하고 있어요. 잠시 뒤 다시 눌러 주세요');return;}
+    var mo=document.getElementById('mpOverlay');if(mo)mo.style.zIndex='9720';   /* 고객관리 화면(편집 창 포함)을 자료실 위에 */
+    try{window.__mpcEditById(cid);}catch(e){if(mo)mo.style.zIndex='';toast('고객 편집 화면을 열지 못했어요');return;}
+    editWatch();
   }
 
   /* 엑셀 명단 — 기존 엑셀 업로드(열 자동 맞춤·분석 화면·동명이인 확인)를 그대로 쓴다
