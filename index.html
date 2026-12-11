@@ -12927,6 +12927,10 @@ function fccSang(birth){ // 상령일 = 생일 + 6개월 (월말 초과 시 익�
   if(d>dim[m-1]){d=1;m=(m===12)?1:m+1;}
   return fccD2(m)+fccD2(d);
 }
+/* ★ [2026-12-12] 서버에는 생일 월·일(birthMmdd)만 있다(출생연도는 회원 드라이브) — birthDate 가 없어도 월·일로 생일·상령일을 계산한다.
+   종전에는 birthDate(연도 포함)만 봐서 생일·상령일 팝업·표·캘린더가 0건/「—」로 나왔고, 생일 없는 고객은 만기까지 빠졌다 */
+function fccBmd(c){if(!c)return '';if(c.birthMmdd&&String(c.birthMmdd).length===4)return String(c.birthMmdd);const b=c.birthDate;return (b&&b.length===10)?(b.slice(5,7)+b.slice(8,10)):'';}
+function fccSangOf(c){if(c&&c.sangryeongMmdd&&String(c.sangryeongMmdd).length===4)return String(c.sangryeongMmdd);const m=fccBmd(c);return m?fccSang('2000-'+m.slice(0,2)+'-'+m.slice(2)):'';}
 // ── 동명이인 감지 & 식별자 제안 (D) ──
 function fccEscRe(s){return String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
 function fccSuggestName(base){
@@ -12958,11 +12962,10 @@ async function fccFetch(force){
 function fccMonthEvents(Y,M){
   const mm=fccD2(M);const ev=[];
   (fccCache||[]).forEach(c=>{
-    if(!c.birthDate||c.birthDate.length!==10)return;
-    const bm=(c.birthMmdd&&c.birthMmdd.length===4)?c.birthMmdd:(c.birthDate.slice(5,7)+c.birthDate.slice(8,10));
-    if(bm.slice(0,2)===mm)ev.push({d:parseInt(bm.slice(2,4),10),k:'생일',bg:'#E1F5EE',fg:'#085041',n:c.name,sub:'',cid:c.id});
-    const sg=(c.sangryeongMmdd&&c.sangryeongMmdd.length===4)?c.sangryeongMmdd:fccSang(c.birthDate);
-    if(sg.slice(0,2)===mm)ev.push({d:parseInt(sg.slice(2,4),10),k:'상령일',bg:'#FAEEDA',fg:'#633806',n:c.name,sub:'보험나이 +1',cid:c.id});
+    const bm=fccBmd(c);   /* ★ [2026-12-12] 월·일만 있어도 계산 · 생일이 없어도 아래 만기는 본다 */
+    if(bm&&bm.slice(0,2)===mm)ev.push({d:parseInt(bm.slice(2,4),10),k:'생일',bg:'#E1F5EE',fg:'#085041',n:c.name,sub:'',cid:c.id});
+    const sg=fccSangOf(c);
+    if(sg&&sg.slice(0,2)===mm)ev.push({d:parseInt(sg.slice(2,4),10),k:'상령일',bg:'#FAEEDA',fg:'#633806',n:c.name,sub:'보험나이 +1',cid:c.id});
     (c.contracts||[]).forEach(ct=>{
       if(!ct||!ct.maturityDate||String(ct.maturityDate).length!==10)return;
       const hit=ct.yearly?ct.maturityDate.slice(5,7)===mm:ct.maturityDate.slice(0,7)===Y+'-'+mm;   // 매년 갱신: 연도 무시, 월·일만 비교
@@ -14574,8 +14577,8 @@ window.fccRenderTable=function(){
   $('fcc-summary').textContent='고객 '+fccCache.length+'명 · 계약 '+totalContracts+'건'+(list.length!==fccCache.length?' · 조건 일치 '+list.length+'명':'')+' · '+(_st+1)+'–'+(_st+pageList.length)+'번 표시';
   fccSyncNoCore();
   $('fcc-tbody').innerHTML=pageList.map((c,_i)=>{
-    const hasB=!!(c.birthDate&&c.birthDate.length===10);
-    const sg=hasB?((c.sangryeongMmdd&&c.sangryeongMmdd.length===4)?c.sangryeongMmdd:fccSang(c.birthDate)):'';
+    const _bmd=fccBmd(c),hasB=!!_bmd;   /* ★ [2026-12-12] 월·일만 있어도 상령일 표시 */
+    const sg=hasB?fccSangOf(c):'';
     const sgTxt=hasB?(parseInt(sg.slice(0,2),10)+'/'+parseInt(sg.slice(2,4),10)):'—';
     const sgNow=hasB&&sg.slice(0,2)===mm;
     const ctHtml=(c.contracts&&c.contracts.length)
@@ -14593,7 +14596,7 @@ window.fccRenderTable=function(){
         /* ★ [2026-07-25] 체크박스는 c.id(fc_clients) 기준 — 상세정보 없는 중복본도 삭제 가능하게 */
       +'<td class="tc" style="color:#8B93AE;font-size:12px">'+(_st+_i+1)+'</td>'
       +'<td style="font-weight:700">'+fccEsc(c.name)+(D.id?'':' <span title="내 채널에 상세 정보가 없습니다" style="color:#C5CAD6;font-size:11px">·</span>')+'</td>'
-      +'<td>'+fccEsc(c.birthDate||'')+'</td>'
+      +'<td>'+fccEsc(c.birthDate||(_bmd?(_bmd.slice(0,2)+'-'+_bmd.slice(2)):''))+'</td>'
       +'<td>'+(sgNow?'<span style="background:#FAEEDA;color:#633806;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px">'+sgTxt+'</span>':sgTxt)+'</td>'
       +'<td>'+ctHtml+'</td>'
       +'<td>'+(D.phone?fccEsc(D.phone):dash)+'</td>'
@@ -14704,10 +14707,10 @@ window.fccExportIcs=function(which){
   var today=_fccIcsToday(), curY=today.slice(0,4), evs=[], n=0;
   list.forEach(function(c){
     var nm=c.name||'고객';
-    var hasB=!!(c.birthDate&&c.birthDate.length===10);
-    if(hasB){ evs.push(_fccIcsEvent('fcc-'+c.id+'-birth@jarvia.co.kr', c.birthDate, true, '['+nm+'] 생일')); n++; }
+    var _bmd=fccBmd(c),hasB=!!_bmd;   /* ★ [2026-12-12] 월·일만 있어도 생일·상령일 일정 */
+    if(hasB){ evs.push(_fccIcsEvent('fcc-'+c.id+'-birth@jarvia.co.kr', (c.birthDate&&c.birthDate.length===10)?c.birthDate:(curY+'-'+_bmd.slice(0,2)+'-'+_bmd.slice(2)), true, '['+nm+'] 생일')); n++; }
     if(hasB){
-      var sg=(c.sangryeongMmdd&&c.sangryeongMmdd.length===4)?c.sangryeongMmdd:fccSang(c.birthDate);
+      var sg=fccSangOf(c);
       if(sg&&sg.length===4){ evs.push(_fccIcsEvent('fcc-'+c.id+'-sang@jarvia.co.kr', curY+'-'+sg.slice(0,2)+'-'+sg.slice(2,4), true, '['+nm+'] 상령일')); n++; }
     }
     (c.contracts||[]).forEach(function(ct,i){
