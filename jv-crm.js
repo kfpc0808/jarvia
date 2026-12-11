@@ -15,7 +15,9 @@ const SVC={main_access:'메인 화면 진입',my_platform:'내채널',jdr:'데�
  sms_page:'문자화면',sms_send:'문자발송',ai_proposal:'AI제안서',voice_input:'고객입력',ai_assistant:'AI비서',monthly_report:'월간전략',signals:'실시간자료실',morning_consensus:'모닝컨센서스',fcc_quick:'생일상령일',policy_analysis:'약관분석',
  corp_report:'기업진단',worklog:'업무일지',report_alim:'알림톡',inner_platform:'이너서클',easy_memo:'이지M²',sales_talk:'영업주제',sales_talk_week:'영업주제 주간모음',stat_corner:'상담용통계',mypb_check:'재무검진',quick_calc:'간편계산기',quick_use:'간편계산기 사용',content_gift:'콘텐츠 선물 공유',
  myjai:'MyJai',myjai_page:'MyJai 홈',myjai_vault:'MyJai 보관함 열람',mypb:'마이PB',perk_kmi:'KMI검진',tax_topic:'세무예규·판례 영업주제'};   /* ★ [2026-12-11] 빠진 기능 이름 추가 */
-const fnName=r=>r.c==='콘텐츠'?'콘텐츠 열람':r.c==='계산기'?(r.k==='quick_use'?'간편계산기 사용':'계산기(전문가용)'):(SVC[r.k]||'기타 기능');   /* ★ [2026-12-11] 기능 이름 한 곳에서 (영문 코드·「기능」 표시 없앰) */
+const MJG={brief:'브리핑',read:'자료읽기',calc:'계산기',link:'영업주제·링크',gov:'정부지원·DART',cust:'고객관리',send:'발송',prop:'제안서',work:'업무일지·메모',vault:'보관함',pc:'PC도우미 설치',etc:'기타'};   /* ★ [2026-12-11] MyJai 도구 묶음 이름(관리자 접속통계 AS_MJ_COLS 와 같음) */
+const mjOk=v=>!String(v.service||'').startsWith('mj_')||!v.result||v.result==='done';   /* ★ [2026-12-11] MyJai 는 실행 완료만 셈(미리보기·막힘·오류 제외 — 접속통계와 같은 기준) */
+const fnName=r=>r.c==='MyJai'?'MyJai · '+(MJG[String(r.k).slice(3)]||'기타'):r.c==='콘텐츠'?'콘텐츠 열람':r.c==='계산기'?(r.k==='quick_use'?'간편계산기 사용':'계산기(전문가용)'):(SVC[r.k]||'기타 기능');   /* ★ [2026-12-11] 기능 이름 한 곳에서 (영문 코드·「기능」 표시 없앰) */
 const TOUCH=[['client_report','고객 리포트'],['morning_consensus','모닝 컨센서스'],['sales_talk','오늘의 영업주제'],['customer_letter','고객 레터'],['mypb_check','마이PB 재무검진']];
 const HOWS=['📞 전화','💬 카톡','💬 알림톡','🏢 방문','🎥 줌','🏢 설명회','🗒 기타'];
 const RESS=[['통화 완료','ok'],['재연락 요청','re'],['문자 남김','msg'],['부재중','miss']];
@@ -103,7 +105,7 @@ async function loadAgg(){
       getDocs(query(collection(db,'service_logs'),where('createdAt','>=',f),where('createdAt','<=',t))).catch(()=>null),
       getDocs(query(collection(db,'calc_logs'),where('createdAt','>=',f),where('createdAt','<=',t))).catch(()=>null),
       getDocs(query(collection(db,'view_logs'),where('createdAt','>=',f),where('createdAt','<=',t))).catch(()=>null)]);
-    if(sv)sv.docs.forEach(d=>{const v=d.data();if(v.userId)add(v.userId,v.createdAt,v.service!=='main_access');});
+    if(sv)sv.docs.forEach(d=>{const v=d.data();if(v.userId&&mjOk(v))add(v.userId,v.createdAt,v.service!=='main_access');});
     if(cl)cl.docs.forEach(d=>{const v=d.data();if(v.userId)add(v.userId,v.createdAt,true);});
     if(vl)vl.docs.forEach(d=>{const v=d.data();if(v.userId)add(v.userId,v.createdAt,true);});
   }catch(e){console.warn('[CRM] 이용 집계 실패',e.message);}
@@ -317,7 +319,7 @@ async function loadLogs(days){
   const [sv,vl,cl,tx]=await Promise.all([q('service_logs'),q('view_logs'),q('calc_logs'),q('transactions')]);
   if(C.det!==d)return;
   const rows=[];
-  if(sv)sv.docs.forEach(x=>{const v=x.data();const k=String(v.service||'');rows.push({t:ms(v.createdAt),c:k==='main_access'?'접속':'기능',k,x:SVC[k]||'기타 기능',main:k==='main_access',dev:devOf(v)});});
+  if(sv)sv.docs.forEach(x=>{const v=x.data();if(!mjOk(v))return;const k=String(v.service||'');const mj=k.startsWith('mj_');rows.push({t:ms(v.createdAt),c:k==='main_access'?'접속':mj?'MyJai':'기능',k,x:mj?('MyJai · '+(v.title||MJG[k.slice(3)]||'기타')+(k==='mj_calc'&&v.detail?' · '+v.detail:'')):(SVC[k]||'기타 기능'),main:k==='main_access',dev:devOf(v)});});
   const cids=new Set();if(vl)vl.docs.forEach(x=>{const v=x.data();if(v.contentId)cids.add(String(v.contentId));});
   const ttl={};await Promise.all([...cids].slice(0,80).map(async c=>{try{const s=await getDoc(doc(C.db,'contents',c));if(s.exists())ttl[c]=s.data().title||'';}catch(_e){}}));
   if(vl)vl.docs.forEach(x=>{const v=x.data();const c=String(v.contentId||'');rows.push({t:ms(v.createdAt),c:'콘텐츠',k:'view',x:(ttl[c]||(c.startsWith('cr_')?'클로징리포트':'콘텐츠'))+' 열람',dev:devOf(v)});});
@@ -472,7 +474,7 @@ function useRows(d){
   rows.sort((a,b)=>a.t-b.t);let g=null;const keep=[];rows.forEach(r=>{if(r.main&&g&&r.t-g.last<=30*60e3){g.n++;g.last=r.t;g.x='메인 화면 진입 ('+g.n+'회)';return;}if(r.main){g=r;g.n=1;g.last=r.t;}keep.push(r);});
   return keep.sort((a,b)=>b.t-a.t);
 }
-const CAT={'접속':['#E2F1F7','#155E7A'],'기능':['#EEF0FF','#3B3FA8'],'콘텐츠':['#E8F5E9','#2E7D32'],'계산기':['#E0F2F1','#00695C'],'결제·포인트':['#FFF8E1','#8D6E00'],'관리 기록':['#FFF1C9','#7A5600'],'요청':['#FFE0B2','#8A4B00']};
+const CAT={'접속':['#E2F1F7','#155E7A'],'기능':['#EEF0FF','#3B3FA8'],'콘텐츠':['#E8F5E9','#2E7D32'],'계산기':['#E0F2F1','#00695C'],'MyJai':['#F3E8FF','#6B21A8'],'결제·포인트':['#FFF8E1','#8D6E00'],'관리 기록':['#FFF1C9','#7A5600'],'요청':['#FFE0B2','#8A4B00']};
 function tUse(d){
   let rows=useRows(d);const cnt={};rows.forEach(r=>cnt[r.c]=(cnt[r.c]||0)+1);
   if(d.useCat)rows=rows.filter(r=>r.c===d.useCat);if(d.useQ)rows=rows.filter(r=>(r.x+' '+(r.s||'')).includes(d.useQ));
@@ -498,6 +500,8 @@ function tPat(d,m){
   const dsorted=[...dayset].sort();let best=0,run=0,prev=null;dsorted.forEach(k=>{run=(prev&&addD(prev,1)===k)?run+1:1;best=Math.max(best,run);prev=k;});
   const fv=Object.values(first);const avgFirst=fv.length?Math.round(fv.reduce((a,b)=>a+b,0)/fv.length):null;
   const dev={};L.forEach(r=>{if(r.dev)dev[r.dev]=(dev[r.dev]||0)+1;});const devTot=Object.values(dev).reduce((a,b)=>a+b,0);
+  /* ★ [2026-12-11] MyJai 이용 — 30분 안에 이어진 호출을 1회로 묶고, 시간은 첫~마지막 호출 사이(추정) */
+  const MJ={n:0,calls:0,min:0,last:0,g:{}};let mjs=null;L.filter(r=>r.c==='MyJai').sort((a,b)=>a.t-b.t).forEach(r=>{MJ.calls++;MJ.last=r.t;const gk=MJG[String(r.k).slice(3)]||'기타';MJ.g[gk]=(MJ.g[gk]||0)+1;if(mjs&&r.t-mjs.e<=30*60e3){mjs.e=r.t;}else{if(mjs)MJ.min+=Math.round((mjs.e-mjs.s)/60e3);mjs={s:r.t,e:r.t};MJ.n++;}});if(mjs)MJ.min+=Math.round((mjs.e-mjs.s)/60e3);
   const fc={},pc={};L.forEach(r=>{if(r.c==='접속'||r.c==='결제·포인트')return;const k=fnName(r);fc[k]=(fc[k]||0)+1;});
   P.forEach(r=>{if(r.c==='접속'||r.c==='결제·포인트')return;const k=fnName(r);pc[k]=(pc[k]||0)+1;});
   const F=Object.entries(fc).sort((a,b)=>b[1]-a[1]);const fmx=F.length?F[0][1]:1;
@@ -534,6 +538,7 @@ function tPat(d,m){
    ${sec('🔁 접속 규칙성')}<div class="kv"><div><span>접속일</span><b>${dayset.size}일 / ${days}일</b></div><div><span>평균 접속 간격</span><b>${dayset.size?(days/dayset.size).toFixed(1)+'일':'-'}</b></div>
     <div><span>최장 연속 접속</span><b>${best}일</b></div><div><span>평균 첫 이용 시각</span><b>${avgFirst==null?'-':(avgFirst<720?'오전 ':'오후 ')+(Math.floor(avgFirst/60)%12||12)+':'+pad(avgFirst%60)}</b></div>
     <div><span>접속한 날 평균 기능 이용</span><b>${dayset.size?(fn/dayset.size).toFixed(1)+'회':'-'}</b></div><div><span>마지막 접속</span><b>${agoTxt(m.ago)}</b></div></div></div>
+   ${MJ.n?sec('🤖 MyJai 이용')+`<div class="kv"><div><span>이용 횟수</span><b>${MJ.n}회</b></div><div><span>도구 실행</span><b>${MJ.calls}건</b></div><div><span>추정 이용 시간</span><b>약 ${MJ.min}분 <span class="sub">(추정)</span></b></div><div><span>마지막 이용</span><b>${md(ymd(new Date(MJ.last)))}</b></div></div><div class="pnote">${Object.entries(MJ.g).sort((a,b)=>b[1]-a[1]).map(([k,v])=>esc(k)+' '+v).join(' · ')}</div><div class="pnote">30분 안에 이어진 호출을 1회로 묶음 · 시간은 첫~마지막 호출 사이(호출 1건뿐인 회는 0분) · 실행 완료만 셈 · 대화 내용은 기록하지 않음</div></div>`:''}
    ${devTot?sec('💻 이용 기기'):''}${devTot?`<div class="devbar2">${Object.entries(dev).map(([k,v],i)=>`<i style="width:${Math.round(v/devTot*100)}%;background:${['#2E86AB','#48A6CB','#A9D3E4'][i%3]}"></i>`).join('')}</div><div class="kv">${Object.entries(dev).map(([k,v])=>`<div><span>${k}</span><b>${Math.round(v/devTot*100)}%</b></div>`).join('')}</div>`:''}${devTot?'</div>':''}
    ${sec('🧩 자주 이어지는 이용 흐름')}${FL.length?FL.map(f=>`<div class="flow">${f[0].split(' → ').map(x=>`<span>${esc(x)}</span>`).join('<i>→</i>')}<b>${f[1]}회</b></div>`).join(''):'<div class="sub">이어진 이용이 아직 적습니다</div>'}<div class="pnote">같은 날 40분 안에 이어서 쓴 기능을 묶어 셉니다</div></div>
    </div>
