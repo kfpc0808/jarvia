@@ -37,7 +37,7 @@ async function renderList() {
     <div id="og-demo-r" class="og-meta" style="margin-top:10px;line-height:1.8"></div></div></div>`;
   $o("og-new").onclick = () => openNew();
   $o("og-demo-b").onclick = async (e) => {
-    if (!confirm("체험용 단체(excel-demo)를 새로 만듭니다. 이미 있으면 지우고 다시 만들며, 체험 계정 비밀번호도 새로 바뀝니다. 진행할까요?")) return;
+    if (!confirm("체험용 단체(excel-demo)를 새로 만듭니다. 이미 있으면 가상 자료를 오늘 기준으로 다시 만들며, 체험 계정 비밀번호는 그대로 유지됩니다. 진행할까요?")) return;
     busy(e.target, true, "만드는 중… (1~2분)");
     try { const r = await api({ action: "demo_build" }); const url = location.origin + r.url;
       $o("og-demo-r").innerHTML = `✓ 가상 구성원 ${fmt(r.people)}명(가입 ${fmt(r.joined)}명) · 조직 ${fmt(r.units)}개 · 이용 ${fmt(r.days)}일 · 실적 ${r.months[0]} ~ ${r.months[r.months.length - 1]}<br>
