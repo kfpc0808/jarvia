@@ -42,7 +42,7 @@ async function renderList() {
     try { const r = await api({ action: "demo_build" }); const url = location.origin + r.url;
       $o("og-demo-r").innerHTML = `✓ 가상 구성원 ${fmt(r.people)}명(가입 ${fmt(r.joined)}명) · 조직 ${fmt(r.units)}개 · 이용 ${fmt(r.days)}일 · 실적 ${r.months[0]} ~ ${r.months[r.months.length - 1]}<br>
         주소: <a href="${esc(url)}" target="_blank">${esc(url)}</a><br>${r.accounts.map((a) => `<b>${a.role === "company" ? "회사 전체관리자" : "리더(Win본부장)"}</b> 아이디 <b>${esc(a.loginId)}</b> · 비밀번호 <b>${esc(a.password)}</b>`).join("<br>")}
-        <br><span style="color:#B45309">※ 비밀번호는 지금 한 번만 보입니다. 엑셀 관리자에게 전달할 때 적어 두세요.</span>`;
+        <br><span class="og-meta">※ 이 주소·계정은 단체 상세 「기본 정보」의 「체험 접속 정보」에서 언제든 다시 볼 수 있습니다.</span>`;
       O.toast("체험 단체를 만들었습니다."); await refreshListOnly(); }
     catch (err) { $o("og-demo-r").textContent = "만들지 못했습니다: " + err.message; } finally { busy(e.target, false); }
   };
@@ -107,10 +107,27 @@ function tabs() {
   ({ info: tInfo, titles: tTitles, roster: tRoster, units: tUnits, admins: tAdmins, leaders: tLeaders, legacy: tLegacy, log: tLog })[O.tab](b);
 }
 
+/* 체험 접속 정보 (체험 단체만) */
+async function demoInfo() {
+  const v = $o("oi-demo-v"); if (!v) return; let txt = "";
+  const show = (r) => { const url = location.origin + r.url; const nm = (a) => (a.role === "company" ? "회사 전체관리자" : "리더(Win본부장)");
+    v.innerHTML = r.accounts.length ? `주소 <a href="${esc(url)}" target="_blank">${esc(url)}</a><br>${r.accounts.map((a) => `<b>${nm(a)}</b> · 아이디 <b>${esc(a.loginId)}</b> · 비밀번호 <b style="font-size:15px;letter-spacing:.02em">${esc(a.password)}</b>`).join("<br>")}`
+      : `주소 <a href="${esc(url)}" target="_blank">${esc(url)}</a><br><span style="color:#B45309">저장된 비밀번호가 없습니다 — 「비밀번호 새로 만들기」를 누르면 새 비밀번호가 여기에 계속 표시됩니다.</span>`;
+    txt = [url].concat(r.accounts.map((a) => `${nm(a)}: ${a.loginId} / ${a.password}`)).join("\n"); };
+  try { show(await api({ action: "demo_info" })); } catch (e) { v.textContent = "불러오지 못했습니다: " + e.message; }
+  $o("oi-demo-cp").onclick = async () => { if (!txt) return; try { await navigator.clipboard.writeText(txt); O.toast("주소와 계정을 복사했습니다."); } catch (_) { O.toast("복사하지 못했습니다 — 직접 선택해 복사해 주세요."); } };
+  $o("oi-demo-pw").onclick = async (e) => {
+    if (!confirm("체험 계정 2개의 비밀번호를 새로 만듭니다. 가상 자료는 그대로이며, 이전 비밀번호로는 더 이상 들어갈 수 없습니다. 진행할까요?")) return;
+    busy(e.target, true, "만드는 중…");
+    try { show(await api({ action: "demo_pw" })); O.toast("비밀번호를 새로 만들었습니다."); } catch (err) { O.toast("만들지 못했습니다: " + err.message); } finally { busy(e.target, false); }
+  };
+}
+
 /* ① 기본 정보 */
 function tInfo(b) {
   const g = O.d.org;
-  b.innerHTML = `<div class="og-box"><div class="og-grid">
+  b.innerHTML = `${g.demo ? `<div class="og-box" id="oi-demo" style="border:1.5px solid #1D4ED8;background:#F5F8FF"><b style="color:#1D4ED8">체험 접속 정보</b> <span class="og-meta">엑셀 관리자에게 전달할 주소·계정 — 체험 단체에만 보입니다</span><div id="oi-demo-v" class="og-meta" style="margin-top:8px;line-height:2">불러오는 중…</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="og-btn sec" id="oi-demo-cp">주소·계정 복사</button><button class="og-btn sec" id="oi-demo-pw">비밀번호 새로 만들기</button></div></div>` : ""}<div class="og-box"><div class="og-grid">
    <label>단체 이름 *<input id="oi-name" maxlength="60" value="${esc(g.name)}"></label>
    <label>서비스명 (고객 화면 머리글)<input id="oi-svc" maxlength="60" value="${esc(g.svcName)}"></label>
    <label>로고 주소 (https)<input id="oi-logo" maxlength="500" value="${esc(g.logoUrl)}" placeholder="https://…"></label>
@@ -128,6 +145,7 @@ function tInfo(b) {
   </div>
   <div class="og-meta">명단 ${fmt(g.rosterCount)}명 · 조직 ${fmt(g.unitsCount)}개 · 명단 확정 ${fd(g.rosterAt)} · 등록 ${fd(g.createdAt)}</div>
   <div class="og-act"><button class="og-btn" id="oi-save">저장</button></div></div>`;
+  if (g.demo) demoInfo();
   $o("oi-colorp").oninput = (e) => ($o("oi-color").value = e.target.value.toUpperCase());
   $o("oi-save").onclick = async (ev) => {
     const org = { name: $o("oi-name").value, svcName: $o("oi-svc").value, logoUrl: $o("oi-logo").value.trim(), color: $o("oi-color").value.trim(),
