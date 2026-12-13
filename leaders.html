@@ -602,21 +602,29 @@ function coachBox(r){
   return `<div class="box"><h3>코칭 메모 <small style="font-size:12px;color:var(--mute);font-weight:500">자동</small></h3><p class="bd">최근 28일(${esc(c.basis.from)} ~ ${esc(c.basis.to)}) 이용과 최근 실적으로 자동으로 만든 메모입니다 · 위 기간 선택과 관계없이 같습니다</p>
    ${c.notes.length?`<div class="cn">${c.notes.map(n=>`<div class="it ${n.tone}"><i>${T[n.tone]}</i><div><b>${esc(n.title)}</b><span>${esc(n.text)}</span></div></div>`).join('')}</div>`:'<p class="bd" style="margin:0">지금은 특별히 챙길 점이 없습니다. 꾸준히 쓰고 있는지만 가끔 확인해 주세요.</p>'}</div>`;
 }
-/* 리더 메모 — 쓴 사람·회사 관리자·상위 리더만 봄 (구성원 본인은 못 봄) */
+/* 리더 메모 = 회사 업무 기록 (2026-12-13) — 쓴 사람·그 조직 현재 리더(후임)·상위 리더·회사 관리자만 봄 (본사·구성원 본인은 못 봄) */
 function memoBox(r){
+  if(r.memoOn===false)return '';
   const list=r.memos||[];
-  return `<div class="box"><h3>리더 메모</h3><p class="bd">면담·통화 내용을 짧게 남겨 다음 코칭 때 이어 보세요 · 쓴 사람과 상위 리더·회사 관리자만 보며 구성원 본인에게는 보이지 않습니다</p>
+  return `<div class="box"><h3>리더 메모</h3><p class="bd">면담·통화 내용을 남겨 다음 코칭 때 이어 보세요 · 회사 업무 기록으로, 쓴 사람과 이 조직을 이어받는 리더·상위 리더·회사 관리자가 봅니다 · 구성원 본인에게는 보이지 않습니다<br>사실 위주로 쓰고, 건강·가정사 같은 사생활은 적지 마세요</p>
    ${r.canMemo?`<div class="memo-w noprint"><textarea id="mm-t" maxlength="500" placeholder="예) 12/12 통화 — 연말 바빠서 못 씀. 다음 주 월요일 고객 리포트 3명 보내기로 약속"></textarea><button class="btn sm" id="mm-s">저장</button></div>`:''}
    <div class="memo-l" id="mm-l">${memoList(list)}</div></div>`;
 }
 function memoList(list){
-  return list.length?list.map(x=>`<div class="mm"><div class="who"><b>${esc(x.byName||'-')}</b>${x.byRole==='company'?'· 회사 관리자':'· 리더'} · ${esc(fdt(x.at))}${x.canDel?`<button class="btn sec sm noprint" data-mdel="${esc(x.id)}">지우기</button>`:''}</div>${esc(x.text)}</div>`).join(''):'<p class="bd" style="margin:0">아직 메모가 없습니다.</p>';
+  return list.length?list.map(x=>`<div class="mm"><div class="who"><b>${esc(x.byName||'-')}</b>${x.byRole==='company'?'· 회사 관리자':'· 리더'} · ${esc(fdt(x.at))}${x.editedAt?' (수정됨)':''}${x.canEdit?`<button class="btn sec sm noprint" data-medit="${esc(x.id)}">고치기</button>`:''}${x.canDel?`<button class="btn sec sm noprint" data-mdel="${esc(x.id)}"${x.canEdit?' style="margin-left:0"':''}>지우기</button>`:''}</div><div data-mtx="${esc(x.id)}">${esc(x.text)}</div></div>`).join(''):'<p class="bd" style="margin:0">아직 메모가 없습니다.</p>';
 }
 function memoBind(){
   const D=S.det;const sv=$('mm-s');
   const rebind=()=>{$('mbox').querySelectorAll('[data-mdel]').forEach(b=>b.onclick=async()=>{if(!confirm('이 메모를 지울까요?'))return;b.disabled=true;
     const r=await CALL('orgAct',{action:'memo_del',id:b.dataset.mdel}).catch(e=>({success:false,error:e.message}));
-    if(!r.success){b.disabled=false;return toast(r.error||'지우지 못했습니다.');}D.r.memos=r.memos;$('mm-l').innerHTML=memoList(r.memos);rebind();toast('메모를 지웠습니다.');});};
+    if(!r.success){b.disabled=false;return toast(r.error||'지우지 못했습니다.');}D.r.memos=r.memos;$('mm-l').innerHTML=memoList(r.memos);rebind();toast('메모를 지웠습니다.');});
+    $('mbox').querySelectorAll('[data-medit]').forEach(b=>b.onclick=()=>{const id=b.dataset.medit;const x=(D.r.memos||[]).find(m=>m.id===id);const box=$('mbox').querySelector(`[data-mtx="${CSS.escape(id)}"]`);if(!x||!box)return;
+      box.innerHTML=`<div class="memo-w noprint" style="margin:4px 0 0"><textarea maxlength="500">${esc(x.text)}</textarea><button class="btn sm">저장</button><button class="btn sec sm">취소</button></div>`;
+      const [ta,ok,no]=[box.querySelector('textarea'),...box.querySelectorAll('button')];ta.focus();
+      no.onclick=()=>{box.textContent=x.text;};
+      ok.onclick=async()=>{const t=ta.value.trim();if(!t)return toast('메모 내용을 넣어 주세요.');ok.disabled=true;
+        const r=await CALL('orgAct',{action:'memo_edit',id,text:t}).catch(e=>({success:false,error:e.message}));ok.disabled=false;
+        if(!r.success)return toast(r.error||'고치지 못했습니다.');D.r.memos=r.memos;$('mm-l').innerHTML=memoList(r.memos);rebind();toast('메모를 고쳤습니다.');};});};
   rebind();
   if(sv)sv.onclick=async()=>{const t=$('mm-t').value.trim();if(!t)return toast('메모 내용을 넣어 주세요.');sv.disabled=true;
     const r=await CALL('orgAct',{action:'memo_add',uid:D.uid,text:t}).catch(e=>({success:false,error:e.message}));sv.disabled=false;
@@ -904,7 +912,7 @@ const INFO=[
  ['기능 이용','기간 안에 기능을 쓴 총 횟수입니다.',['사용일은 적은데 횟수가 많으면 몰아서 쓰는 사람입니다'],['나눠서 매일 쓰도록 아침 루틴 한 가지를 정해 주세요']],
  ['조직 안 순위','같은 지점(사업단) 안에서 기능 사용일 순위입니다.',['어제까지 모은 숫자로 계산합니다'],['상위권이면 칭찬과 함께 동료 시연을 부탁하고, 하위권이면 작은 과제 하나를 주세요']],
  ['코칭 메모','최근 28일 이용 · 접속 · 고객 접점 기능 · MyJai · 같은 조직 평균 · 최근 실적으로 자동으로 만든 메모입니다. 위 기간 선택과 관계없이 같습니다.',['빨강 「챙길 점」이 먼저, 초록 「잘하는 점」이 뒤에 나옵니다'],['통화나 면담 전에 이 메모를 먼저 보고 시작하세요','잘하는 점 하나로 칭찬하고, 챙길 점 하나만 과제로 주세요']],
- ['리더 메모','면담·통화 내용을 남겨 두는 칸입니다. 쓴 사람, 그 자리를 포함하는 상위 리더, 회사 관리자만 봅니다. 구성원 본인에게는 보이지 않습니다.',['날짜와 약속한 내용을 짧게 쓰면 다음 코칭이 쉬워집니다'],['약속한 과제와 확인할 날짜를 함께 적어 두세요','남이 쓴 메모는 지울 수 없습니다(회사 관리자는 정리 가능)']],
+ ['리더 메모','면담·통화 내용을 남겨 두는 회사 업무 기록입니다. 쓴 사람, 이 조직을 이어받은 리더, 상위 리더, 회사 관리자가 봅니다. 구성원 본인에게는 보이지 않습니다.',['날짜와 약속한 내용을 짧게 쓰면 다음 코칭이 쉬워집니다'],['약속한 과제와 확인할 날짜를 함께 적어 두세요','사실 위주로 쓰고, 건강·가정사 같은 사생활은 적지 마세요','고치기는 쓴 사람만, 지우기는 쓴 사람과 이 조직을 이어받은 리더만 할 수 있습니다']],
  ['일별 이용','그날 쓴 기능 횟수입니다. 회색 칸은 주말입니다.',['막대가 끊긴 구간 = 바빴거나 멈춘 시기입니다'],['면담 때 끊긴 시기에 무슨 일이 있었는지 물어보세요']],
  ['기능별 이용','이 사람이 많이 쓰는 기능 순서입니다. 주황은 고객 접점 기능입니다.',['주황이 없거나 짧으면 고객에게는 보내지 않는 사람입니다'],['「이번 주 고객 3명에게 리포트 보내기」처럼 작은 과제를 주세요']],
  ['요일·시간대','요일과 시간대별 이용입니다. 진할수록 많이 씁니다(06~22시).',['아침이 진하면 출근 후 준비형, 저녁이 진하면 퇴근 후 정리형입니다'],['많이 쓰는 시간대에 맞춰 연락·코칭하세요']],
