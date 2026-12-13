@@ -613,7 +613,9 @@
     return '<div class="mjd-card" id="mjdClaude" style="border-color:#C9A96E;background:#FFFCF5"><p class="mjd-h">③ 이제 Claude에서 이렇게 말해 보세요</p>'
       +'<p class="mjd-p">Claude에 MyJai와 구글 드라이브를 연결해 두면, 말 한마디로 고객 정보와 자료를 찾아 드려요.</p>'
       +qs.map(function(q,i){return '<div class="mjd-q"><span>“'+esc(q)+'”</span><button type="button" data-mjdq="'+i+'">복사</button></div>';}).join('')
-      +'<a href="myjai-connect.html" target="_blank" rel="noopener" class="mjd-btn line" style="text-align:center;text-decoration:none;margin-top:12px">Claude 연결 안내 보기 ›</a></div>';
+      +(function(){var ok=false;try{var v=+(localStorage.getItem('myjai_conn_ok')||0);ok=v>0&&Date.now()-v<2592000000;}catch(e){}   /* ★ [2026-12-14] 미연결이면 연결 도우미로 */
+        return ok?'<a href="myjai-connect.html" target="_blank" rel="noopener" class="mjd-btn line" style="text-align:center;text-decoration:none;margin-top:12px">메일·일정 연결 보기 ›</a>'
+                 :'<a href="myjai.html#conn" target="_blank" rel="noopener" class="mjd-btn line" style="text-align:center;text-decoration:none;margin-top:12px">⚡ Claude에 MyJai 연결하기 ›</a>';})()+'</div>';
   }
   function wireQs(){
     Array.prototype.forEach.call(document.querySelectorAll('#mjdOv [data-mjdq]'),function(bt){
@@ -685,7 +687,7 @@
       +(list.length?claudeCard(list):'')
       +'<p class="mjd-acc" id="mjdAcc">'+(S.email?('연결된 구글 계정: '+esc(S.email)+' — Claude에도 같은 계정으로 드라이브를 연결해 주세요'):'')+'</p>'
       +'<div id="mjdQuota">'+quotaHtml(S.quota)+'</div>'
-      +'<p style="text-align:center;margin:8px 0 0"><button type="button" class="mjd-link" id="mjdRoot">내 드라이브에서 「자비아 고객자료」 열기</button> · <button type="button" class="mjd-link" id="mjdOff">MyJai 연결 끄기</button></p>';
+      +'<p style="text-align:center;margin:8px 0 0"><button type="button" class="mjd-link" id="mjdRoot">내 드라이브에서 「자비아 고객자료」 열기</button> · <button type="button" class="mjd-link" id="mjdOff">드라이브 자동 정리 끄기</button></p>';
     $('mjdAdd').onclick=openAddSheet;
     $('mjdXls').onclick=openExcel;
     $('mjdAddT').onclick=openAddSheet;$('mjdXlsT').onclick=openExcel;
@@ -1187,13 +1189,13 @@
   /* 연결 끄기 */
   function renderOff(){
     var b=shell();
-    b.innerHTML='<div class="mjd-card"><p class="mjd-h">MyJai 연결을 끌까요?</p>'
+    b.innerHTML='<div class="mjd-card"><p class="mjd-h">드라이브 자동 정리를 끌까요?</p>'
       +'<p class="mjd-p">끄면 앞으로 등록·수정하는 고객이 「자비아 고객자료」 폴더에 반영되지 않아요. 이미 만들어진 폴더와 파일은 회원님 드라이브에 그대로 남아요.</p>'
-      +'<div class="mjd-row2" style="margin-top:14px"><button type="button" class="mjd-btn line" id="mjdNo">취소</button><button type="button" class="mjd-btn" id="mjdYes">연결 끄기</button></div></div>';
+      +'<div class="mjd-row2" style="margin-top:14px"><button type="button" class="mjd-btn line" id="mjdNo">취소</button><button type="button" class="mjd-btn" id="mjdYes">자동 정리 끄기</button></div></div>';
     $('mjdNo').onclick=renderMain;
     $('mjdYes').onclick=async function(){
       try{if(window.__mjdConsent&&window.__mjdConsent.set)await window.__mjdConsent.set({on:false});}catch(e){}
-      lsSet('on',false);toast('MyJai 연결을 껐어요');close();
+      lsSet('on',false);toast('드라이브 자동 정리를 껐어요');close();
     };
   }
 
