@@ -2,7 +2,7 @@
    단체가입회사 (B2B · 자비아 리더스) — 본사 관리자 화면  [2026-12-11 신설 · 1단계]
    · admin.html 「🏢 단체가입회사」 메뉴에서 불러 씀 (mountOrg)
    · 데이터는 모두 서버 함수 orgAdmin 으로만 읽고 쓴다(장부는 브라우저 접근 금지)
-   · 명단 파일의 이름 칸은 읽지 않는다 — 사번·직급·직책·조직 단계만 서버로 보냄
+   · 명단 파일의 이름 칸은 가입 본인 확인용으로만 서버에 보냄 — 서버는 이름을 저장하지 않고 지문만 남김(2026-12-14)
    ═══════════════════════════════════════════════════════════════ */
 const O = { ready: false, view: "list", orgId: "", tab: "info", d: null, pv: null, rows: null };
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -30,7 +30,7 @@ export async function mountOrg(o) {
 /* ═════ 목록 ═════ */
 async function renderList() {
   O.root.innerHTML = `<div id="org-app"><div class="og-h"><h2>🏢 단체가입회사</h2><button class="og-btn" id="og-new">+ 새 단체 등록</button></div>
-  <p class="og-lead">회사 단위로 자비아를 쓰는 단체(B2B)를 등록하고 조직표·명단·단체 관리자 계정을 관리합니다. 명단은 <b>사번·소속·직급·직책만</b> 저장하며 이름은 받지 않습니다.</p>
+  <p class="og-lead">회사 단위로 자비아를 쓰는 단체(B2B)를 등록하고 조직표·명단·단체 관리자 계정을 관리합니다. 명단은 <b>사번·소속·직급·직책만</b> 저장합니다. 이름은 가입 때 본인 확인용 지문으로만 바꿔 두고 이름 자체는 저장하지 않습니다.</p>
   <div id="og-list" class="og-empty">불러오는 중…</div>
   <div class="og-box" style="margin-top:16px"><b>체험용 단체 (excel-demo)</b> <span class="og-meta">엑셀 조직·인원 구조 그대로 · 이름·사번·이용·실적은 가상 · 실제 회원 장부와 섞이지 않음 · 런칭 직전에 지움</span>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="og-btn" id="og-demo-b">체험 자료 만들기 · 다시 만들기</button><button class="og-btn sec" id="og-demo-w">체험 자료 전부 지우기</button></div>
@@ -63,7 +63,7 @@ async function loadList() {
     el.innerHTML = `<div class="og-cards">${r.orgs.map((g) => `<button class="og-card" data-id="${esc(g.orgId)}">
       <div class="og-ct">${g.color ? `<i style="background:${esc(g.color)}"></i>` : ""}${esc(g.name)} <small>${esc(g.orgId)}</small>${g.demo ? '<span class="og-tag">체험용</span>' : ""}${g.status !== "active" ? '<span class="og-tag red">이용 중지</span>' : ""}</div>
       <div class="og-cs">${esc(g.svcName || "서비스명 미정")}</div>
-      <div class="og-cm"><span>명단 <b>${fmt(g.rosterCount)}</b></span><span>가입 <b>${fmt(g.memberCount)}</b></span><span>조직 <b>${fmt(g.unitsCount)}</b></span><span>리더스 권한 <b>${g.adminCount}</b></span></div>
+      <div class="og-cm"><span>명단 <b>${fmt(g.rosterCount)}</b></span><span>가입 <b>${fmt(g.memberCount)}</b></span><span>조직 <b>${fmt(g.unitsCount)}</b></span><span>리더스 권한 <b>${g.adminCount}</b></span>${g.demo ? "" : `<span>알림톡 <b class="${g.walletBalance < 0 ? "og-neg" : g.walletBalance < g.walletLow ? "og-low" : ""}">${fmt(g.walletBalance)}P</b></span>`}</div>
       <div class="og-cd">계약 ${esc(g.contractFrom || "-")} ~ ${esc(g.contractTo || "")} · 석수 ${fmt(g.seats)} · ${g.termsAgreedAt ? "회사 약관 동의 " + esc(fd(g.termsAgreedAt).slice(0, 10)) : "회사 약관 미동의"}</div></button>`).join("")}</div>`;
     el.querySelectorAll(".og-card").forEach((b) => (b.onclick = () => openOrg(b.dataset.id)));
   } catch (e) { $o("og-list").textContent = "불러오지 못했습니다: " + e.message; }
@@ -89,7 +89,7 @@ function openNew() {
 async function openOrg(id, tab) {
   O.orgId = id; O.tab = tab || O.tab || "info"; O.pv = null; O.rows = null;
   O.root.innerHTML = `<div id="org-app"><div class="og-h"><button class="og-btn sec" id="og-back">‹ 목록</button><h2 id="og-title">…</h2><button class="og-btn sec" id="og-lead" title="회사 전체관리자가 보는 리더스 화면을 본사 관리자 아이디로 엽니다. 열람 기록이 남습니다.">리더스 화면 열기(본사 열람)</button></div>
-  <div class="og-tabs">${[["info", "기본 정보"], ["titles", "직함 목록"], ["roster", "명단 올리기"], ["units", "조직표"], ["admins", "회사 계정"], ["leaders", "리더 자리"], ["legacy", "기존 단체 회원"], ["log", "기록·집계"]].map(([k, t]) => `<button data-t="${k}">${t}</button>`).join("")}</div>
+  <div class="og-tabs">${[["info", "기본 정보"], ["titles", "직함 목록"], ["roster", "명단 올리기"], ["units", "조직표"], ["admins", "회사 계정"], ["leaders", "리더 자리"], ["legacy", "기존 회원 전환"], ["wallet", "알림톡 지갑"], ["log", "기록·집계"]].map(([k, t]) => `<button data-t="${k}">${t}</button>`).join("")}</div>
   <div id="og-body" class="og-empty">불러오는 중…</div></div>`;
   $o("og-back").onclick = renderList;
   $o("og-lead").onclick = () => window.open("/" + encodeURIComponent(O.orgId) + "/leaders?hq=1", "_blank");
@@ -104,7 +104,7 @@ function tabs() {
   O.root.querySelectorAll(".og-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === O.tab));
   if (!O.d) return;
   const b = $o("og-body"); b.className = "";
-  ({ info: tInfo, titles: tTitles, roster: tRoster, units: tUnits, admins: tAdmins, leaders: tLeaders, legacy: tLegacy, log: tLog })[O.tab](b);
+  ({ info: tInfo, titles: tTitles, roster: tRoster, units: tUnits, admins: tAdmins, leaders: tLeaders, legacy: tLegacy, wallet: tWallet, log: tLog })[O.tab](b);
 }
 
 /* 체험 접속 정보 (체험 단체만) */
@@ -180,11 +180,11 @@ function tTitles(b, extra) {
 }
 
 /* ③ 명단 올리기 */
-const GUESS = { empNo: /^(사번|사원번호|empno|코드)$/i, rank: /^직급$/, position: /^(직책|직위)$/ };
+const GUESS = { empNo: /^(사번|사원번호|empno|코드)$/i, name: /^(이름|성명|사원명|사원이름)$/, rank: /^직급$/, position: /^(직책|직위)$/ };
 function tRoster(b) {
   const lv = O.d.org.levels.map((x) => x.name);
   b.innerHTML = `<div class="og-box"><p class="og-desc">인사 명단 파일(.xlsx·.csv)을 고르면 칸을 맞춘 뒤 <b>미리보기 → 확정</b> 순서로 올립니다.
-   <b>이름 칸은 읽지 않습니다</b>(이 화면 안에서도 서버로 보내지 않음). 명단에서 빠진 사람은 삭제하지 않고 「퇴사」로 표시합니다. 직책은 표시용이며 <b>리더 권한은 생기지 않습니다</b>(「리더 자리」에서 지정).
+   <b>이름 칸</b>은 구성원이 전용 입구에서 가입할 때 「이름+사번」 본인 확인에만 씁니다 — 서버는 이름을 저장하지 않고 되돌릴 수 없는 지문만 남깁니다(이름이 없는 사람은 전용 입구에서 가입할 수 없습니다). 명단에서 빠진 사람은 삭제하지 않고 「퇴사」로 표시합니다. 직책은 표시용이며 <b>리더 권한은 생기지 않습니다</b>(「리더 자리」에서 지정).
    현재 명단 대기 <b>${fmt(O.d.roster.wait)}</b> · 가입 <b>${fmt(O.d.roster.joined)}</b> · 퇴사 <b>${fmt(O.d.roster.left)}</b>명.</p>
    <input type="file" id="or-file" accept=".xlsx,.xls,.csv"><div id="or-map"></div><div id="or-pv"></div></div>`;
   $o("or-file").onchange = async (e) => {
@@ -200,9 +200,8 @@ function tRoster(b) {
       O.head = head;
       const sel = (key, re, idx) => `<select data-k="${key}"><option value="-1">(없음)</option>${head.map((h, i) => `<option value="${i}" ${(re ? re.test(h) : i === idx) ? "selected" : ""}>${esc(h || "열" + (i + 1))}</option>`).join("")}</select>`;
       const pathIdx = head.map((h, i) => (/조직|본부|사업단|지점|지사|소속|부서/.test(h) && !GUESS.empNo.test(h) ? i : -1)).filter((i) => i >= 0);
-      const nameCols = head.filter((h) => /이름|성명/.test(h));
-      $o("or-map").innerHTML = `<div class="og-map"><div class="og-meta">${esc(f.name)} · ${fmt(O.body.length)}줄 ${nameCols.length ? `· <b style="color:#B42318">이름 칸(${esc(nameCols.join(", "))})은 읽지 않음</b>` : ""}</div>
-        <div class="og-grid"><label>사번 *${sel("empNo", GUESS.empNo)}</label><label>직급${sel("rank", GUESS.rank)}</label><label>직책${sel("position", GUESS.position)}</label>
+      $o("or-map").innerHTML = `<div class="og-map"><div class="og-meta">${esc(f.name)} · ${fmt(O.body.length)}줄</div>
+        <div class="og-grid"><label>사번 *${sel("empNo", GUESS.empNo)}</label><label>이름(지문만 저장)${sel("name", GUESS.name)}</label><label>직급${sel("rank", GUESS.rank)}</label><label>직책${sel("position", GUESS.position)}</label>
         ${lv.map((n, k) => `<label>${k + 1}단계 · ${esc(n)}${sel("p" + k, null, pathIdx[pathIdx.length - lv.length + k] ?? -2)}</label>`).join("")}</div>
         <div class="og-act"><button class="og-btn" id="or-pvb">미리보기</button></div></div>`;
       $o("or-pv").innerHTML = "";
@@ -213,11 +212,10 @@ function tRoster(b) {
 function buildRows(n) {
   const m = {}; document.querySelectorAll("#or-map select").forEach((s) => (m[s.dataset.k] = +s.value));
   if (m.empNo < 0) throw new Error("사번 칸을 골라 주세요.");
-  const nameIdx = O.head.map((h, i) => (/이름|성명/.test(h) ? i : -1)).filter((i) => i >= 0);
   const used = [m.empNo, m.rank, m.position].concat([...Array(n)].map((_, k) => m["p" + k]));
-  if (used.some((i) => nameIdx.includes(i))) throw new Error("이름 칸은 고를 수 없습니다.");
+  if (m.name >= 0 && used.includes(m.name)) throw new Error("이름 칸을 다른 항목과 겹치지 않게 골라 주세요.");
   const g = (r, i) => (i >= 0 ? String(r[i] == null ? "" : r[i]).trim() : "");
-  return O.body.map((r) => ({ empNo: g(r, m.empNo), rank: g(r, m.rank), position: g(r, m.position), path: [...Array(n)].map((_, k) => g(r, m["p" + k])) }));
+  return O.body.map((r) => Object.assign({ empNo: g(r, m.empNo), rank: g(r, m.rank), position: g(r, m.position), path: [...Array(n)].map((_, k) => g(r, m["p" + k])) }, m.name >= 0 && g(r, m.name) ? { name: g(r, m.name) } : {}));
 }
 async function preview(btn, n) {
   let rows; try { rows = buildRows(n); } catch (e) { O.toast(e.message, "error"); return; }
@@ -230,6 +228,7 @@ async function preview(btn, n) {
      <div class="og-kpi"><span>전체 줄<b>${fmt(p.total)}</b></span><span>정상<b>${fmt(p.valid)}</b></span><span class="${p.invalidCount ? "red" : ""}">오류<b>${fmt(p.invalidCount)}</b></span>
       <span class="grn">새로 추가<b>${fmt(p.add)}</b></span><span class="org">변경<b>${fmt(p.change)}</b></span><span>그대로<b>${fmt(p.same)}</b></span><span class="${p.remove ? "red" : ""}">퇴사 표시<b>${fmt(p.remove)}</b></span></div>${p.removeJoined ? `<div class="og-warn">퇴사 표시 중 <b>${fmt(p.removeJoined)}명</b>은 이미 자비아에 가입한 구성원입니다. 계정 해제는 따로 진행합니다(구성원 목록에 「명단 없음」으로 표시).</div>` : ""}
      <div class="og-meta">조직표: ${lvTxt}${p.noUnit ? ` · <b style="color:#B54708">소속 칸이 빈 사람 ${fmt(p.noUnit)}명</b>(소속 없음으로 올라감)` : ""}</div>
+     <div class="og-meta">이름이 있는 줄 <b>${fmt(p.named || 0)}</b>명 — 가입 본인 확인용 지문만 저장${p.valid > (p.named || 0) ? ` · <b style="color:#B54708">이름이 없는 ${fmt(p.valid - (p.named || 0))}명은 전용 입구에서 가입할 수 없습니다</b>(이미 올린 지문이 있으면 그대로 유지)` : ""}</div>
      <div class="og-meta">직책별: ${Object.entries(p.positions).map(([k, v]) => `${esc(k)} ${fmt(v)}`).join(" · ")}</div>
      ${p.untitledPositions.length ? `<div class="og-warn">직함 목록에 없는 직책: <b>${p.untitledPositions.map(esc).join(", ")}</b> — 명단은 그대로 올라갑니다. <button class="og-btn sec sm" id="or-rules">직함 목록에 추가</button></div>` : ""}
      ${p.invalidCount ? `<div class="og-tw"><table class="og-tbl"><thead><tr><th>줄</th><th>사번</th><th>오류</th></tr></thead><tbody>${p.invalid.map((x) => `<tr><td>${x.line}</td><td>${esc(x.empNo || "")}</td><td>${esc(x.reason)}</td></tr>`).join("")}</tbody></table></div>` : ""}
@@ -315,19 +314,106 @@ function tLeaders(b) {
   }));
 }
 
-/* ⑥ 기존 단체 회원 */
+/* ⑥ 기존 회원 전환 (2026-12-14 A-4) — 이미 자비아에 가입한 그 회사 회원을 단체 구성원으로
+   후보 찾기(소속사 칸 검색어) → 이름 지문으로 짝 맞추기 → 본사가 사번 확인·지정 → 엑셀 확인용 목록 → 전환 실행 → 필요하면 되돌리기 */
+const CVS = { one: ["맞음", "grn"], many: ["명단에 동명이인", "org"], dup: ["같은 이름 회원 여럿", "org"], none: ["못 찾음", "red"], manual: ["본사 지정", "grn"] };
 async function tLegacy(b) {
   b.innerHTML = `<div class="og-box og-empty">불러오는 중…</div>`;
-  try {
-    const r = await api({ action: "legacy_list", orgId: O.orgId });
-    const L = r.list || [];
-    b.innerHTML = `<div class="og-box"><p class="og-desc">예전 방식(단체 마스터 아래)으로 가입한 회원입니다. 이 회원들은 전환 동의 화면에서 <b>본인이 사번을 입력</b>하면 명단과 연결됩니다(3단계). ${r.note ? `<br><b>${esc(r.note)}</b> — 「기본 정보」에서 지정해 주세요.` : ""}</p>
-     <div class="og-meta">전체 ${fmt(L.length)}명 · 연결됨 ${fmt(L.filter((x) => x.linked).length)}명</div>
-     ${L.length ? `<div class="og-tw"><table class="og-tbl"><thead><tr><th>이름</th><th>아이디</th><th>회원유형</th><th>상태</th><th>연결</th></tr></thead><tbody>${L.map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(x.loginId)}</td><td>${esc(x.role)}</td><td>${esc(x.status)}</td><td>${x.linked ? '<span class="og-tag grn">연결</span>' : '<span class="og-tag">대기</span>'}</td></tr>`).join("")}</tbody></table></div>` : ""}</div>`;
-  } catch (e) { b.innerHTML = `<div class="og-box">불러오지 못했습니다: ${esc(e.message)}</div>`; }
+  let r; try { r = await api({ action: "convert_plan", orgId: O.orgId }); } catch (e) { b.innerHTML = `<div class="og-box">불러오지 못했습니다: ${esc(e.message)}</div>`; return; }
+  O.cv = r; O.cvf = O.cvf || "all"; cvPaint(b);
+}
+function cvState(x) { return x.converted ? "conv" : x.skip ? "skip" : x.state; }
+function cvPaint(b) {
+  const r = O.cv; const L = r.items || [];
+  const cnt = (f) => L.filter(f).length;
+  const F = { all: ["전체", () => true], one: ["맞음", (x) => cvState(x) === "one" || cvState(x) === "manual"], pick: ["고를 것", (x) => ["many", "dup"].includes(cvState(x)) && !x.pick], none: ["못 찾음", (x) => cvState(x) === "none" && !x.pick], skip: ["건너뜀", (x) => cvState(x) === "skip"], conv: ["전환됨", (x) => x.converted] };
+  const rows = L.filter(F[O.cvf][1]);
+  const ready = L.filter((x) => x.pick && !x.skip && !x.converted).length;
+  b.innerHTML = `<div class="og-box"><p class="og-desc">이미 자비아에 가입한 이 회사 회원을 단체 구성원으로 전환합니다.
+     ① 소속사 칸에 검색어가 들어간 회원을 찾아 <b>이름을 명단의 이름 지문과 대조</b>합니다(이름 원문은 명단에 저장하지 않음).
+     ② 동명이인·못 찾은 회원은 엑셀 확인용 목록을 내려받아 회사에 확인한 뒤 사번을 고르거나 직접 넣습니다.
+     ③ 「전환」을 누르면 구성원으로 연결되고, 그 회원은 다음 로그인 때 동의 화면을 봅니다. 잘못 전환했으면 한 명씩 되돌릴 수 있습니다.
+     <br><b style="color:#B42318">전환 실행은 회사 드라이브 점검(B단계)을 통과한 뒤, 정한 전환일에 눌러 주세요.</b></p>
+   <div class="og-row"><label style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">소속사 검색어 <input id="cv-kw" maxlength="20" value="${esc(r.keyword || "엑셀")}" style="width:120px"></label><button class="og-btn" id="cv-match">후보 찾기·짝 맞추기</button>
+    <span class="og-meta">${r.at ? `마지막 짝 맞추기 ${esc(String(r.at).slice(0, 16).replace("T", " "))} · ${esc(r.byName || "")}` : "아직 짝 맞추기를 하지 않았습니다"}</span></div></div>
+   ${L.length ? `<div class="og-box"><div class="og-row" style="flex-wrap:wrap;gap:6px">${Object.keys(F).map((k) => `<button class="og-btn ${O.cvf === k ? "" : "sec"}" data-cvf="${k}">${F[k][0]} ${fmt(cnt(F[k][1]))}</button>`).join("")}</div>
+     <div class="og-tw" style="margin-top:10px"><table class="og-tbl"><thead><tr><th><input type="checkbox" id="cv-all" title="보이는 회원 모두 선택"></th><th>이름</th><th>입력한 소속사</th><th>결과</th><th>사번 · 소속</th><th>전환</th></tr></thead><tbody>
+     ${rows.map((x) => { const st = cvState(x); const tag = x.converted ? '<span class="og-tag grn">전환됨</span>' : x.skip ? '<span class="og-tag">건너뜀</span>' : `<span class="og-tag ${CVS[x.state] ? CVS[x.state][1] : ""}">${esc(CVS[x.state] ? CVS[x.state][0] : x.state)}</span>`;
+       const pi = x.pickInfo; const cur = pi ? `${esc(pi.empNo)} · ${esc(pi.path || "-")} · ${esc(pi.rank || "")}` : "";
+       const sel = x.converted ? cur : `<select data-cvp="${esc(x.uid)}" style="max-width:280px"><option value="">${x.cands.length ? "사번 고르기" : "(후보 없음)"}</option>${x.cands.map((c) => `<option value="${esc(c.empNo)}" ${x.pick === c.empNo ? "selected" : ""}>${esc(c.empNo)} · ${esc(c.path || "-")} · ${esc(c.rank || "")}</option>`).join("")}${x.pick && !x.cands.some((c) => c.empNo === x.pick) ? `<option value="${esc(x.pick)}" selected>${cur}</option>` : ""}<option value="__m">사번 직접 넣기…</option><option value="__s" ${x.skip ? "selected" : ""}>건너뛰기(전환 안 함)</option></select>`;
+       const act = x.converted ? (x.via === "convert" ? `<button class="og-btn sec" data-cvu="${esc(x.uid)}">되돌리기</button>` : "") : `<input type="checkbox" data-cvc="${esc(x.uid)}" ${x.pick && !x.skip ? "" : "disabled"}>`;
+       return `<tr data-st="${st}"><td>${x.converted ? "" : act}</td><td style="white-space:nowrap">${esc(x.name)} <small>${esc(x.loginId)}</small></td><td style="white-space:nowrap">${esc(x.company)}</td><td>${tag}</td><td>${sel}</td><td>${x.converted ? act : ""}</td></tr>`; }).join("") || `<tr><td colspan="6" class="og-empty">해당하는 회원이 없습니다.</td></tr>`}
+     </tbody></table></div>
+     <div class="og-act" style="flex-wrap:wrap"><button class="og-btn sec" id="cv-xls">엑셀 확인용 목록 내려받기</button><button class="og-btn" id="cv-run-sel">선택한 회원 전환</button><button class="og-btn" id="cv-run-all">사번이 정해진 회원 모두 전환 (${fmt(ready)}명)</button></div><div id="cv-res" class="og-meta"></div></div>` : ""}`;
+  $o("cv-match").onclick = async (ev) => {
+    busy(ev.target, true, "찾는 중…");
+    try { O.cv = await api({ action: "convert_match", orgId: O.orgId, keyword: $o("cv-kw").value.trim() }); O.toast("짝 맞추기를 마쳤습니다.", "success"); cvPaint(b); }
+    catch (e) { O.toast(e.message, "error"); busy(ev.target, false); }
+  };
+  if (!L.length) return;
+  b.querySelectorAll("[data-cvf]").forEach((x) => (x.onclick = () => { O.cvf = x.dataset.cvf; cvPaint(b); }));
+  b.querySelectorAll("[data-cvp]").forEach((sl) => (sl.onchange = async () => {
+    const uid = sl.dataset.cvp; let v = sl.value; const d = { action: "convert_pick", orgId: O.orgId, uid };
+    if (v === "__m") { v = (prompt("회사에 확인한 사번을 넣어 주세요.") || "").trim(); if (!v) { await tLegacy(b); return; } d.empNo = v; }
+    else if (v === "__s") d.skip = true; else d.empNo = v;
+    try { await api(d); O.cv = await api({ action: "convert_plan", orgId: O.orgId }); cvPaint(b); } catch (e) { O.toast(e.message, "error"); await tLegacy(b); }
+  }));
+  const all = $o("cv-all"); if (all) all.onchange = () => b.querySelectorAll("[data-cvc]:not(:disabled)").forEach((c) => (c.checked = all.checked));
+  b.querySelectorAll("[data-cvu]").forEach((x) => (x.onclick = async () => {
+    if (!confirm("이 회원의 전환을 되돌릴까요? 단체 소속이 풀리고 명단의 사번은 다시 「대기」가 됩니다.")) return;
+    try { await api({ action: "convert_undo", orgId: O.orgId, uid: x.dataset.cvu }); O.toast("되돌렸습니다.", "success"); O.cv = await api({ action: "convert_plan", orgId: O.orgId }); cvPaint(b); } catch (e) { O.toast(e.message, "error"); }
+  }));
+  const go = async (btn, uids) => {
+    const n = uids ? uids.length : ready; if (!n) return O.toast("전환할 회원을 골라 주세요.", "error");
+    if (!confirm(`${n}명을 단체 구성원으로 전환합니다.\n전환된 회원은 다음 로그인 때 동의 화면을 보고, 일반 입구 대신 회사 전용 화면으로 로그인하게 됩니다.\n회사 드라이브 점검(B단계)을 통과한 뒤 정한 전환일인가요?`)) return;
+    busy(btn, true, "전환 중…");
+    try { const res = await api(Object.assign({ action: "convert_run", orgId: O.orgId }, uids ? { uids } : {})); O.cv = await api({ action: "convert_plan", orgId: O.orgId }); cvPaint(b);
+      const nm = {}; (O.cv.items || []).forEach((x) => { nm[x.uid] = x.name; });
+      $o("cv-res").innerHTML = `✓ ${fmt(res.ok)}명 전환${res.skipped.length ? ` · 건너뜀 ${fmt(res.skipped.length)}명: ${res.skipped.map((s2) => esc((nm[s2.uid] || s2.uid) + "(" + s2.reason + ")")).join(", ")}` : ""}`; O.toast(`${fmt(res.ok)}명을 전환했습니다.`, "success"); }
+    catch (e) { O.toast(e.message, "error"); busy(btn, false); }
+  };
+  $o("cv-run-sel").onclick = (ev) => go(ev.target, [...b.querySelectorAll("[data-cvc]:checked")].map((c) => c.dataset.cvc));
+  $o("cv-run-all").onclick = (ev) => go(ev.target, null);
+  $o("cv-xls").onclick = async () => {
+    try {
+      const XLSX = await import("https://cdn.sheetjs.com/xlsx-0.20.0/package/xlsx.mjs");
+      const head = ["이름", "아이디", "입력한 소속사", "결과", "정한 사번", "정한 소속", "직급", "후보 사번(소속)", "전환"];
+      const body = L.map((x) => [x.name, x.loginId, x.company, x.converted ? "전환됨" : x.skip ? "건너뜀" : (CVS[x.state] || [x.state])[0], x.pick || "", x.pickInfo ? x.pickInfo.path : "", x.pickInfo ? x.pickInfo.rank : "", x.cands.map((c) => `${c.empNo}(${c.path})`).join(" / "), x.converted ? "O" : ""]);
+      const ws = XLSX.utils.aoa_to_sheet([head].concat(body)); ws["!cols"] = [10, 14, 18, 14, 12, 26, 8, 40, 6].map((w) => ({ wch: w }));
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "전환 확인");
+      XLSX.writeFile(wb, `${O.orgId}_기존회원_전환확인_${new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)}.xlsx`);
+    } catch (e) { O.toast("목록을 만들지 못했습니다: " + e.message, "error"); }
+  };
 }
 
 /* ⑦ 기록·집계 */
+/* ⑨ 알림톡 지갑 (2026-12-14) — 리더스에서 회사·리더가 보내는 알림톡(퇴사 안내·공지 안내) 건당 20P 단체 부담 */
+async function tWallet(b, ym) {
+  b.innerHTML = `<div class="og-empty">불러오는 중…</div>`;
+  let r; try { r = await api({ action: "wallet_view", orgId: O.orgId, ym: ym || "" }); } catch (e) { b.textContent = "불러오지 못했습니다: " + e.message; return; }
+  const cls = r.balance < 0 ? "og-neg" : r.balance < r.low ? "og-low" : "";
+  const sg = (n) => (n > 0 ? "+" : "") + fmt(n);
+  b.innerHTML = `<div class="og-box"><div class="og-wbal">잔액 <b class="${cls}">${fmt(r.balance)}P</b></div>
+    <div class="og-meta">리더스에서 회사·리더가 보내는 알림톡 1건에 ${r.price}P(=${r.price}원)가 빠집니다. 회사 관리자는 리더스 화면 상단 잔액을 눌러 법인카드로 충전합니다(결제 즉시 반영).
+    퇴사 안내는 잔액이 없어도 보내고 마이너스로 둡니다. ${fmt(r.low)}P 미만이면 회사 관리자에게 충전 안내 팝업이 뜹니다.</div></div>
+   <div class="og-box"><b>본사 충전·조정</b> <span class="og-meta">입금을 확인했을 때 충전 · 잘못 들어간 것을 바로잡을 때 조정(± · 사유 필수)</span>
+    <div class="og-row" style="margin-top:8px;flex-wrap:wrap;gap:8px"><select id="ow-k"><option value="manual">입금 충전</option><option value="adjust">조정</option></select>
+     <input id="ow-a" type="number" step="1000" placeholder="금액(P) 예) 50000" style="width:160px"><input id="ow-m" maxlength="100" placeholder="메모 예) 12/20 입금 확인" style="flex:1;min-width:160px">
+     <button class="og-btn" id="ow-go">반영</button></div></div>
+   <div class="og-box"><div class="og-row" style="flex-wrap:wrap;gap:8px"><b>내역</b><select id="ow-ym">${r.months.map((m) => `<option ${m === r.ym ? "selected" : ""}>${esc(m)}</option>`).join("")}</select>
+     <span class="og-meta">이번 달 발송 ${fmt(r.month.count)}건 · ${fmt(r.month.used)}P / 충전·조정 ${sg(r.month.charged)}P</span></div>
+    ${r.list.length ? `<div style="overflow-x:auto"><table class="og-tbl"><thead><tr><th>일시</th><th>구분</th><th style="text-align:right">포인트</th><th style="text-align:right">잔액</th><th>내용</th></tr></thead><tbody>${r.list.map((x) => `<tr><td>${esc(x.at ? new Date(new Date(x.at).getTime() + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ") : "-")}</td><td>${esc(x.typeKo)}</td><td style="text-align:right;color:${x.amount < 0 ? "#B42318" : "#067647"}">${sg(x.amount)}</td><td style="text-align:right">${fmt(x.balanceAfter)}</td><td>${esc([x.memo, x.by].filter(Boolean).join(" · "))}</td></tr>`).join("")}</tbody></table></div>` : `<div class="og-empty">이 달 내역이 없습니다.</div>`}</div>`;
+  $o("ow-ym").onchange = () => tWallet(b, $o("ow-ym").value);
+  $o("ow-go").onclick = async (ev) => {
+    const kind = $o("ow-k").value, amount = Math.round(Number($o("ow-a").value) || 0), memo = $o("ow-m").value.trim();
+    if (!amount) return O.toast("금액을 넣어 주세요.", "error");
+    if (!confirm(`${kind === "adjust" ? "조정" : "입금 충전"} ${sg(amount)}P를 반영할까요?`)) return;
+    busy(ev.target, true);
+    try { const x = await api({ action: "wallet_add", orgId: O.orgId, kind, amount, memo }); O.toast(`반영했습니다 · 잔액 ${fmt(x.balance)}P`, "success"); tWallet(b, $o("ow-ym").value); }
+    catch (e) { O.toast(e.message, "error"); busy(ev.target, false); }
+  };
+}
+
 async function tLog(b) {
   b.innerHTML = `<div class="og-box"><div class="og-row"><b>이용 집계</b> <span class="og-meta">매일 새벽 3시 40분에 전날 것을 자동으로 만듭니다.</span></div>
    <div class="og-row" style="margin-top:8px"><input type="date" id="ol-d"><button class="og-btn sec" id="ol-run">이 날짜 다시 집계</button><span id="ol-res" class="og-meta"></span></div></div>
@@ -398,6 +484,7 @@ function injectCss() {
 #org-app .og-nw{white-space:nowrap}
 #org-app .og-det{min-width:200px;word-break:break-all;font-size:12px;color:#5B6878}
 #org-app .og-tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11.5px;font-weight:700;background:#EEF1F5;color:#5B6878;white-space:nowrap}
+#org-app .og-neg{color:#B42318}#org-app .og-low{color:#B54708}#org-app .og-wbal{font-size:14px;color:#5B6878;margin-bottom:6px}#org-app .og-wbal b{font-size:24px;margin-left:6px;color:#1F2A37}#org-app .og-wbal b.og-neg{color:#B42318}#org-app .og-wbal b.og-low{color:#B54708}
 #org-app .og-tag.grn{background:#E7F6EC;color:#067647}#org-app .og-tag.red{background:#FEECEB;color:#B42318}#org-app .og-tag.org{background:#FEF3E2;color:#B54708}
 #org-app .og-map,#org-app .og-pv{margin-top:14px;padding-top:12px;border-top:1px dashed #D5DCE6}
 #org-app .og-pv h4{margin:0 0 8px;font-size:15px}
