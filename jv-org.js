@@ -455,7 +455,7 @@ function injectCss() {
 #org-app .og-ct small{color:#8592A3;font-weight:500;font-size:12px}
 #org-app .og-cs{color:#5B6878;font-size:13px;margin:3px 0 10px}
 #org-app .og-cm{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:#5B6878}
-#org-app .og-cm b{color:#1F2A37;margin-left:3px}
+#org-app .og-cm b{color:#1F2A37;margin-left:3px}#org-app .og-cm b.og-low{color:#B54708}#org-app .og-cm b.og-neg{color:#B42318}
 #org-app .og-cd{font-size:12px;color:#8592A3;margin-top:8px}
 #org-app .og-tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid #E3E8EF;margin:10px 0 14px}
 #org-app .og-tabs button{border:0;background:none;padding:9px 12px;font-size:13.5px;font-weight:600;color:#5B6878;cursor:pointer;border-bottom:2px solid transparent;font-family:inherit}
