@@ -1350,14 +1350,15 @@ function mjInboxRender(){
   const keep={};ov.querySelectorAll('input[id^="mjPh_"]').forEach(function(el){keep[el.id]=el.value;});   /* 다른 요청을 처리해 다시 그려도 입력하던 연락처는 남긴다 */
   const row=function(k,v){return v?'<div style="display:flex;gap:8px;font-size:12.5px;line-height:1.55;margin-top:3px"><span style="flex:0 0 64px;color:#5A6484">'+k+'</span><span style="flex:1;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap">'+mjEsc(v)+'</span></div>':'';};
   const cards=_mjItems.map(function(it){
-    const p=it.payload||{},id=mjEsc(it.id),isC=it.type==='customer';
-    const when=it.createdAt?String(it.createdAt).slice(5,10).replace('-','/'):'';
+    const p=it.payload||{},id=mjEsc(it.id),isC=it.type==='customer',isE=!isC&&!!p.edit;   /* ★ [2026-12-14] 정보 수정(jv_update_customer) */
+    const when=(function(){const t=Date.parse(it.createdAt||'');if(!t)return '';const d=new Date(t+9*3600000),z=function(n){return String(n).padStart(2,'0');};return (d.getUTCMonth()+1)+'/'+d.getUTCDate()+' '+z(d.getUTCHours())+':'+z(d.getUTCMinutes())+':'+z(d.getUTCSeconds());})();   /* ★ [2026-12-14] 같은 이름 요청을 구분할 수 있게 초까지 */
+    const md=function(m){return /^\d{4}$/.test(m||'')?(+m.slice(0,2))+'월 '+(+m.slice(2))+'일 (출생연도 모름)':'';};
     return '<div style="border:1px solid #E2E8F0;border-radius:12px;padding:12px 13px;margin-top:10px;background:#fff">'
-      +'<div style="display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:13.5px;color:#1B3A5C"><span style="min-width:0;overflow-wrap:anywhere">'+(isC?'👤 새 고객 · ':'📝 메모 · ')+mjEsc(isC?p.name:p.customerName)+'</span><span style="flex-shrink:0;font-weight:600;font-size:11.5px;color:#94A3B8">'+mjEsc(when)+'</span></div>'
-      +(isC?row('상태',p.status)+row('관계',(p.rels||[]).join(', '))+row('관심',(p.needs||[]).join(', '))+row('생년월일',p.birthDate)+row('직업',p.job)+row('회사',p.company)+row('주소',p.addr)+row('이메일',p.email)+row('다음 연락',p.nextContact)+row('메모',p.memo)
+      +'<div style="display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:13.5px;color:#1B3A5C"><span style="min-width:0;overflow-wrap:anywhere">'+(isC?'👤 새 고객 · ':isE?'✏️ 정보 수정 · ':'📝 메모 · ')+mjEsc(isC?p.name:p.customerName)+'</span><span style="flex-shrink:0;font-weight:600;font-size:11.5px;color:#94A3B8">'+mjEsc(when)+'</span></div>'
+      +(isC?row('상태',p.status)+row('관계',(p.rels||[]).join(', '))+row('관심',(p.needs||[]).join(', '))+row('생년월일',p.birthDate||(md(p.birthMmdd)?'':'(없음)'))+row('생일',p.birthDate?'':md(p.birthMmdd))+row('직업',p.job)+row('회사',p.company)+row('주소',p.addr)+row('이메일',p.email)+row('다음 연락',p.nextContact)+row('메모',p.memo)
         +'<input id="mjPh_'+id+'" inputmode="tel" placeholder="연락처 (선택) — 이 기기에만 저장" style="width:100%;box-sizing:border-box;margin-top:8px;padding:9px 10px;border:1px solid #E2E8F0;border-radius:8px;font-size:14px">'
-        :row('메모',p.memo)+row('다음 연락',p.nextContact))
-      +'<div style="display:flex;gap:8px;margin-top:10px"><button onclick="mjInboxApply(\''+id+'\')" style="flex:1;padding:10px;border:0;border-radius:9px;background:#1B3A5C;color:#fff;font-weight:800;font-size:13px;cursor:pointer">'+(isC?'고객 등록':'고객 메모에 반영')+'</button>'
+        :(isE?row('생년월일',(p.edit||{}).birthDate)+row('생일',md((p.edit||{}).birthMmdd))+row('직업',(p.edit||{}).job)+row('회사',(p.edit||{}).company)+row('이메일',(p.edit||{}).email):row('메모',p.memo))+row('다음 연락',p.nextContact))
+      +'<div style="display:flex;gap:8px;margin-top:10px"><button onclick="mjInboxApply(\''+id+'\')" style="flex:1;padding:10px;border:0;border-radius:9px;background:#1B3A5C;color:#fff;font-weight:800;font-size:13px;cursor:pointer">'+(isC?'고객 등록':isE?'고객 정보에 반영':'고객 메모에 반영')+'</button>'
       +'<button onclick="mjInboxDrop(\''+id+'\')" style="flex:0 0 auto;padding:10px 14px;border:1px solid #E2E8F0;border-radius:9px;background:#fff;color:#5A6484;font-weight:700;font-size:13px;cursor:pointer">버리기</button></div></div>';
   }).join('');
   ov.innerHTML='<div style="width:100%;max-width:420px;max-height:84vh;overflow:auto;background:#F4F6FA;border-radius:16px;padding:16px 14px;box-sizing:border-box;word-break:keep-all">'
@@ -1376,6 +1377,7 @@ window.mjInboxDrop=function(id){
   if(!confirm('이 요청을 버릴까요? (되돌릴 수 없어요)'))return;
   mjInboxDone(id,'discarded').then(function(){toast('버렸어요');},function(){toast('처리하지 못했어요 — 잠시 후 다시 시도해 주세요','error');});
 };
+function mjEditOf(p){const e=(p&&p.edit)||{},o={};if(/^\d{4}-\d{2}-\d{2}$/.test(e.birthDate||''))o.birthDate=e.birthDate;else if(/^\d{4}$/.test(e.birthMmdd||''))o.birthMmdd=e.birthMmdd;['job','company','email'].forEach(function(k){if(e[k])o[k]=String(e[k]);});return o;}   /* ★ [2026-12-14] 정보 수정 — 받을 항목만 */
 window.mjInboxApply=function(id){
   const it=_mjItems.find(function(x){return x.id===id;});if(!it)return;
   const p=it.payload||{};
@@ -1386,7 +1388,7 @@ window.mjInboxApply=function(id){
       if(typeof window.__vmCreateCustomer!=='function'){toast('고객 등록 창구를 찾지 못했어요','error');return;}
       const phEl=document.getElementById('mjPh_'+id);
       const f={name:p.name,status:p.status||'',rels:p.rels||[],needs:p.needs||[],nextContact:p.nextContact||'',memo:p.memo||'',phone:phEl?phEl.value.trim():'',
-        birthDate:p.birthDate||'',job:p.job||'',company:p.company||'',addr:p.addr||'',email:p.email||''};   /* ★ [2026-11-28] 개별등록과 같은 항목 — 생년월일은 기기·드라이브에 전체, 서버에는 월일만(fccBridge) */
+        birthDate:p.birthDate||'',birthMmdd:p.birthMmdd||'',job:p.job||'',company:p.company||'',addr:p.addr||'',email:p.email||''};   /* ★ [2026-11-28] 개별등록과 같은 항목 — 생년월일은 기기·드라이브에 전체, 서버에는 월일만(fccBridge) */
       const go=function(allowDup){f.allowDup=!!allowDup;window.__vmCreateCustomer(f,function(ok,msg){
         if(ok){mjInboxDone(id,'applied').then(function(){toast('「'+p.name+'」 고객을 등록했어요','success');},function(){toast('등록은 됐지만 업무함 정리에 실패했어요','warn');});return;}
         if(!allowDup&&/이미 있어요/.test(String(msg||''))){if(confirm('「'+p.name+'」 고객이 이미 있어요.\n\n다른 분이면 [확인] — 같은 이름으로 따로 등록합니다.\n같은 분이면 [취소] 후 버리기를 눌러 주세요.'))go(true);return;}
@@ -1398,9 +1400,9 @@ window.mjInboxApply=function(id){
     const c=cs.find(function(x){return x&&x.fccId===p.customerId;});
     if(!c){alert('이 기기에서 「'+(p.customerName||'')+'」 고객을 찾지 못했어요.\n「내 고객」을 열어 드라이브와 맞춘 뒤 다시 반영해 주세요.');return;}
     const d=new Date(Date.now()+9*3600000),tag='[MyJai '+(d.getUTCMonth()+1)+'/'+d.getUTCDate()+'] ';
-    window.__vmApplyFields(c.id,{memo:tag+String(p.memo||''),nextContact:p.nextContact||''},function(ok){
+    window.__vmApplyFields(c.id,Object.assign({memo:tag+String(p.memo||''),nextContact:p.nextContact||''},mjEditOf(p)),function(ok){
       if(!ok){toast('메모를 반영하지 못했어요','error');return;}
-      mjInboxDone(id,'applied').then(function(){toast('「'+(c.name||'')+'」 메모에 반영했어요','success');},function(){toast('반영은 됐지만 업무함 정리에 실패했어요','warn');});
+      mjInboxDone(id,'applied').then(function(){toast('「'+(c.name||'')+'」 '+(p.edit?'정보를 고쳤어요':'메모에 반영했어요'),'success');},function(){toast('반영은 됐지만 업무함 정리에 실패했어요','warn');});
     });
   });
 };
@@ -6767,7 +6769,8 @@ window.fccBridge={
         if(!exId&&!s.forceCreate){const nk=String(s.name||'').replace(/\s+/g,'');if(nk&&byName[nk]&&byName[nk].n===1){exId=byName[nk].id;exCt=byName[nk].contracts;_byNameOnly=true;}}
         const inc=(s.contracts||[]);
         const core={name:s.name,birthMmdd:s.birthDate?(s.birthDate.slice(5,7)+s.birthDate.slice(8,10)):'',sangryeongMmdd:s.birthDate?fccBridgeSang(s.birthDate):'',updatedAt:serverTimestamp()};
-        if(!s.birthDate&&s.fccId&&window.__mpcAttrsOf){const _a=window.__mpcAttrsOf(s.fccId,'');if(_a&&_a.bmd){core.birthMmdd=_a.bmd;core.sangryeongMmdd=fccBridgeSang('2000-'+_a.bmd.slice(0,2)+'-'+_a.bmd.slice(2));}}   /* ★ [2026-10-30] 월일만 가진 카드(서버에서 불러온 고객) — 서버 월일 유지 */
+        if(!s.birthDate&&s.fccId&&window.__mpcAttrsOf){const _a=window.__mpcAttrsOf(s.fccId,'');if(_a&&_a.bmd){core.birthMmdd=_a.bmd;core.sangryeongMmdd=fccBridgeSang('2000-'+_a.bmd.slice(0,2)+'-'+_a.bmd.slice(2));}}
+        if(!s.birthDate&&/^\d{4}$/.test(s.birthMmdd||'')){core.birthMmdd=s.birthMmdd;core.sangryeongMmdd=fccBridgeSang('2000-'+s.birthMmdd.slice(0,2)+'-'+s.birthMmdd.slice(2));}   /* ★ [2026-12-14] 호출부가 준 생일 월일(MyJai 등록·정보 수정) */   /* ★ [2026-10-30] 월일만 가진 카드(서버에서 불러온 고객) — 서버 월일 유지 */
       if(s.mgTitle!=null)core.mgTitle=String(s.mgTitle);
       if(s.kakaoName!=null)core.kakaoName=String(s.kakaoName).slice(0,40);   /* ★ [2026-12-03] 카톡 이름(PC 카톡 도우미 채팅방 찾기용) */
       /* ★ [2026-09-10] 서버 속성(관계·상태·관심항목·다음연락일) — 연락처·주소·메모는 여전히 드라이브에만.
@@ -6780,7 +6783,7 @@ window.fccBridge={
         if(_at.keyman!=null)core.keyman=!!_at.keyman;}}
         /* ★ [2026-09-02] 이름만으로 맞춘 경우, 들어온 생일이 비어 있으면 서버의 생일·생일MMDD·상령일을 덮어쓰지 않는다
            (음성 입력처럼 생일 없는 갱신이 알림 기준을 지워버리는 것을 막는다) */
-        if(_byNameOnly&&!s.birthDate){delete core.birthDate;delete core.birthMmdd;delete core.sangryeongMmdd;}
+        if(_byNameOnly&&!s.birthDate&&!/^\d{4}$/.test(s.birthMmdd||'')){delete core.birthDate;delete core.birthMmdd;delete core.sangryeongMmdd;}
         /* ★ [2026-09-12] 속성 전용 갱신(attrsOnly) — 상태·관계·관심항목·다음연락일만 덮어쓰고
            이름·생일·상령일·호칭·계약은 건드리지 않는다. 기존 문서를 못 찾으면 새로 만들지 않고 건너뛴다. */
         if(s.attrsOnly){delete core.name;delete core.birthDate;delete core.birthMmdd;delete core.sangryeongMmdd;delete core.mgTitle;delete core.kakaoName;
@@ -13931,10 +13934,14 @@ window.__mpcOpenEditByCid=function(cid,phone,last4){
       else if(k==="addr"){c.addr="";c.addrLabel="";c.addrDetail="";c.lat=0;c.lng=0;c.geoApprox=0;}
       else if(["phone","company","title","job","email","referrer","nextContact","addrDetail","addr2Detail","addrLabel","addr2Label"].indexOf(k)>=0){c[k]="";}
     });}   /* ★ [2026-07-29 v5] 삭제 지시 수행 */   /* ★ [2026-07-29 v2] 음성 주소② — 변경 시 옛 🏢좌표 제거 · ★ [2026-07-25] job 추가 */
-    var _prevB=(c.birthDate||"");
+    var _prevB=(c.birthDate||""),_prevMd=(c.birthMmdd||"");   /* ★ [2026-12-14] 생일 월일 변경도 서버에 올린다 */
     var _ctBefore=JSON.stringify(c.contracts||[]);
     var _atBefore=JSON.stringify([c.status||"",c.rels||[],c.needs||[],c.nextContact||""]);   /* ★ [2026-09-12] 4종 변경 감지 */
-    if(f.birthDate&&/^\d{4}-\d{2}-\d{2}$/.test(f.birthDate)){c.birthDate=f.birthDate;c.birthUnknown=false;}
+    if(f.birthDate&&/^\d{4}-\d{2}-\d{2}$/.test(f.birthDate)){c.birthDate=f.birthDate;c.birthUnknown=false;if(c.birthMmdd)c.birthMmdd="";}   /* ★ [2026-12-14] 월일만 있던 카드에 생년월일이 들어오면 옛 월일은 비운다(fcbMd 가 월일을 우선하므로) */
+    else if(f.birthMmdd&&/^\d{4}$/.test(f.birthMmdd)&&window.fcbMd(c.birthDate||"",c.birthMmdd||"")!==f.birthMmdd){c.birthDate="";c.birthMmdd=f.birthMmdd;c.birthUnknown=true;}   /* ★ [2026-12-14] 생일 월일(출생연도 모름) — 같은 월일이면 그대로 둔다 */
+    if(f.job)c.job=String(f.job).trim().slice(0,40);
+    if(f.company)c.company=String(f.company).trim().slice(0,60);
+    if(f.email&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(f.email).trim()))c.email=String(f.email).trim().slice(0,80);   /* ★ [2026-12-14] MyJai 정보 수정 */
     if(f.nextContact&&/^\d{4}-\d{2}-\d{2}$/.test(f.nextContact))c.nextContact=f.nextContact;
     if(f.needs&&f.needs.length){c.needs=c.needs||[];f.needs.forEach(function(n){n=String(n||"").trim();if(n&&c.needs.indexOf(n)<0)c.needs.push(n);});}
     if(f.memo){var _nm9=String(f.memo).trim().slice(0,2000);var _om9=String(c.memo||"").trim();if(_nm9&&_om9.slice(-_nm9.length)!==_nm9)c.memo=(_om9?_om9+"\n":"")+_nm9;}   /* ★ 영업 메모 추가 반영 (2026-07-20): 덮지 않고 뒤에 추가 · 직전 저장분과 끝 일치 시에만 중복 차단 */
@@ -13950,14 +13957,14 @@ window.__mpcOpenEditByCid=function(cid,phone,last4){
     c.createdAt=Date.now();
     /* ★ 서버 즉시 반영 (2026-07-19): fc_clients는 상령일·만기 D-day·캘린더의 정본.
        코어(생일·계약)가 바뀐 경우에만 호출하고, replaceContracts 미지정 = 병합 모드라 서버 계약이 지워지지 않는다. */
-    var _coreChanged=(c.birthDate!==_prevB)||(JSON.stringify(c.contracts||[])!==_ctBefore);
+    var _coreChanged=(c.birthDate!==_prevB)||((c.birthMmdd||"")!==_prevMd)||(JSON.stringify(c.contracts||[])!==_ctBefore);
     var _attrChanged=(JSON.stringify([c.status||"",c.rels||[],c.needs||[],c.nextContact||""])!==_atBefore);   /* ★ [2026-09-12] */
     var syncFcc=function(after){
       if(!_coreChanged||!window.fccBridge||!window.fccBridge.upsert){
         if(_attrChanged){try{window.__mpcPushAttrs(c);}catch(_e){}}   /* ★ [2026-09-12] 코어는 그대로여도 4종이 바뀌면 올린다 */
         after();return;}
       try{
-        window.fccBridge.upsert([{fccId:c.fccId||"",name:c.name,birthDate:c.birthDate||"",prevBirthDate:(_prevB&&_prevB!==c.birthDate)?_prevB:"",mgTitle:c.mgTitle||"",keyman:!!c.keyman,   /* ★ [2026-09-19] 키맨 명시 전달 — __mpcAttrsOf 폴백에 기대지 않는다 */
+        window.fccBridge.upsert([{fccId:c.fccId||"",name:c.name,birthDate:c.birthDate||"",birthMmdd:(!c.birthDate&&/^\d{4}$/.test(c.birthMmdd||""))?c.birthMmdd:"",prevBirthDate:(_prevB&&_prevB!==c.birthDate)?_prevB:"",mgTitle:c.mgTitle||"",keyman:!!c.keyman,   /* ★ [2026-09-19] 키맨 명시 전달 — __mpcAttrsOf 폴백에 기대지 않는다 */
           contracts:(c.contracts||[]).map(function(ct){return {productName:ct.product||"",maturityDate:ct.expiry||"",yearly:(ct.yearly!=null)?!!ct.yearly:(ct.ptype==="자동차"||ct.ptype==="실손"),insType:MPC_PT2CODE[ct.ptype]||ct.ptype||"",insurer:ct.insurer||"",premium:ct.premium||""};}).filter(function(x){return x.productName;})}])
           .then(function(ids){if(ids&&ids[0]&&c.fccId!==ids[0])c.fccId=ids[0];after();},
                 function(){toast("서버 반영이 지연됐어요 — 고객 지도를 다시 열면 자동으로 맞춰져요","warn");after();});
@@ -14041,6 +14048,7 @@ window.__mpcOpenEditByCid=function(cid,phone,last4){
     var o={id:"c_"+Date.now()+"_"+Math.random().toString(36).slice(2,7),fccId:"",name:nm,
       birthDate:(/^\d{4}-\d{2}-\d{2}$/.test(f.birthDate||""))?f.birthDate:"",
       birthUnknown:!(/^\d{4}-\d{2}-\d{2}$/.test(f.birthDate||"")),
+      birthMmdd:(!(/^\d{4}-\d{2}-\d{2}$/.test(f.birthDate||""))&&/^\d{4}$/.test(f.birthMmdd||""))?f.birthMmdd:"",   /* ★ [2026-12-14] 생일 월일(출생연도 모름) */
       mgTitle:"",company:String(f.company||"").trim().slice(0,60),title:String(f.title||"").trim().slice(0,40),job:String(f.job||"").trim().slice(0,40),   /* ★ [2026-09-10] 개별등록 폼 — job·addr2·status 수용 (미지정 시 기존과 동일하게 빈값) */
       phone:String(f.phone||"").trim().slice(0,30),email:String(f.email||"").trim().slice(0,80),
       status:String(f.status||"").trim().slice(0,20),keyman:!!f.keyman,   /* ★ [2026-09-19] 키맨 — 상태와 독립. 미지정이면 false 로 기존 고객과 동일 */
@@ -14059,7 +14067,7 @@ window.__mpcOpenEditByCid=function(cid,phone,last4){
     var syncFcc=function(after){
       if(!window.fccBridge||!window.fccBridge.upsert){after();return;}
       try{
-        window.fccBridge.upsert([{fccId:"",name:o.name,birthDate:o.birthDate||"",prevBirthDate:"",mgTitle:"",forceCreate:!!f.allowDup,rels:o.rels||[],status:o.status||"",needs:o.needs||[],nextContact:o.nextContact||"",   /* ★ [2026-09-10] 서버 속성 4종 */   /* ★ [2026-09-02] 이름이 열쇠 — 서버에 같은 이름이 있으면 갱신. forceCreate:true 는 서버 문서를 무조건 하나 더 만든다 */   /* ★ [2026-09-19] allowDup(사용자가 '다른 분'으로 확인한 동명이인)일 때만 forceCreate — 그러지 않으면 기존 고객 문서를 덮어써 두 사람이 한 명이 된다 */
+        window.fccBridge.upsert([{fccId:"",name:o.name,birthDate:o.birthDate||"",birthMmdd:o.birthMmdd||"",prevBirthDate:"",mgTitle:"",forceCreate:!!f.allowDup,rels:o.rels||[],status:o.status||"",needs:o.needs||[],nextContact:o.nextContact||"",   /* ★ [2026-09-10] 서버 속성 4종 */   /* ★ [2026-09-02] 이름이 열쇠 — 서버에 같은 이름이 있으면 갱신. forceCreate:true 는 서버 문서를 무조건 하나 더 만든다 */   /* ★ [2026-09-19] allowDup(사용자가 '다른 분'으로 확인한 동명이인)일 때만 forceCreate — 그러지 않으면 기존 고객 문서를 덮어써 두 사람이 한 명이 된다 */
           /* ★ [2026-09-19] yearly·insType·insurer·premium 하드코딩 제거 — 입력값을 그대로 올린다.
              종전에는 실손·자동차를 넣어도 yearly:false 로 저장돼 다음 해 만기 알림이 뜨지 않았다. */
           contracts:(o.contracts||[]).map(function(ct){return {productName:ct.product||"",maturityDate:ct.expiry||"",yearly:!!ct.yearly,insType:ct.ptype||"",insurer:ct.insurer||"",premium:ct.premium||""};}).filter(function(x){return x.productName;})}])

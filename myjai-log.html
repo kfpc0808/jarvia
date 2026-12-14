@@ -59,6 +59,7 @@ button{font-family:inherit;cursor:pointer}
 .acts{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
 .acts a{flex:1;min-width:120px;text-align:center;text-decoration:none;border-radius:9px;padding:10px;font-size:13px;font-weight:700;border:1px solid var(--line);color:var(--navy);background:#fff}
 .acts a.p{background:var(--navy);color:#fff;border-color:var(--navy)}
+.acts button.drop{flex:0 0 auto;min-width:92px;border-radius:9px;padding:10px 14px;font-size:13px;font-weight:700;border:1px solid var(--line);color:var(--gray);background:#fff;cursor:pointer;font-family:inherit}   /* ★ [2026-12-14] 대기 요청 바로 버리기 */
 .empty{text-align:center;color:var(--sub);font-size:13.5px;padding:36px 10px;line-height:1.8}
 .gate{max-width:420px;margin:60px auto;background:#fff;border:1px solid var(--line);border-radius:14px;padding:26px 22px;text-align:center;font-size:14px;line-height:1.8;color:var(--sub)}
 .gate a{display:inline-block;margin-top:12px;background:var(--navy);color:#fff;text-decoration:none;border-radius:9px;padding:10px 18px;font-weight:700}
@@ -115,23 +116,24 @@ const auth=getAuth(app);
 const fns=getFunctions(app,'asia-northeast3');
 setPersistence(auth,browserLocalPersistence).catch(()=>{});   // index.html과 동일 — 세션 공유
 const mjLog=httpsCallable(fns,'mjLog');
+const mjInbox=httpsCallable(fns,'mjInbox');   /* ★ [2026-12-14] 대기 요청 버리기 — 업무함과 같은 창구 */
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ST={pending:['대기','var(--amberBg)','var(--amber)'],applied:['반영됨','var(--greenBg)','var(--green)'],discarded:['버림','var(--grayBg)','var(--gray)'],done:['처리됨','var(--greenBg)','var(--green)'],auto:['자동 처리','var(--blueBg)','var(--blue)'],made:['만듦','var(--aquaBg)','var(--aqua)'],expired:['기간 지남','var(--grayBg)','var(--gray)']};
-const KI={'고객 등록':['👤','var(--blueBg)'],'고객 메모':['📝','var(--amberBg)'],'통화 정리':['📞','var(--greenBg)'],'업무일지':['📋','var(--greenBg)'],'이지메모':['🗒','var(--amberBg)'],'보관함 저장':['🗄','var(--purpBg)'],'보관함':['🗄','var(--purpBg)'],'알림톡 발송':['💬','var(--purpBg)'],'예약 발송':['⏰','var(--purpBg)'],'고객 요청':['📥','var(--blueBg)'],'만기 등록':['📅','var(--amberBg)'],'제안서':['📑','var(--blueBg)'],'지원사업':['🏢','var(--greenBg)'],'이너서클':['🤝','var(--purpBg)'],'링크':['🔗','var(--aquaBg)']};
+const KI={'고객 등록':['👤','var(--blueBg)'],'고객 메모':['📝','var(--amberBg)'],'통화 정리':['📞','var(--greenBg)'],'업무일지':['📋','var(--greenBg)'],'이지메모':['🗒','var(--amberBg)'],'보관함 저장':['🗄','var(--purpBg)'],'보관함':['🗄','var(--purpBg)'],'알림톡 발송':['💬','var(--purpBg)'],'예약 발송':['⏰','var(--purpBg)'],'고객 요청':['📥','var(--blueBg)'],'만기 등록':['📅','var(--amberBg)'],'제안서':['📑','var(--blueBg)'],'지원사업':['🏢','var(--greenBg)'],'이너서클':['🤝','var(--purpBg)'],'링크':['🔗','var(--aquaBg)'],'정보 수정':['✏️','var(--amberBg)']};
 const WD='일월화수목금토';
 let me=null,loginId='',ym='',data=null,kind='전체',sel='';
 
 function kstYm(ms){const d=new Date((ms||Date.now())+9*3600000);return d.getUTCFullYear()+String(d.getUTCMonth()+1).padStart(2,'0');}
 function ymShift(v,n){let y=+v.slice(0,4),m=+v.slice(4,6)+n;while(m<1){m+=12;y--;}while(m>12){m-=12;y++;}return y+String(m).padStart(2,'0');}
-function kd(ms){const d=new Date(ms+9*3600000);return {md:(d.getUTCMonth()+1)+'/'+d.getUTCDate(),wd:WD[d.getUTCDay()],hm:String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0'),day:d.getUTCFullYear()+'-'+(d.getUTCMonth()+1)+'-'+d.getUTCDate()};}
+function kd(ms){const d=new Date(ms+9*3600000);return {md:(d.getUTCMonth()+1)+'/'+d.getUTCDate(),wd:WD[d.getUTCDay()],hm:String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0'),hms:String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0')+':'+String(d.getUTCSeconds()).padStart(2,'0'),day:d.getUTCFullYear()+'-'+(d.getUTCMonth()+1)+'-'+d.getUTCDate()};}
 function inboxUrl(){return 'fc.html?id='+encodeURIComponent(loginId)+'&mjinbox=1';}
 function linksOf(it){
   if(it.status==='pending')return it.kind==='제안서'?[['제안서AI 열기','index.html',1]]:[['업무함에서 처리하기',inboxUrl(),1]];
   const k=it.kind;
   if(k==='통화 정리'||k==='업무일지')return [['업무일지 열기','worklog.html',1]];
-  if(k==='고객 등록'||k==='고객 메모')return [['내 고객 열기','fc.html?id='+encodeURIComponent(loginId),1]];
+  if(k==='고객 등록'||k==='고객 메모'||k==='정보 수정')return [['내 고객 열기','fc.html?id='+encodeURIComponent(loginId),1]];
   if(k==='고객 요청')return [['고객 요청 열기','index.html?action=requests',1]];
   if(k==='이지메모')return [['이지메모 열기','memo.html',1]];
   return [];
@@ -184,7 +186,7 @@ function list(){
 }
 function row(x){
   const s=ST[x.status]||ST.done,k=KI[x.kind]||['•','var(--grayBg)'],d=kd(x.atMs);
-  return '<button type="button" class="row'+(x.id===sel?' sel':'')+'" data-id="'+esc(x.id)+'"><span class="ic" style="background:'+k[1]+'">'+k[0]+'</span><span class="rt"><b>'+esc(x.kind)+(x.name?' · '+esc(x.name):'')+'</b><span>'+(x.title?esc(x.title)+' · ':'')+d.hm+'</span></span><span class="st" style="background:'+s[1]+';color:'+s[2]+'">'+s[0]+'</span></button>'
+  return '<button type="button" class="row'+(x.id===sel?' sel':'')+'" data-id="'+esc(x.id)+'"><span class="ic" style="background:'+k[1]+'">'+k[0]+'</span><span class="rt"><b>'+esc(x.kind)+(x.name?' · '+esc(x.name):'')+'</b><span>'+(x.title?esc(x.title)+' · ':'')+d.hms+'</span></span><span class="st" style="background:'+s[1]+';color:'+s[2]+'">'+s[0]+'</span></button>'
     +'<div class="inl">'+detBody(x)+'</div>';
 }
 function detBody(x){
@@ -192,11 +194,12 @@ function detBody(x){
   let h='<div class="kv"><span>종류</span><span>'+esc(x.kind)+'</span></div>'
    +(x.name?'<div class="kv"><span>고객</span><span>'+esc(x.name)+'</span></div>':'')
    +(x.title?'<div class="kv"><span>내용</span><span>'+esc(x.title)+'</span></div>':'')
-   +'<div class="kv"><span>시각</span><span>'+d.md+'('+d.wd+') '+d.hm+'</span></div>'
+   +'<div class="kv"><span>시각</span><span>'+d.md+'('+d.wd+') '+d.hms+'</span></div>'
    +'<div class="kv"><span>상태</span><span style="color:'+s[2]+';font-weight:700">'+s[0]+(x.doneAtMs?' · '+kd(x.doneAtMs).md+' '+kd(x.doneAtMs).hm:'')+'</span></div>';
   if(x.tool==='jv_proposal_make'&&x.status==='made')h+='<div class="kv"><span>다시 보기</span><span>MyJai에게 「제안서 다시 열어줘」라고 말하면 추가 차감 없이 다시 열립니다. 자비아 서버에는 남지 않으니 내려받은 HTML·워드를 보관해 주세요.</span></div>';   /* ★ [2026-11-29] MyJai 제안서 */
   const L=linksOf(x);
-  if(L.length)h+='<div class="acts">'+L.map(l=>'<a href="'+l[1]+'"'+(l[2]?' class="p"':'')+'>'+esc(l[0])+'</a>').join('')+'</div>';
+  const dropB=(x.status==='pending'&&x.inboxId)?'<button type="button" class="drop" data-drop="'+esc(x.inboxId)+'">버리기</button>':'';   /* ★ [2026-12-14] */
+  if(L.length||dropB)h+='<div class="acts">'+L.map(l=>'<a href="'+l[1]+'"'+(l[2]?' class="p"':'')+'>'+esc(l[0])+'</a>').join('')+dropB+'</div>';
   return h;
 }
 function detail(x){
@@ -204,6 +207,15 @@ function detail(x){
   $('det').innerHTML='<h3>'+esc(x.kind)+(x.name?' · '+esc(x.name):'')+'</h3><div style="height:10px"></div>'+detBody(x);
 }
 $('q').addEventListener('input',()=>{sel='';list();});
+/* ★ [2026-12-14] 대기 요청 버리기 — 업무함의 「버리기」와 같다(되돌릴 수 없음). 목록·상세 어디서 눌러도 */
+document.addEventListener('click',async e=>{
+  const b=e.target.closest&&e.target.closest('button.drop');if(!b)return;
+  e.stopPropagation();
+  if(!confirm('이 요청을 버릴까요? (되돌릴 수 없어요)'))return;
+  b.disabled=true;b.textContent='버리는 중…';
+  try{await mjInbox({action:'done',id:b.dataset.drop,result:'discarded'});await load();}
+  catch(_e){b.disabled=false;b.textContent='버리기';alert('버리지 못했어요 — 잠시 후 다시 시도해 주세요.');}
+});
 $('moPrev').onclick=()=>{ym=ymShift(ym,-1);load();};
 $('moNext').onclick=()=>{if(ym<kstYm()){ym=ymShift(ym,1);load();}};
 </script>
