@@ -10,6 +10,7 @@
    · 로그인한 구성원: 상단 머리를 회사 로고·서비스명으로(휴대폰은 로고만), 동의 기록이 없으면 처음 1회 동의 팝업(닫기 없음),
      로그아웃하면 전용 입구 로그인 화면에 머묾  [2026-12-14 A-3]
    · 서버: orgBrand(로그인 전 로고·서비스명), orgMember(check·join·entry·me·consent) — functions/org/member.js
+   · 로그인한 구성원: 상단 「우리 회사」(공지·질문·메시지·내 소속·소속 해제 신청) + 접속 팝업(안 읽은 공지·새 메시지) — 2026-12-14 묶음1 D-19
    · 2번째 단체를 열 때: 아래 ORGS 에 단체 코드를 넣고 _redirects 에 「/코드  /index.html  200」 두 줄을 더함
    ═══════════════════════════════════════════════════════════════ */
 const ORGS = ["excel"];
@@ -201,7 +202,7 @@ async function watchAuth(svc) {
   S.A = A;
   A.on(async (u) => {
     if (!u) {   // 로그아웃 — 일반 첫 화면이 아니라 이 입구의 로그인 화면에 머묾
-      cover(false); const cs = $("oe-cs"); if (cs) cs.remove(); const nt = $("oe-nt"); if (nt) nt.remove();
+      cover(false); ["oe-cs", "oe-nt", "oe-pn", "oe-pm", "oe-hubw", "oe-hub", "oe-hub2"].forEach((id) => { const x = $(id); if (x) x.remove(); }); H.d = null; H.th = null;
       if (S.hadUser) { S.hadUser = false; setTimeout(() => { try { if (typeof window.nav === "function") window.nav("login"); } catch (_) { /* 무시 */ } }, 60); }
       return;
     }
@@ -242,11 +243,13 @@ function paintHeader() {
 async function afterEntry() {
   paintHeader(); setTimeout(paintHeader, 1500); setTimeout(paintHeader, 4000);   // 자비아 본문이 상단을 늦게 다시 그리는 경우까지
   let me = null; try { me = await call("orgMember", { action: "me" }); } catch (_) { me = null; }
-  if (me && me.success && me.member && me.needConsent && me.consent) consentModal(me);
-  else if (me && me.success && me.member && Array.isArray(me.notices) && me.notices.length) noticeModal(me);
+  if (!(me && me.success && me.member)) return;
+  H.me = me; hubBtn(hubCount(me)); setTimeout(() => hubBtn(hubCount(me)), 1500); setTimeout(() => hubBtn(hubCount(me)), 4000);   // 자비아 본문이 상단을 늦게 다시 그리는 경우까지
+  if (me.needConsent && me.consent) consentModal(me);
+  else popChain(me);
 }
 /* 회사가 남긴 화면 안내(소속 정정 반려 등 — 2026-12-14 C-16) — 확인을 누르면 다시 안 뜸 */
-function noticeModal(me) {
+function noticeModal(me, next) {
   if ($("oe-cs") || $("oe-nt")) return;
   const svc = me.svcName || me.orgName || "";
   const w = document.createElement("div"); w.id = "oe-nt"; w.className = "oe-cs"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true");
@@ -254,9 +257,9 @@ function noticeModal(me) {
     <button type="button" class="btn btn-full" id="oe-nt-ok">확인</button></div>`;
   document.body.appendChild(w);
   if (me.logoUrl) { const i = new Image(); i.src = me.logoUrl; i.alt = svc; $("oe-nt-hd").appendChild(i); } else $("oe-nt-hd").textContent = svc;
-  $("oe-nt-t").textContent = (me.orgName || "회사") + " 안내";
+  $("oe-nt-t").textContent = (me.svcName || me.orgName || "회사") + " 안내";
   $("oe-nt-x").textContent = me.notices.map((x) => x.text).join("\n\n");
-  $("oe-nt-ok").onclick = async () => { w.remove(); try { await call("orgMember", { action: "seen", ids: me.notices.map((x) => x.id) }); } catch (_) { /* 다음 로그인 때 다시 보임 */ } };
+  $("oe-nt-ok").onclick = async () => { w.remove(); try { await call("orgMember", { action: "seen", ids: me.notices.map((x) => x.id) }); } catch (_) { /* 다음 로그인 때 다시 보임 */ } if (next) next(); };
 }
 function consentModal(me) {
   if ($("oe-cs")) return;
@@ -276,12 +279,137 @@ function consentModal(me) {
   $("oe-cs-ok").onclick = async () => {
     const b = $("oe-cs-ok"); b.disabled = true; b.textContent = "기록 중…";
     let r = null; try { r = await call("orgMember", { action: "consent", ver: me.consent.ver }); } catch (_) { r = null; }
-    if (r && r.success) { w.remove(); toast("동의를 기록했습니다.", "success"); return; }
+    if (r && r.success) { w.remove(); toast("동의를 기록했습니다.", "success"); afterEntry(); return; }   // 동의 뒤 연결 완료 안내·공지 팝업(2026-12-14 묶음1)
     b.disabled = false; b.textContent = "동의하고 시작";
     toast((r && r.error) || "기록하지 못했습니다. 잠시 후 다시 시도해 주세요.", "error");
     if (r && r.stale) setTimeout(() => location.reload(), 1500);
   };
   $("oe-cs-out").onclick = async () => { try { if (S.A) await S.A.out(); } catch (_) { /* 무시 */ } w.remove(); };
+}
+
+/* ═════ 우리 회사 (2026-12-14 묶음1 D-19) — 공지·질문·메시지·내 소속·소속 해제 신청 · 접속 팝업 ═════
+   · 상단 머리에 「우리 회사」 버튼(새 공지·새 메시지 수 표시) → 화면 위 창
+   · 접속 때 팝업 순서: 동의(처음 1회) → 회사 화면 안내(가입 완료·리더 지정·반려 등) → 안 읽은 공지 → 새 메시지
+   · 서버: orgMember hub·n_read·notice·thread·send·exit_req·exit_cancel (functions/org/talk.js) · 알림톡은 보내지 않음 */
+const H = { me: null, d: null, tab: "notice", th: null };
+const hx = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const hdt = (s) => { if (!s) return ""; const d = new Date(new Date(s).getTime() + 9 * 3600e3); return d.toISOString().slice(0, 16).replace("T", " "); };
+function hubBtn(n) {
+  const hi = document.querySelector("#app-header .header-inner"); if (!hi) return;
+  // PC는 상단 메뉴 줄(이름 앞), 휴대폰·태블릿은 메뉴 단추(☰) 앞 — 둘 다 같은 창을 엶
+  [["oe-hub", ""], ["oe-hub2", " m"]].forEach(([id, cls]) => {
+    if ($(id)) return;
+    const b = document.createElement("button"); b.type = "button"; b.id = id; b.className = "oe-hub" + cls; b.innerHTML = '우리 회사<i class="oe-hub-n" style="display:none"></i>';
+    b.onclick = () => hubOpen();
+    if (!cls) { const nav = $("header-nav"), nm = $("hdr-name"); if (!nav) return; if (nm && nm.parentNode === nav) nav.insertBefore(b, nm); else nav.appendChild(b); }
+    else { const mb = hi.querySelector(".mob-menu-btn"); if (mb) hi.insertBefore(b, mb); else hi.appendChild(b); }
+  });
+  document.querySelectorAll(".oe-hub .oe-hub-n").forEach((i) => { i.textContent = n > 99 ? "99+" : String(n || ""); i.style.display = n ? "" : "none"; });
+}
+function hubCount(me) { const p = me && me.pop; return p ? (p.unreadNotices || 0) + (p.msgs || 0) : 0; }
+/* 팝업 차례 — 회사 화면 안내 → 안 읽은 공지 → 새 메시지 */
+function popChain(me) {
+  if (me.notices && me.notices.length) return noticeModal(me, () => popChain(Object.assign({}, me, { notices: [] })));
+  const p = me.pop; if (!p) return;
+  if (p.notices && p.notices.length) return popNotices(me);
+  if (p.msgs) return popMsgs(me);
+}
+function popBox(id, inner) {
+  const w = document.createElement("div"); w.id = id; w.className = "oe-cs"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true");
+  w.innerHTML = `<div class="oe-cs-box">${inner}</div>`; document.body.appendChild(w); return w;
+}
+function popNotices(me) {
+  if ($("oe-pn")) return;
+  const p = me.pop; const org = me.svcName || me.orgName || "회사";
+  const w = popBox("oe-pn", `<div class="oe-cs-hd">${me.logoUrl ? `<img src="${hx(me.logoUrl)}" alt="${hx(org)}">` : hx(org)}</div><h3>새 공지 ${p.unreadNotices}건</h3>
+    ${p.notices.map((n) => `<div class="oe-pn"><div class="oe-pn-t"><span class="oe-tag">${hx(n.kind)}</span> <b>${hx(n.title)}</b></div><div class="oe-pn-m">${hx(n.byLabel)} · ${hx(hdt(n.at))}</div><div class="oe-cs-txt">${hx(n.body)}</div></div>`).join("")}
+    ${p.more ? `<p class="oe-cs-lead">그 밖에 안 읽은 공지 ${p.more}건은 「우리 회사 › 공지」에서 볼 수 있습니다.</p>` : ""}
+    <button type="button" class="btn btn-full" id="oe-pn-ok">확인했습니다</button>${p.more || p.msgs ? `<button type="button" class="oe-cs-out" id="oe-pn-hub">우리 회사 열기</button>` : ""}`);
+  const done = async (open) => { w.remove(); try { await call("orgMember", { action: "n_read", ids: p.notices.map((n) => n.id) }); } catch (_) { /* 다음 접속 때 다시 */ }
+    p.unreadNotices = Math.max(0, p.unreadNotices - p.notices.length); hubBtn(hubCount(me));
+    if (open) hubOpen(); else if (p.msgs) popMsgs(me); };
+  $("oe-pn-ok").onclick = () => done(false); if ($("oe-pn-hub")) $("oe-pn-hub").onclick = () => done(true);
+}
+function popMsgs(me) {
+  if ($("oe-pm")) return;
+  const w = popBox("oe-pm", `<h3>새 메시지 ${me.pop.msgs}건</h3><p class="oe-cs-lead">회사 담당자나 리더가 보낸 메시지가 있습니다.</p>
+    <button type="button" class="btn btn-full" id="oe-pm-go">메시지 보기</button><button type="button" class="oe-cs-out" id="oe-pm-x">나중에</button>`);
+  $("oe-pm-go").onclick = () => { w.remove(); H.tab = "talk"; hubOpen(); };
+  $("oe-pm-x").onclick = () => w.remove();
+}
+/* 우리 회사 창 */
+async function hubOpen() {
+  let w = $("oe-hubw");
+  if (!w) {
+    w = document.createElement("div"); w.id = "oe-hubw"; w.className = "oe-cs"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true");
+    w.innerHTML = `<div class="oe-cs-box oe-hb"><div class="oe-hb-top"><b id="oe-hb-org"></b><button type="button" class="oe-hb-x" id="oe-hb-x" aria-label="닫기">✕</button></div>
+      <div class="oe-hb-tabs"><button type="button" data-ht="notice">공지</button><button type="button" data-ht="talk">질문·메시지</button><button type="button" data-ht="me">내 소속</button></div><div id="oe-hb-b" class="oe-hb-b"></div></div>`;
+    document.body.appendChild(w);
+    $("oe-hb-x").onclick = () => w.remove(); w.addEventListener("click", (e) => { if (e.target === w) w.remove(); });
+    w.querySelectorAll("[data-ht]").forEach((b) => (b.onclick = () => { H.tab = b.dataset.ht; H.th = null; hubDraw(); }));
+  }
+  $("oe-hb-b").innerHTML = '<p class="oe-hb-none">불러오는 중…</p>';
+  let r = null; try { r = await call("orgMember", { action: "hub" }); } catch (_) { r = null; }
+  if (!r || !r.success) { $("oe-hb-b").innerHTML = `<p class="oe-hb-none">${hx((r && r.error) || "불러오지 못했습니다. 잠시 후 다시 시도해 주세요.")}</p>`; return; }
+  H.d = r; $("oe-hb-org").textContent = (r.org.svcName || r.org.name || "우리 회사");
+  hubDraw();
+}
+function hubDraw() {
+  const r = H.d; const B = $("oe-hb-b"); if (!r || !B) return;
+  const un = r.notices.filter((n) => !n.read).length, um = r.threads.reduce((s, t) => s + (t.unread || 0), 0);
+  hubBtn(un + um);
+  document.querySelectorAll("#oe-hubw [data-ht]").forEach((b) => { b.classList.toggle("on", b.dataset.ht === H.tab); const n = b.dataset.ht === "notice" ? un : b.dataset.ht === "talk" ? um : 0; b.innerHTML = { notice: "공지", talk: "질문·메시지", me: "내 소속" }[b.dataset.ht] + (n ? ` <i class="oe-hub-n">${n}</i>` : ""); });
+  if (H.tab === "notice") {
+    B.innerHTML = r.notices.length ? r.notices.map((n) => `<div class="oe-hn${n.read ? "" : " un"}" data-hn="${hx(n.id)}"><div class="oe-pn-t"><span class="oe-tag">${hx(n.kind)}</span> <b>${hx(n.title)}</b>${n.read ? "" : ' <i class="oe-dot">새 공지</i>'}</div><div class="oe-pn-m">${hx(n.byLabel)} · ${hx(hdt(n.at))}</div><div class="oe-cs-txt oe-hn-b" style="display:none">${hx(n.body)}</div></div>`).join("")
+      : '<p class="oe-hb-none">최근 90일 동안 온 공지가 없습니다.</p>';
+    B.querySelectorAll("[data-hn]").forEach((el) => (el.onclick = async () => { const b = el.querySelector(".oe-hn-b"); const open = b.style.display === "none"; b.style.display = open ? "" : "none";
+      const n = r.notices.find((x) => x.id === el.dataset.hn); if (open && n && !n.read) { n.read = true; el.classList.remove("un"); const d = el.querySelector(".oe-dot"); if (d) d.remove(); hubBtn(r.notices.filter((x) => !x.read).length + um); try { await call("orgMember", { action: "n_read", ids: [n.id] }); } catch (_) { /* 무시 */ } } }));
+    return;
+  }
+  if (H.tab === "talk") {
+    if (H.th) return chatDraw();
+    const L = r.leaders;
+    B.innerHTML = `<p class="oe-hb-lead">질문과 메시지는 나와 상대(회사 담당자 또는 리더)만 봅니다. 답이 오면 접속할 때 알려 드립니다.</p>
+      <div class="oe-hb-new"><button type="button" class="btn" data-to="company">회사에 질문하기</button>${L.map((l) => `<button type="button" class="btn btn-outline" data-to="${hx(l.uid)}">${hx(l.name)} ${hx(l.title)}에게</button>`).join("")}</div>
+      ${r.threads.length ? r.threads.map((t) => `<div class="oe-ht" data-th="${hx(t.id)}"><div class="oe-ht-w"><b>${hx(t.label)}</b> <small>${hx(t.sub)}</small><div class="oe-ht-l">${t.lastSide === "me" ? "나: " : ""}${hx(t.last)}</div></div><span class="oe-ht-t">${hx(hdt(t.lastAt).slice(5))}</span>${t.unread ? `<i class="oe-hub-n">${t.unread}</i>` : ""}</div>`).join("") : '<p class="oe-hb-none">아직 주고받은 질문·메시지가 없습니다.</p>'}`;
+    B.querySelectorAll("[data-to]").forEach((b) => (b.onclick = () => { const ex = r.threads.find((t) => t.to === b.dataset.to); H.th = ex ? { id: ex.id } : { to: b.dataset.to }; chatLoad(); }));
+    B.querySelectorAll("[data-th]").forEach((b) => (b.onclick = () => { H.th = { id: b.dataset.th }; chatLoad(); }));
+    return;
+  }
+  const m = r.me; const x = r.exitReq;
+  B.innerHTML = `<div class="oe-card"><b>${hx(m.name)}</b><br>소속: ${hx(m.path)}<br>${m.rank ? "직급: " + hx(m.rank) + " · " : ""}직함: ${hx(m.position || "-")}<br>사번: ${hx(m.empNo)}${m.joinedAt ? "<br>소속 연결: " + hx(hdt(m.joinedAt).slice(0, 10)) : ""}</div>
+    ${r.leaders.length ? `<p class="oe-hb-lead" style="margin-top:12px">내 리더: ${r.leaders.map((l) => hx(l.name + " " + l.title + (l.unit ? " (" + l.unit + ")" : ""))).join(", ")}</p>` : ""}
+    <p class="oe-hb-lead">소속·직함이 다르면 「질문·메시지」로 회사에 알려 주세요.</p>
+    <div class="oe-xr"><b>소속 해제 신청</b>
+    ${x && x.at ? `<p>${hx(hdt(x.at).slice(0, 10))}에 신청했습니다${x.wantDate ? " · 희망일 " + hx(x.wantDate) : ""}. 회사가 확인하면 소속이 해제되고 안내가 갑니다.</p><button type="button" class="oe-cs-out" id="oe-xr-c" style="margin:6px 0 0">신청 취소</button>`
+      : `${x && x.rejected ? `<p style="color:#B42318">최근 신청이 반려되었습니다${x.note ? ": " + hx(x.note) : "."}</p>` : ""}<p>회사를 떠나게 되어 단체 소속을 풀고 싶을 때 신청합니다. 회사가 확인하면 소속이 해제됩니다.<br>· 자비아 계정과 고객 정보는 그대로이며 개인 회원으로 계속 쓸 수 있습니다(이용료는 개인 회원 기준).<br>· 해제되면 이 회사 전용 화면이 아닌 첫 화면에서 로그인합니다.</p>
+      <button type="button" class="oe-cs-out" id="oe-xr-o" style="margin:6px 0 0">소속 해제 신청하기</button>
+      <div id="oe-xr-f" style="display:none"><label>사유 <small>(선택)</small><input id="oe-xr-r" maxlength="200" placeholder="예) 이직 예정"></label><label>희망일 <small>(선택)</small><input type="date" id="oe-xr-d"></label>
+      <label class="oe-cs-ck" style="margin-top:8px"><input type="checkbox" id="oe-xr-a"> 위 내용을 확인했습니다</label><button type="button" class="btn btn-full" id="oe-xr-go" disabled>신청하기</button></div>`}</div>`;
+  if ($("oe-xr-o")) { $("oe-xr-o").onclick = () => { $("oe-xr-f").style.display = ""; $("oe-xr-o").style.display = "none"; }; $("oe-xr-a").onchange = (e) => { $("oe-xr-go").disabled = !e.target.checked; };
+    $("oe-xr-go").onclick = async () => { const b = $("oe-xr-go"); b.disabled = true; let q = null; try { q = await call("orgMember", { action: "exit_req", reason: $("oe-xr-r").value, wantDate: $("oe-xr-d").value, agree: true }); } catch (_) { q = null; }
+      if (q && q.success) { toast("소속 해제를 신청했습니다. 회사가 확인합니다.", "success"); hubOpen(); } else { b.disabled = false; toast((q && q.error) || "신청하지 못했습니다.", "error"); } }; }
+  if ($("oe-xr-c")) $("oe-xr-c").onclick = async () => { if (!confirm("소속 해제 신청을 취소할까요?")) return; let q = null; try { q = await call("orgMember", { action: "exit_cancel" }); } catch (_) { q = null; } if (q && q.success) { toast("신청을 취소했습니다.", "success"); hubOpen(); } else toast((q && q.error) || "취소하지 못했습니다.", "error"); };
+}
+async function chatLoad() {
+  const B = $("oe-hb-b"); B.innerHTML = '<p class="oe-hb-none">불러오는 중…</p>';
+  let r = null; try { r = await call("orgMember", Object.assign({ action: "thread" }, H.th)); } catch (_) { r = null; }
+  if (!r || !r.success) { B.innerHTML = `<p class="oe-hb-none">${hx((r && r.error) || "불러오지 못했습니다.")}</p>`; return; }
+  H.th = { id: r.id, to: r.to, r }; const t = H.d.threads.find((x) => x.id === r.id); if (t) t.unread = 0;
+  chatDraw();
+}
+function chatDraw() {
+  const B = $("oe-hb-b"); const r = H.th.r;
+  const name = r.to === "company" ? "회사 담당자" : r.label;
+  B.innerHTML = `<button type="button" class="oe-cs-out" id="oe-ch-back" style="margin:0 0 8px">‹ 목록</button><div class="oe-pn-t"><b>${hx(name)}</b>${r.to === "company" ? ' <span class="oe-tag">질문</span>' : ""}</div>
+    <div class="oe-chat" id="oe-chat">${r.msgs.length ? r.msgs.map((m) => `<div class="oe-bub${m.mine ? " me" : ""}">${hx(m.text)}<small>${m.mine ? "" : hx(m.byName) + " · "}${hx(hdt(m.at))}</small></div>`).join("") : '<p class="oe-hb-none" style="margin:auto">궁금한 점을 남겨 주세요. 답이 오면 접속할 때 알려 드립니다.</p>'}</div>
+    ${r.canSend ? `<div class="oe-chin"><textarea id="oe-ch-t" maxlength="1000" placeholder="${r.to === "company" ? "회사에 물어볼 내용을 적어 주세요" : "메시지를 적어 주세요"}"></textarea><button type="button" class="btn" id="oe-ch-go">보내기</button></div>` : '<p class="oe-hb-lead">지금은 이 리더와 메시지를 주고받을 수 없습니다(조직이나 리더 자리가 바뀌었습니다).</p>'}`;
+  const c = $("oe-chat"); c.scrollTop = c.scrollHeight;
+  $("oe-ch-back").onclick = () => { H.th = null; hubOpen(); };
+  if ($("oe-ch-go")) $("oe-ch-go").onclick = async () => { const tx = $("oe-ch-t").value.trim(); if (!tx) return; const b = $("oe-ch-go"); b.disabled = true;
+    let q = null; try { q = await call("orgMember", { action: "send", id: H.th.id && H.th.r.msgs.length ? H.th.id : "", to: H.th.to, text: tx }); } catch (_) { q = null; }
+    b.disabled = false; if (!q || !q.success) return toast((q && q.error) || "보내지 못했습니다.", "error");
+    H.th.id = q.id; H.th.r.msgs = q.msgs; chatDraw(); };
 }
 
 /* ═════ 일반 입구(jarvia.co.kr) — 단체 구성원이 들어오면 전용 입구로 (A-3) ═════ */
@@ -343,7 +471,31 @@ html.jv-oe .oe-hdr-t{font-size:17px;font-weight:800;letter-spacing:-.2px;white-s
 .oe-cs-lead{font-size:14px;line-height:1.7;color:#374151;margin:0 0 12px;word-break:keep-all}
 .oe-cs-txt{white-space:pre-wrap;font-size:13px;line-height:1.75;color:#374151;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:12px 14px;margin-bottom:14px;word-break:keep-all}
 .oe-cs-ck{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600;margin-bottom:12px;cursor:pointer}
-.oe-cs-out{display:block;margin:10px auto 0;background:none;border:0;color:#6B7280;font-size:13px;text-decoration:underline;cursor:pointer;font-family:inherit}`;
+.oe-cs-out{display:block;margin:10px auto 0;background:none;border:0;color:#6B7280;font-size:13px;text-decoration:underline;cursor:pointer;font-family:inherit}
+.oe-hub{position:relative;flex:none;height:32px;padding:0 12px;border-radius:16px;border:1px solid #fff;background:#fff;color:#0F2440;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;font-family:inherit}
+.oe-hub.m{display:none}@media(max-width:1024px){.oe-hub.m{display:inline-block;margin-left:auto}}
+.oe-hub-n{display:inline-block;min-width:18px;height:18px;line-height:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:#DC2626;color:#fff;font-size:11px;font-style:normal;font-weight:700;text-align:center;vertical-align:1px}
+@media(max-width:640px){.oe-hub.m{height:30px;padding:0 10px;font-size:12.5px}}
+.oe-tag{display:inline-block;padding:1px 7px;border-radius:9px;background:#FFF1E6;color:#C2410C;font-size:11px;font-weight:700;vertical-align:1px}
+.oe-pn{margin-bottom:12px}.oe-pn-t{font-size:15px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}.oe-pn-m{font-size:12px;color:#8592A3;margin:2px 0 6px}
+.oe-pn .oe-cs-txt{max-height:34vh;overflow:auto;margin-bottom:0}
+.oe-hb{max-width:600px;padding:16px 16px 18px;display:flex;flex-direction:column;height:min(640px,calc(100vh - 32px))}
+.oe-hb-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}.oe-hb-top b{font-size:17px;color:#0F2440;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oe-hb-x{margin-left:auto;border:0;background:#F1F3F6;border-radius:999px;width:30px;height:30px;cursor:pointer;font-size:15px;flex:none}
+.oe-hb-tabs{display:flex;gap:4px;border-bottom:1px solid #E5E7EB;margin-bottom:10px}.oe-hb-tabs button{flex:1;border:0;background:none;padding:9px 4px;font-size:14px;font-weight:700;color:#6B7280;border-bottom:3px solid transparent;cursor:pointer;font-family:inherit;white-space:nowrap}
+.oe-hb-tabs button.on{color:#0F2440;border-bottom-color:#0F2440}
+.oe-hb-b{flex:1;overflow-y:auto;min-height:0;display:flex;flex-direction:column}
+.oe-hb-none{color:#8592A3;font-size:13.5px;text-align:center;margin:24px 0}.oe-hb-lead{font-size:12.5px;color:#6B7280;line-height:1.6;margin:0 0 10px;word-break:keep-all}
+.oe-hn{padding:11px 4px;border-bottom:1px solid #EEF1F5;cursor:pointer}.oe-hn.un .oe-pn-t b{color:#0F2440}.oe-hn .oe-cs-txt{margin:6px 0 0}.oe-dot{font-style:normal;font-size:11px;color:#DC2626;font-weight:700}
+.oe-hb-new{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.oe-hb-new .btn{height:36px;padding:0 12px;font-size:13px;flex:1 1 140px;min-width:0;white-space:normal;line-height:1.2}
+.oe-ht{display:flex;gap:8px;align-items:flex-start;padding:11px 4px;border-bottom:1px solid #EEF1F5;cursor:pointer}.oe-ht-w{flex:1;min-width:0}.oe-ht-w small{color:#8592A3}.oe-ht-l{font-size:13px;color:#5B6878;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}.oe-ht-t{flex:none;font-size:11.5px;color:#8592A3}
+.oe-chat{flex:1;min-height:140px;overflow-y:auto;background:#F4F6FA;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.oe-bub{max-width:84%;padding:8px 11px;border-radius:12px;font-size:14px;line-height:1.6;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;background:#fff;border:1px solid #E5E7EB;align-self:flex-start}
+.oe-bub.me{align-self:flex-end;background:#E8EEFB;border-color:#C9D6F2}.oe-bub small{display:block;font-size:11px;color:#8592A3;margin-top:3px}
+.oe-chin{display:flex;gap:8px;margin-top:8px;align-items:flex-end}.oe-chin textarea{flex:1;min-width:0;height:60px;border:1px solid #D5DBE5;border-radius:8px;padding:8px 10px;font-size:15px;font-family:inherit;resize:none}.oe-chin .btn{flex:none;height:44px;padding:0 14px}
+.oe-xr{margin-top:14px;padding:12px 14px;border:1px solid #E5E7EB;border-radius:10px;font-size:13px;line-height:1.7;color:#374151;word-break:keep-all}.oe-xr p{margin:6px 0 0}
+.oe-xr label{display:block;margin-top:8px;font-weight:600;font-size:13px}.oe-xr label small{font-weight:400;color:#8592A3}.oe-xr input[type=date],.oe-xr input:not([type]){display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid #D5DBE5;border-radius:8px;font-size:15px;font-family:inherit;box-sizing:border-box}
+@media(max-width:640px){#oe-hubw{padding:0;align-items:flex-end}.oe-hb{max-width:none;height:calc(100vh - 40px);border-radius:16px 16px 0 0}}`;
   document.head.appendChild(st);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 } else {
