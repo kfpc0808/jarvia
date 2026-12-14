@@ -368,7 +368,27 @@
   function withName(q){var n=data&&data.cust?'':String(cname()).replace(/[「」<>]/g,'').trim();if(!n)return q;
     var s=q.s.replace('필요한 숫자는 고객 이름부터 하나씩 물어봐 주고','필요한 숫자는 하나씩 물어봐 주고').replace('고객 상황(이름·나이·가족)부터','고객 상황(나이·가족)부터').replace('필요한 정보는 고객 이름부터 하나씩 물어보고','필요한 정보는 하나씩 물어보고');
     return{ic:q.ic,t:q.t,d:q.d,s:'「'+n+'」 고객 건이야. '+s};}
-  function ask(q){if(!conn()){connSheet(q);return;}var u=CLAUDE+encodeURIComponent('MyJai, '+q.s);var w=null;try{w=window.open(u,'_blank');}catch(e){}if(w){try{w.opener=null;}catch(e){}}else location.href=u;}
+  function ask(q){if(!conn()){connSheet(q);return;}var u=CLAUDE+encodeURIComponent('MyJai, '+q.s);copyQ('MyJai, '+q.s);
+    if(LS.get('jv_mjn_direct')==='1'){var w=null;try{w=window.open(u,'_blank');}catch(e){}if(w){try{w.opener=null;}catch(e){}}else location.href=u;return;}
+    goSheet(q,u);}
+  /* ★ [2026-12-14] Claude 웹(claude.ai)은 앱과 로그인이 따로라 로그인 화면이 먼저 나올 수 있다 — 질문을 복사해 두고 안내한 뒤 회원이 직접 눌러 연다(「다음부터 바로 열기」 체크 시 jv_mjn_direct=1) */
+  function goSheet(q,u){
+    var old=document.getElementById('mjnGo');if(old)old.remove();
+    var ov=document.createElement('div');ov.id='mjnGo';ov.className='mjn-cv';
+    ov.innerHTML='<div class="mjn-cb" role="dialog" aria-modal="true" aria-label="Claude로 묻기 안내"><div class="mjn-ph"><div class="mjn-mk" aria-hidden="true">MJ<i>✦</i></div><div class="h"><small>질문을 복사해 두었어요</small><strong>Claude를 열어 MyJai에게 물어볼게요</strong></div><button type="button" class="mjn-x" data-cx aria-label="닫기">✕</button></div>'
+      +'<div class="mjn-tt"><i>“</i><span>'+esc(q.t)+'</span></div>'
+      +'<p class="mjn-cp">아래 버튼을 누르면 Claude가 열리고 질문이 들어가 있어요.</p>'
+      +'<ul class="mjn-cs"><li><b>로그인 화면이 나오면</b> Claude 앱에서 쓰는 것과 <b>같은 계정</b>(구글·이메일)으로 한 번만 로그인하세요. 다음부터는 바로 열려요.</li>'
+      +'<li>로그인 뒤 질문이 안 보이면 입력창을 길게 눌러 <b>붙여넣기</b> 하세요.</li>'
+      +'<li>Claude <b>앱</b>을 쓰신다면 앱을 열고 입력창에 붙여 넣어도 됩니다.</li></ul>'
+      +'<a class="mjn-pgo" data-go href="'+esc(u)+'" target="_blank" rel="noopener">Claude 열기 ›</a>'
+      +'<label style="display:flex;align-items:center;gap:7px;margin-top:10px;font-size:12.5px;color:#C9D3E3;cursor:pointer"><input type="checkbox" data-dr style="width:17px;height:17px;margin:0;accent-color:#E8C47C"> 다음부터 이 안내 없이 바로 열기</label>'
+      +'<div class="mjn-pf"><a data-cx>닫기</a></div></div>';
+    ov.addEventListener('click',function(e){
+      if(e.target.closest('[data-go]')){var c=ov.querySelector('[data-dr]');if(c&&c.checked)LS.set('jv_mjn_direct','1');setTimeout(function(){ov.remove();},0);return;}
+      if(e.target===ov||e.target.closest('[data-cx]'))ov.remove();});
+    document.body.appendChild(ov);
+  }
   function build(){
     if(el)return;
     var st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
