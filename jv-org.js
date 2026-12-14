@@ -387,29 +387,47 @@ function cvPaint(b) {
 }
 
 /* ⑦ 기록·집계 */
-/* ⑨ 알림톡 지갑 (2026-12-14) — 리더스에서 회사·리더가 보내는 알림톡(퇴사 안내·공지 안내) 건당 20P 단체 부담 */
-async function tWallet(b, ym) {
+/* ⑨ 알림톡 지갑 (2026-12-14) — 회사(단체) 잔액 1개 · 리더스에서 회사·리더가 보내는 알림톡(퇴사 안내·공지 안내) 건당 20P 단체 부담 */
+const WF = [["all", "전체"], ["in", "충전"], ["grant", "무상"], ["adjust", "조정"], ["spend", "사용"]];
+const wIn = (x, f) => f === "all" || (f === "in" && (x.type === "charge" || x.type === "manual")) || x.type === f;
+const wKst = (iso) => (iso ? new Date(new Date(iso).getTime() + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ") : "-");
+const wDet = (x) => (x.card ? `결제 ${fmt(x.card.paid)}원${x.card.name ? " · " + x.card.name : ""}${x.card.last4 ? " ****" + x.card.last4 : ""}${x.card.auth ? " · 승인 " + x.card.auth : ""}`
+  : x.notice ? `「${x.notice.title || ""}」 보냄 ${fmt(x.notice.sent)}건${x.notice.refunded ? ` · 못 보낸 ${fmt(x.notice.refunded)}건 되돌림` : ""}`
+  : x.exitDate ? `퇴사 안내 · 해제일 ${x.exitDate}` : x.memo || "");
+async function tWallet(b, ym, f) {
+  f = f || "all";
   b.innerHTML = `<div class="og-empty">불러오는 중…</div>`;
   let r; try { r = await api({ action: "wallet_view", orgId: O.orgId, ym: ym || "" }); } catch (e) { b.textContent = "불러오지 못했습니다: " + e.message; return; }
   const cls = r.balance < 0 ? "og-neg" : r.balance < r.low ? "og-low" : "";
-  const sg = (n) => (n > 0 ? "+" : "") + fmt(n);
-  b.innerHTML = `<div class="og-box"><div class="og-wbal">잔액 <b class="${cls}">${fmt(r.balance)}P</b></div>
-    <div class="og-meta">리더스에서 회사·리더가 보내는 알림톡 1건에 ${r.price}P(=${r.price}원)가 빠집니다. 회사 관리자는 리더스 화면 상단 잔액을 눌러 법인카드로 충전합니다(결제 즉시 반영).
-    퇴사 안내는 잔액이 없어도 보내고 마이너스로 둡니다. ${fmt(r.low)}P 미만이면 회사 관리자에게 충전 안내 팝업이 뜹니다.</div></div>
-   <div class="og-box"><b>본사 충전·조정</b> <span class="og-meta">입금을 확인했을 때 충전 · 잘못 들어간 것을 바로잡을 때 조정(± · 사유 필수)</span>
-    <div class="og-row" style="margin-top:8px;flex-wrap:wrap;gap:8px"><select id="ow-k"><option value="manual">입금 충전</option><option value="adjust">조정</option></select>
-     <input id="ow-a" type="number" step="1000" placeholder="금액(P) 예) 50000" style="width:160px"><input id="ow-m" maxlength="100" placeholder="메모 예) 12/20 입금 확인" style="flex:1;min-width:160px">
+  const sg = (n) => (n > 0 ? "+" : "") + fmt(n); const m = r.month;
+  const rows = r.list.filter((x) => wIn(x, f));
+  b.innerHTML = `<div class="og-box"><div class="og-wbal">회사 잔액 <b class="${cls}">${fmt(r.balance)}P</b></div>
+    <div class="og-meta">회사(단체) 전체가 쓰는 잔액입니다. 리더스에서 회사·리더가 보내는 알림톡 1건에 ${r.price}P(=${r.price}원)가 빠집니다. 회사 관리자는 리더스 화면 상단 잔액을 눌러 법인카드로 충전합니다(결제 즉시 반영).
+    퇴사 안내는 잔액이 없어도 보내고 마이너스로 둡니다. ${fmt(r.low)}P 미만이면 회사 관리자에게 충전 안내 팝업이 뜹니다. 회사 화면 내역에는 본사 담당자 아이디 대신 「본사」로 보입니다.</div></div>
+   <div class="og-box"><b>본사 충전·지급·조정</b> <span class="og-meta">입금 충전: 입금을 확인했을 때 · 무상 지급: 회사에 포인트를 그냥 줄 때(사유 필수) · 조정: 잘못 들어간 것을 바로잡을 때(± · 사유 필수) · <b>사유·메모는 회사 화면 내역에도 그대로 보입니다</b>(담당자 아이디는 「본사」로 표시)</span>
+    <div class="og-row" style="margin-top:8px;flex-wrap:wrap;gap:8px"><select id="ow-k"><option value="manual">입금 충전</option><option value="grant">무상 지급</option><option value="adjust">조정</option></select>
+     <input id="ow-a" type="number" step="1000" placeholder="금액(P) 예) 20000" style="width:160px"><input id="ow-m" maxlength="100" placeholder="사유·메모 예) 오픈 기본 제공" style="flex:1;min-width:160px">
      <button class="og-btn" id="ow-go">반영</button></div></div>
-   <div class="og-box"><div class="og-row" style="flex-wrap:wrap;gap:8px"><b>내역</b><select id="ow-ym">${r.months.map((m) => `<option ${m === r.ym ? "selected" : ""}>${esc(m)}</option>`).join("")}</select>
-     <span class="og-meta">이번 달 발송 ${fmt(r.month.count)}건 · ${fmt(r.month.used)}P / 충전·조정 ${sg(r.month.charged)}P</span></div>
-    ${r.list.length ? `<div style="overflow-x:auto"><table class="og-tbl"><thead><tr><th>일시</th><th>구분</th><th style="text-align:right">포인트</th><th style="text-align:right">잔액</th><th>내용</th></tr></thead><tbody>${r.list.map((x) => `<tr><td>${esc(x.at ? new Date(new Date(x.at).getTime() + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ") : "-")}</td><td>${esc(x.typeKo)}</td><td style="text-align:right;color:${x.amount < 0 ? "#B42318" : "#067647"}">${sg(x.amount)}</td><td style="text-align:right">${fmt(x.balanceAfter)}</td><td>${esc([x.memo, x.by].filter(Boolean).join(" · "))}</td></tr>`).join("")}</tbody></table></div>` : `<div class="og-empty">이 달 내역이 없습니다.</div>`}</div>`;
-  $o("ow-ym").onchange = () => tWallet(b, $o("ow-ym").value);
+   <div class="og-box"><div class="og-row" style="flex-wrap:wrap;gap:8px"><b>내역</b><select id="ow-ym">${r.months.map((x) => `<option ${x === r.ym ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>
+     <button class="og-btn sec" id="ow-csv">엑셀 내려받기</button></div>
+    <div class="og-meta" style="margin:6px 0">카드 충전 ${sg(m.charge)} · 입금 충전 ${sg(m.manual)} · 무상 지급 ${sg(m.grant)} · 조정 ${sg(m.adjust)} · 사용 ${fmt(m.count)}건 -${fmt(m.used)}P</div>
+    <div class="og-row" style="flex-wrap:wrap;gap:6px;margin-bottom:6px">${WF.map(([k, t]) => `<button class="og-btn ${k === f ? "" : "sec"}" data-wf="${k}" style="padding:4px 10px">${t}</button>`).join("")}</div>
+    ${rows.length ? `<div style="overflow-x:auto"><table class="og-tbl"><thead><tr><th>일시</th><th>구분</th><th style="text-align:right">포인트</th><th style="text-align:right">잔액</th><th>상세</th><th>처리</th></tr></thead><tbody>${rows.map((x) => `<tr><td>${esc(wKst(x.at))}</td><td>${esc(x.typeKo)}</td><td style="text-align:right;color:${x.amount < 0 ? "#B42318" : "#067647"}">${sg(x.amount)}</td><td style="text-align:right">${fmt(x.balanceAfter)}</td><td>${esc(wDet(x))}</td><td>${esc(x.by || "")}</td></tr>`).join("")}</tbody></table></div>` : `<div class="og-empty">내역이 없습니다.</div>`}</div>`;
+  $o("ow-ym").onchange = () => tWallet(b, $o("ow-ym").value, f);
+  b.querySelectorAll("[data-wf]").forEach((x) => (x.onclick = () => tWallet(b, r.ym, x.dataset.wf)));
+  $o("ow-csv").onclick = () => {
+    const q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+    const lines = [["일시", "구분", "포인트", "처리 후 잔액", "상세", "처리한 사람"].map(q).join(",")].concat(rows.map((x) => [wKst(x.at), x.typeKo, x.amount, x.balanceAfter, wDet(x), x.by].map(q).join(",")));
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+    a.download = `알림톡내역_${O.orgId}_${r.ym}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  };
   $o("ow-go").onclick = async (ev) => {
     const kind = $o("ow-k").value, amount = Math.round(Number($o("ow-a").value) || 0), memo = $o("ow-m").value.trim();
     if (!amount) return O.toast("금액을 넣어 주세요.", "error");
-    if (!confirm(`${kind === "adjust" ? "조정" : "입금 충전"} ${sg(amount)}P를 반영할까요?`)) return;
+    const ko = { manual: "입금 충전", grant: "무상 지급", adjust: "조정" }[kind];
+    if (!confirm(`${O.d.org.name}에 ${ko} ${sg(amount)}P를 반영할까요?`)) return;
     busy(ev.target, true);
-    try { const x = await api({ action: "wallet_add", orgId: O.orgId, kind, amount, memo }); O.toast(`반영했습니다 · 잔액 ${fmt(x.balance)}P`, "success"); tWallet(b, $o("ow-ym").value); }
+    try { const x = await api({ action: "wallet_add", orgId: O.orgId, kind, amount, memo }); O.toast(`반영했습니다 · 잔액 ${fmt(x.balance)}P`, "success"); tWallet(b, r.ym, f); }
     catch (e) { O.toast(e.message, "error"); busy(ev.target, false); }
   };
 }
