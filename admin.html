@@ -357,6 +357,7 @@ input::placeholder,textarea::placeholder{color:#AEB6C4;font-weight:400;opacity:1
       <div class="sn-gb">
         <a class="sn" data-p="p-vul" onclick="goPanel(this)">📈 변액펀드 데이터</a>
         <a class="sn" data-p="p-syslog" onclick="goPanel(this)">📋 시스템로그</a>
+        <a class="sn" data-p="p-health" onclick="goPanel(this)">🚦 상태 점검</a><!-- ★ [2026-12-14] 자비아 종합 상태점검 -->
         <a class="sn" data-p="p-error-mon" onclick="goPanel(this)">🛡️ 오류 모니터링</a>
         <a class="sn" data-p="p-access-stats" onclick="goPanel(this)">📊 접속통계</a>
         <a class="sn" data-p="p-terms" onclick="goPanel(this)">📝 약관관리</a>
@@ -461,6 +462,7 @@ input::placeholder,textarea::placeholder{color:#AEB6C4;font-weight:400;opacity:1
       <section class="dx-card dx-mb">
         <div class="dx-sh"><h3>지금 처리할 일<b id="dx-q-total"></b></h3><span class="dx-note">카드를 누르면 해당 관리 화면으로 이동 · 문의·신청은 마지막 확인 이후 새로 들어온 건</span></div>
         <div class="dx-q">
+          <button type="button" class="dx-qi" id="dx-health-card" data-sev="red" onclick="_dgo('p-health');window.loadHealth&&window.loadHealth()"><span class="t">상태 점검 이상</span><span class="v"><span><b id="dx-health">-</b><small>건</small></span><span class="go">상태 점검 →</span></span></button><!-- ★ [2026-12-14] 자비아 종합 상태점검 -->
           <button type="button" class="dx-qi" data-sev="red" onclick="_dgo('p-error-mon')"><span class="t">오늘 오류</span><span class="v"><span><b id="d-error-today">0</b><small>건</small></span><span class="go">오류 모니터링 →</span></span></button>
           <button type="button" class="dx-qi" data-sev="red" onclick="_dxShow('billFail')"><span class="t">미해결 결제실패</span><span class="v"><span><b id="d-bill-failed">0</b><small>건</small></span><span class="go">결제/실패내역 →</span></span></button>
           <button type="button" class="dx-qi" data-sev="org" onclick="_dxShow('nocard')"><span class="t">카드 미등록 (월결제)</span><span class="v"><span><b id="d-nocard">0</b><small>명</small></span><span class="go">정기결제 대상 →</span></span></button>
@@ -4123,6 +4125,82 @@ window._mcfOff=function(b){var x=document.querySelector('.m-cf[data-g="'+b.datas
       <p id="bs-count" style="font-size:13px;color:var(--text-lt);margin:-4px 0 12px"></p>
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:50px">No</th><th style="width:84px">분류</th><th style="text-align:left">제목</th><th style="width:60px">중요</th><th style="width:96px">등록일</th><th style="width:70px">관리</th></tr></thead><tbody id="tb-bs"></tbody></table></div>
       <div id="bs-pager" style="display:flex;gap:4px;justify-content:center;margin-top:12px;flex-wrap:wrap"></div>
+    </div>
+    <!-- ★ [2026-12-14] 자비아 종합 상태점검 — functions healthCheck.js(healthTick 10분마다 · healthAdmin) -->
+    <div id="p-health" class="panel hidden">
+      <style>
+#p-health{--hc-red:#C0392B;--hc-org:#D9822B;--hc-grn:#1E8E5A;--hc-line:#E3E8EF;--hc-sub:#6B7688;--hc-navy:#0F2440}
+#p-health *{box-sizing:border-box}
+#p-health .hc-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+#p-health .hc-top h2{margin:0}
+#p-health .hc-btns{display:flex;gap:6px;flex-wrap:wrap}
+#p-health .hc-asof{font-size:13px;color:var(--hc-sub);margin:-4px 0 12px;word-break:keep-all}
+#p-health .hc-stale{background:#FDECEA;border:1px solid #F5C2BC;color:var(--hc-red);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13.5px;font-weight:600;word-break:keep-all}
+#p-health .hc-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:16px}
+#p-health .hc-sum div{border:1px solid var(--hc-line);border-radius:10px;padding:10px 12px;background:#fff}
+#p-health .hc-sum small{display:block;font-size:12px;color:var(--hc-sub)}
+#p-health .hc-sum b{font-size:22px;color:var(--hc-navy)}
+#p-health .hc-sum .r b{color:var(--hc-red)}#p-health .hc-sum .o b{color:var(--hc-org)}#p-health .hc-sum .g b{color:var(--hc-grn)}
+#p-health h3{font-size:15px;margin:18px 0 8px;color:var(--hc-navy)}
+#p-health .hc-empty{border:1px dashed var(--hc-line);border-radius:10px;padding:14px;color:var(--hc-grn);font-weight:600;background:#F4FBF7}
+#p-health .hc-iss{border:1px solid var(--hc-line);border-left:5px solid var(--hc-org);border-radius:10px;background:#fff;padding:12px 14px;margin-bottom:8px}
+#p-health .hc-iss.crit{border-left-color:var(--hc-red)}
+#p-health .hc-iss .h{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
+#p-health .hc-iss .h b{font-size:14.5px;color:var(--hc-navy);word-break:keep-all}
+#p-health .hc-iss .m{font-size:12px;color:var(--hc-sub)}
+#p-health .hc-iss .d{font-size:13px;line-height:1.55;margin:6px 0 8px;word-break:break-all;overflow-wrap:anywhere}
+#p-health .hc-iss .f{font-size:12px;color:var(--hc-sub);margin-bottom:8px;overflow-wrap:anywhere}
+#p-health .hc-iss .ack{font-size:12px;color:var(--hc-grn);margin-bottom:8px}
+#p-health .hc-iss .a{display:flex;gap:6px;flex-wrap:wrap}
+#p-health .hc-tag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 8px;color:#fff;background:var(--hc-org)}
+#p-health .hc-tag.crit{background:var(--hc-red)}#p-health .hc-tag.ok{background:var(--hc-grn)}#p-health .hc-tag.skip{background:#9AA4B2}
+#p-health .hc-flt{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+#p-health .hc-flt button{border:1px solid var(--hc-line);background:#fff;border-radius:999px;padding:5px 11px;font-size:12.5px;cursor:pointer;font-family:inherit}
+#p-health .hc-flt button.on{background:var(--hc-navy);color:#fff;border-color:var(--hc-navy)}
+#p-health .hc-flt input{flex:1 1 160px;min-width:0;border:1px solid var(--hc-line);border-radius:8px;padding:6px 10px;font-size:13px;font-family:inherit}
+#p-health .hc-list{border:1px solid var(--hc-line);border-radius:10px;background:#fff;overflow:hidden}
+#p-health .hc-row{display:grid;grid-template-columns:70px minmax(0,1fr) 110px minmax(0,1.2fr);gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--hc-line);font-size:13px}
+#p-health .hc-row:first-child{border-top:0}
+#p-health .hc-row.hd{background:#F6F8FB;font-size:12px;color:var(--hc-sub);font-weight:600}
+#p-health .hc-row span{min-width:0;overflow-wrap:anywhere}
+#p-health .hc-ev{font-size:12.5px;border-top:1px solid var(--hc-line);padding:7px 12px;display:flex;gap:10px;flex-wrap:wrap}
+#p-health .hc-ev:first-child{border-top:0}
+#p-health .hc-ev .t{color:var(--hc-sub);white-space:nowrap}
+#p-health .hc-more{display:block;width:100%;border:0;border-top:1px solid var(--hc-line);background:#F6F8FB;padding:8px;font-size:12.5px;cursor:pointer;font-family:inherit}
+#p-health .hc-note{font-size:12px;color:#8A94A3;margin-top:14px;line-height:1.6;word-break:keep-all}
+#hcModal{position:fixed;inset:0;z-index:10050;background:rgba(10,18,32,.55);display:flex;align-items:center;justify-content:center;padding:14px}
+#hcModal .b{width:100%;max-width:460px;max-height:calc(100dvh - 28px);overflow:auto;background:#fff;border-radius:14px;padding:18px}
+#hcModal h4{margin:0 0 8px;font-size:16px;color:#0F2440}
+#hcModal p,#hcModal li{font-size:13.5px;line-height:1.6;word-break:keep-all}
+#hcModal ul{margin:6px 0 12px 18px;padding:0}
+#hcModal pre{white-space:pre-wrap;word-break:break-all;background:#F6F8FB;border:1px solid #E3E8EF;border-radius:8px;padding:10px;font-size:12px;max-height:180px;overflow:auto}
+#hcModal .go{display:block;text-align:center;background:#0F2440;color:#fff;border-radius:10px;padding:11px;font-weight:700;text-decoration:none;margin:10px 0 6px}
+#hcModal .x{display:block;width:100%;border:0;background:none;color:#6B7688;padding:6px;cursor:pointer;font-family:inherit}
+@media(max-width:720px){
+  #p-health .hc-sum{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #p-health .hc-row{grid-template-columns:60px minmax(0,1fr)}
+  #p-health .hc-row.hd{display:none}
+  #p-health .hc-row span.g,#p-health .hc-row span.x{grid-column:2;font-size:12px;color:var(--hc-sub)}
+}
+      </style>
+      <div class="hc-top">
+        <h2>🚦 상태 점검</h2>
+        <div class="hc-btns">
+          <button type="button" class="btn btn-sm" id="hc-run">▶ 지금 점검</button>
+          <button type="button" class="btn btn-sm btn-sec" id="hc-reload">🔄 새로고침</button>
+        </div>
+      </div>
+      <div class="hc-asof" id="hc-asof">불러오는 중…</div>
+      <div id="hc-stale"></div>
+      <div class="hc-sum" id="hc-sum"></div>
+      <h3>지금 해결할 문제</h3>
+      <div id="hc-issues"></div>
+      <h3>전체 점검 항목</h3>
+      <div class="hc-flt" id="hc-flt"></div>
+      <div class="hc-list" id="hc-all"></div>
+      <h3>처리 기록 (최근 30일)</h3>
+      <div class="hc-list" id="hc-ev"></div>
+      <p class="hc-note">10분마다 자동 점검합니다 · 문제가 처음 확인되면 관리자 카톡(알림 수신자 목록)으로 알리고, 해결되면 「복구」를 알립니다 · 야간(22~07시)에는 🔴 긴급만 보내고 🟠 주의는 07시에 모아 보냅니다 · 「다시 실행」은 두 번 돌아도 회원·고객에게 중복 발송·결제가 생기지 않는 작업에만 나옵니다 · 화면 접속 오류의 자세한 내용은 「오류 모니터링」에서 봅니다.</p>
     </div>
     <div id="p-error-mon" class="panel hidden">
       <h2>🛡️ 오류 모니터링</h2>
@@ -33439,6 +33517,162 @@ function go(t){
 document.querySelectorAll('#pba-tabs [data-t]').forEach(b=>b.onclick=()=>{if(b.dataset.t!=='cu')PBA.fc='';go(b.dataset.t);});
 $p('pba-reload').onclick=()=>go(PBA.tab);
 window.pbaLoad=()=>go(PBA.tab||'ov');
+</script>
+<!-- ★ [2026-12-14] 자비아 종합 상태점검 — 관리자 「상태 점검」 화면·대시보드 카드 (functions healthAdmin) -->
+<script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
+(function () {
+  const $h = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const t2 = (ms) => { if (!ms) return "-"; const k = new Date(ms + 9 * 3600000); const p = (n) => String(n).padStart(2, "0"); return `${k.getUTCMonth() + 1}/${k.getUTCDate()} ${p(k.getUTCHours())}:${p(k.getUTCMinutes())}`; };
+  const ago = (ms) => { const m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 60 ? `${m}분` : m < 1440 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${Math.floor(m / 1440)}일`; };
+  const say = (m, t) => { try { const e = $h("toast"); if (!e) { alert(m); return; } e.textContent = m; e.className = "toast show" + (t ? " toast-" + t : ""); clearTimeout(say._t); say._t = setTimeout(() => { e.className = "toast"; }, 3500); } catch (_) { alert(m); } };
+  let fn = null;
+  const call = async (data, long) => { if (!fn) fn = (o) => httpsCallable(getFunctions(getApp(), "asia-northeast3"), "healthAdmin", { timeout: o ? 130000 : 30000 }); return (await fn(long)(data)).data; };
+  const S = { data: null, grp: "", q: "", evN: 40, allN: 60 };
+  /* 정상 줄에서는 「접속 장애·확인 실패·오류 급증·생성 오류」 같은 문제 표현을 뺀 이름으로 보인다 */
+  const nm = (l) => String(l || "").replace(/ 접속 장애$/, " 접속").replace(/ 확인 실패$/, "").replace(/ 오류 급증$/, " 오류").replace(/ 생성 오류$/, " 생성");
+  const GRP = ["프로그램", "MyJai", "예약 작업", "서버 기능", "콘텐츠", "회원 화면", "점검 시스템"];
+
+  /* ── 대시보드 카드 ── */
+  async function dashCard() {
+    const v = $h("dx-health"), card = $h("dx-health-card");
+    if (!v) return;
+    try {
+      const r = await call({ action: "summary" });
+      if (!r || !r.success) { v.textContent = "-"; return; }
+      const c = r.counts || {};
+      const bad = (c.crit || 0) + (c.warn || 0);
+      const stale = !r.ms || Date.now() - r.ms > 30 * 60000;
+      v.textContent = stale ? "!" : String(bad);
+      if (card) { card.dataset.sev = stale || c.crit ? "red" : bad ? "org" : "grn"; card.title = stale ? "점검이 30분 넘게 멈춰 있습니다" : `정상 ${c.ok || 0} · 주의 ${c.warn || 0} · 긴급 ${c.crit || 0}`; }
+    } catch (_) { v.textContent = "-"; }
+  }
+
+  /* ── 상태 점검 화면 ── */
+  async function load() {
+    if (!$h("p-health")) return;
+    $h("hc-asof").textContent = "불러오는 중…";
+    try {
+      const r = await call({ action: "list" });
+      if (!r || !r.success) { $h("hc-asof").textContent = (r && r.error) || "불러오지 못했습니다."; return; }
+      S.data = r; render();
+    } catch (e) { $h("hc-asof").textContent = "불러오지 못했습니다: " + (e && e.message || e); }
+  }
+  function render() {
+    const r = S.data; if (!r) return;
+    const run = r.run || {}; const c = run.counts || {};
+    $h("hc-asof").innerHTML = run.ms ? `마지막 점검 <b>${t2(run.ms)}</b> (${ago(run.ms)} 전 · ${((run.took || 0) / 1000).toFixed(1)}초 · ${run.by === "manual" ? "직접 실행" : "자동"}) · 10분마다 자동 점검` : "아직 점검 기록이 없습니다. 「지금 점검」을 눌러 주세요.";
+    const stale = run.ms && Date.now() - run.ms > 30 * 60000;
+    $h("hc-stale").innerHTML = (stale ? `<div class="hc-stale">⚠️ 점검이 ${ago(run.ms)} 동안 실행되지 않았습니다. 점검 기능(healthTick) 자체를 확인해야 합니다.</div>` : "") + ((run.errs || []).length ? `<div class="hc-stale">⚠️ 일부 점검을 하지 못했습니다: ${esc(run.errs.join(" / "))}</div>` : "");
+    $h("hc-sum").innerHTML = `<div class="g"><small>정상</small><b>${c.ok ?? "-"}</b></div><div class="o"><small>🟠 주의</small><b>${c.warn ?? "-"}</b></div><div class="r"><small>🔴 긴급</small><b>${c.crit ?? "-"}</b></div><div><small>점검 항목 (예약 작업 ${c.jobs ?? "-"})</small><b>${c.total ?? "-"}</b></div>`;
+    /* 문제 목록 */
+    const iss = r.issues || [];
+    $h("hc-issues").innerHTML = iss.length ? iss.map((x, i) => `
+      <div class="hc-iss ${x.level === "crit" ? "crit" : ""}">
+        <div class="h"><span class="hc-tag ${x.level === "crit" ? "crit" : ""}">${x.level === "crit" ? "🔴 긴급" : "🟠 주의"}</span><b>${esc(x.label)}</b><span class="m">${esc(x.group)} · ${t2(x.since)}부터 (${ago(x.since)}째)${x.fails > 1 ? ` · ${x.fails}회 연속` : ""}</span></div>
+        <div class="d">${esc(x.detail)}</div>
+        ${x.file || x.sched ? `<div class="f">${x.file ? "관련: " + esc(x.file) : ""}${x.sched ? ` · 예약: ${esc(x.sched)}` : ""}</div>` : ""}
+        ${x.ackAt ? `<div class="ack">✔ ${esc(x.ackBy || "")} 확인 ${t2(x.ackAt)}${x.ackNote ? " — " + esc(x.ackNote) : ""} (다시 알리지 않음)</div>` : ""}
+        <div class="a">
+          ${x.rerun ? `<button type="button" class="btn btn-sm" data-hc="rerun" data-i="${i}">↻ 다시 실행</button>` : ""}
+          <button type="button" class="btn btn-sm btn-sec" data-hc="claude" data-i="${i}">✦ Claude에게 수정 요청</button>
+          <button type="button" class="btn btn-sm btn-sec" data-hc="ack" data-i="${i}">✔ 확인 완료</button>
+        </div>
+      </div>`).join("") : `<div class="hc-empty">✅ 지금 해결할 문제가 없습니다.</div>`;
+    /* 전체 항목 */
+    const snap = (run.snap || []).slice();
+    const cnt = (g) => snap.filter((x) => !g || x.g === g).length;
+    $h("hc-flt").innerHTML = [""].concat(GRP.filter((g) => cnt(g))).map((g) => `<button type="button" data-g="${esc(g)}" class="${S.grp === g ? "on" : ""}">${g || "전체"} ${cnt(g)}</button>`).join("") + `<input type="search" id="hc-q" placeholder="항목 이름 검색" value="${esc(S.q)}">`;
+    const rank = { crit: 0, warn: 1, ok: 2 };
+    const list = snap.filter((x) => (!S.grp || x.g === S.grp) && (!S.q || (x.l + " " + x.k).toLowerCase().includes(S.q.toLowerCase()))).sort((a, b) => (rank[a.s] - rank[b.s]) || a.l.localeCompare(b.l, "ko"));
+    const tag = (x) => x.s === "ok" ? (x.sk ? `<span class="hc-tag skip">대기</span>` : `<span class="hc-tag ok">정상</span>`) : `<span class="hc-tag ${x.s === "crit" ? "crit" : ""}">${x.s === "crit" ? "긴급" : "주의"}</span>`;
+    $h("hc-all").innerHTML = `<div class="hc-row hd"><span>상태</span><span>항목</span><span>구분</span><span>참고</span></div>` +
+      list.slice(0, S.allN).map((x) => `<div class="hc-row"><span>${tag(x)}</span><span>${esc(x.s === "ok" ? nm(x.l) : x.l)}</span><span class="g">${esc(x.g)}</span><span class="x">${x.la ? "마지막 실행 " + t2(x.la) : ""}${x.sc ? " · " + esc(x.sc) : ""}${x.sk ? "기준 시각 전·휴일" : ""}</span></div>`).join("") +
+      (list.length > S.allN ? `<button type="button" class="hc-more" data-hc="moreAll">더 보기 (${list.length - S.allN}개)</button>` : "");
+    /* 처리 기록 */
+    const KIND = { open: "🟠 발생", recover: "✅ 복구", rerun: "↻ 다시 실행", ack: "✔ 확인 완료", expire: "· 날짜 변경" };
+    const ev = r.events || [];
+    $h("hc-ev").innerHTML = ev.length ? ev.slice(0, S.evN).map((e) => `<div class="hc-ev"><span class="t">${t2(e.ms)}</span><span>${KIND[e.kind] || esc(e.kind)}</span><b>${esc(e.label)}</b><span>${esc(e.detail || "")}${e.by && e.by !== "schedule" && e.by !== "manual" ? " · " + esc(e.by) : ""}</span></div>`).join("") + (ev.length > S.evN ? `<button type="button" class="hc-more" data-hc="moreEv">더 보기 (${ev.length - S.evN}건)</button>` : "") : `<div class="hc-ev">기록이 없습니다.</div>`;
+  }
+
+  /* 「Claude에게 수정 요청」 — 요청문을 복사하고 안내 창에서 Claude 를 연다(웹은 앱과 로그인이 따로임을 안내) */
+  function claudeReq(x) {
+    const k = new Date(Date.now() + 9 * 3600000); const ymd = `${k.getUTCFullYear()}${String(k.getUTCMonth() + 1).padStart(2, "0")}${String(k.getUTCDate()).padStart(2, "0")}`;
+    const txt = [
+      "[자비아 상태 점검 — 수정 요청]",
+      `항목: ${x.label} (${x.key})`,
+      `등급: ${x.level === "crit" ? "긴급" : "주의"} · 구분: ${x.group}`,
+      `발생: ${t2(x.since)}부터 (${ago(x.since)}째)${x.fails > 1 ? ` · ${x.fails}회 연속` : ""}`,
+      `내용: ${x.detail}`,
+      x.file ? `관련 파일: ${x.file}` : "",
+      x.sched ? `예약: ${x.sched}` : "",
+      "",
+      "요청: D:\\2.Html\\JARVIA for KFPC 폴더의 최신 파일과 서버 기록으로 원인을 찾고, 수정 계획을 먼저 보여 주세요.",
+      `승인하면 수정본은 수정본\\수정본_${ymd}\\ 폴더에 만들어 주세요. 원본은 건드리지 마세요.`,
+    ].filter((s) => s !== "").join("\n");
+    try { navigator.clipboard.writeText(txt).catch(() => {}); } catch (_) {}
+    const url = "https://claude.ai/new?q=" + encodeURIComponent(txt);
+    const old = $h("hcModal"); if (old) old.remove();
+    const w = document.createElement("div"); w.id = "hcModal";
+    w.innerHTML = `<div class="b" role="dialog" aria-modal="true"><h4>Claude에게 수정 요청</h4>
+      <p>요청문을 복사해 두었습니다. 아래 버튼을 누르면 요청문이 들어간 채로 Claude 가 열립니다.</p>
+      <ul><li><b>로그인 화면이 나오면</b> Claude 앱과 같은 계정으로 로그인하세요.</li><li>폴더가 연결된 <b>이 PC의 Claude 앱</b>을 쓰신다면 앱 새 대화에 붙여 넣는 것이 가장 정확합니다.</li><li>Claude 는 수정 계획을 먼저 보여 주고, 승인 후 수정본을 만듭니다. 배포는 직접 하십니다.</li></ul>
+      <pre>${esc(txt)}</pre>
+      <a class="go" href="${esc(url)}" target="_blank" rel="noopener">Claude 열기 ›</a><button type="button" class="x">닫기</button></div>`;
+    w.addEventListener("click", (e) => { if (e.target === w || e.target.closest(".x") || e.target.closest(".go")) setTimeout(() => w.remove(), 0); });
+    document.body.appendChild(w);
+  }
+
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest("#p-health [data-hc], #p-health .hc-flt button[data-g]");
+    if (!b) return;
+    if (b.dataset.g !== undefined && !b.dataset.hc) { S.grp = b.dataset.g; render(); return; }
+    const x = S.data && (S.data.issues || [])[+b.dataset.i];
+    const act = b.dataset.hc;
+    if (act === "moreAll") { S.allN += 100; render(); return; }
+    if (act === "moreEv") { S.evN += 100; render(); return; }
+    if (!x) return;
+    if (act === "claude") { claudeReq(x); return; }
+    if (act === "rerun") {
+      if (!confirm(`「${x.label}」 작업을 지금 다시 실행할까요?\n(회원·고객에게 중복 발송·결제가 생기지 않는 작업만 이 버튼이 나옵니다)`)) return;
+      b.disabled = true;
+      try { const r = await call({ action: "rerun", key: x.key }); say(r.success ? r.message : r.error, r.success ? "success" : "error"); } catch (er) { say("실행하지 못했습니다: " + er.message, "error"); }
+      b.disabled = false; load(); return;
+    }
+    if (act === "ack") {
+      const note = prompt(`「${x.label}」 확인 완료 처리합니다.\n무엇을 했는지 짧게 남겨 주세요(선택).\n※ 문제가 계속되면 목록에는 남고, 다시 알리지만 않습니다.`, "");
+      if (note === null) return;
+      try { const r = await call({ action: "ack", key: x.key, note }); say(r.success ? "확인 완료로 기록했습니다." : r.error, r.success ? "success" : "error"); } catch (er) { say("처리하지 못했습니다: " + er.message, "error"); }
+      load(); return;
+    }
+  });
+  document.addEventListener("input", (e) => { if (e.target && e.target.id === "hc-q") { S.q = e.target.value; const pos = e.target.selectionStart; render(); const q = $h("hc-q"); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (_) {} } } });
+
+  window.loadHealth = load;
+  const runBtn = () => $h("hc-run"), reBtn = () => $h("hc-reload");
+  document.addEventListener("click", async (e) => {
+    if (e.target === runBtn()) {
+      e.target.disabled = true; e.target.textContent = "점검 중… (최대 1~2분)";
+      try { const r = await call({ action: "runNow" }, true); say(r.success ? `점검 완료 — 알림 ${r.result.sent}통` : r.error, r.success ? "success" : "error"); } catch (er) { say("점검하지 못했습니다: " + er.message, "error"); }
+      e.target.disabled = false; e.target.textContent = "▶ 지금 점검"; load(); dashCard();
+    } else if (e.target === reBtn()) { load(); }
+  });
+  /* 메뉴에서 열 때 불러오기(goPanel 이 화면을 연 뒤) */
+  const sn = document.querySelector('.sn[data-p="p-health"]');
+  if (sn) sn.addEventListener("click", () => setTimeout(load, 0));
+  /* 로그인 뒤 대시보드 카드 — 5분마다 갱신 */
+  (function hook(n) {   /* 관리자 앱(Firebase) 초기화가 늦으면 1초 간격으로 최대 30번 다시 시도 */
+    try {
+      onAuthStateChanged(getAuth(getApp()), (u) => {
+        if (!u || !/@javia-admin\.internal$/i.test(u.email || "")) return;
+        dashCard(); clearInterval(window.__hcDashT); window.__hcDashT = setInterval(dashCard, 5 * 60000);
+      });
+    } catch (_) { if (n < 30) setTimeout(() => hook(n + 1), 1000); }
+  })(0);
+})();
 </script>
 </body>
 </html>
