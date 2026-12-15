@@ -389,9 +389,11 @@ async function hubOpen() {
     w = document.createElement("div"); w.id = "oe-hubw"; w.className = "oe-cs"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true");
     w.innerHTML = `<div class="oe-cs-box oe-hb"><div class="oe-hb-top"><b id="oe-hb-org"></b><button type="button" class="oe-hb-x" id="oe-hb-x" aria-label="닫기">✕</button></div>
       <a id="oe-hb-ld" class="oe-hb-ld" href="#" target="_blank" rel="noopener" style="display:none"><span class="oe-hb-ld-i">📊</span><span class="oe-hb-ld-t"><b>리더 화면 열기</b><small>내 조직 이용 현황·구성원·공지 관리</small></span><span class="oe-hb-ld-a">›</span></a>
+      <button type="button" id="oe-hb-us" class="oe-hb-us"><span class="oe-hb-ld-i">📈</span><span class="oe-hb-ld-t"><b>내 이용현황</b><small>회사·리더가 보는 내 이용 정보를 그대로 확인</small></span><span class="oe-hb-ld-a">›</span></button>
       <div class="oe-hb-tabs"><button type="button" data-ht="notice">공지</button><button type="button" data-ht="talk">질문·메시지</button><button type="button" data-ht="me">내 소속</button></div><div id="oe-hb-b" class="oe-hb-b"></div></div>`;
     document.body.appendChild(w);
     $("oe-hb-x").onclick = () => w.remove(); w.addEventListener("click", (e) => { if (e.target === w) w.remove(); });
+    $("oe-hb-us").onclick = () => usOpen();
     w.querySelectorAll("[data-ht]").forEach((b) => (b.onclick = () => { H.tab = b.dataset.ht; H.th = null; hubDraw(); }));
   }
   $("oe-hb-b").innerHTML = '<p class="oe-hb-none">불러오는 중…</p>';
@@ -400,6 +402,56 @@ async function hubOpen() {
   H.d = r; $("oe-hb-org").textContent = (r.org.svcName || r.org.name || "우리 회사");
   const ld = $("oe-hb-ld"); if (ld) { ld.style.display = r.leaderUrl ? "" : "none"; if (r.leaderUrl) ld.href = r.leaderUrl; }   // 승인된 리더만 — 리더 화면은 처음 한 번 같은 아이디로 로그인(2026-12-15)
   hubDraw();
+}
+/* ═════ 내 이용현황 — 회사·리더가 「구성원 › 상세」에서 보는 내 정보를 본인이 그대로 봄 (개인정보처리방침 17항 ④ · 2026-12-15)
+   · 서버 myUsage(org/usage.js)가 관리 화면과 같은 계산으로 돌려줌 · 순위·인원수 없음, 조직 평균은 막대로만 ═════ */
+const US = { days: 30, r: null };
+async function usOpen(days) {
+  if (days) US.days = days;
+  let w = $("oe-us");
+  if (!w) { w = document.createElement("div"); w.id = "oe-us"; w.className = "oe-us"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); document.body.appendChild(w); document.documentElement.style.overflow = "hidden"; }
+  w.innerHTML = `<div class="oe-us-in">${usHead()}<p class="oe-hb-none">불러오는 중…</p></div>`; usBind();
+  const to = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); const f = new Date(Date.now() + 9 * 3600e3 - (US.days - 1) * 864e5).toISOString().slice(0, 10);
+  let r = null; try { r = await call("myUsage", { from: f, to }); } catch (_) { r = null; }
+  if (!$("oe-us")) return;
+  if (!r || !r.success) { w.querySelector(".oe-us-in").innerHTML = usHead() + `<p class="oe-hb-none">${hx((r && r.error) || "불러오지 못했습니다. 잠시 후 다시 시도해 주세요.")}</p>`; usBind(); return; }
+  US.r = r; usDraw();
+}
+function usHead() {
+  return `<div class="oe-us-hd"><b>📈 내 이용현황</b><div class="oe-us-pd">${[7, 30, 90].map((d) => `<button type="button" data-ud="${d}" class="${US.days === d ? "on" : ""}">${d}일</button>`).join("")}</div><button type="button" class="oe-hb-x" id="oe-us-x" aria-label="닫기">✕</button></div>`;
+}
+function usBind() {
+  const x = $("oe-us-x"); if (x) x.onclick = usClose;
+  document.querySelectorAll("#oe-us [data-ud]").forEach((b) => (b.onclick = () => usOpen(Number(b.dataset.ud))));
+}
+function usClose() { const w = $("oe-us"); if (w) w.remove(); document.documentElement.style.overflow = ""; }
+function usDraw() {
+  const r = US.r; const w = $("oe-us"); if (!w) return;
+  const S2 = r.sum, D = r.daily, max = Math.max(1, ...D.map((d) => d.fn));
+  const mjN = (S2.mj && (S2.mj.n != null ? S2.mj.n : S2.mj)) || 0;
+  const card = (t, v, u, sub) => `<div class="oe-us-c"><small>${t}</small><b>${v}<i>${u}</i></b>${sub ? `<em>${sub}</em>` : ""}</div>`;
+  const bar = (a, b) => { const m = Math.max(a, b, 0.0001); return [Math.round(a / m * 100), Math.round(b / m * 100)]; };
+  const c = r.cmp; let cmpH = "";
+  if (c) { const [d1, d2] = bar(c.myDays, c.avgDays), [f1, f2] = bar(c.myFn, c.avgFn);
+    cmpH = `<div class="oe-us-box"><h4>우리 조직(${hx(c.unit)}) 평균과 비교 <small>상대적인 양만 표시</small></h4>
+      <div class="oe-us-cm"><span>사용한 날</span><div><i class="me" style="width:${d1}%"></i><em>나</em></div><div><i style="width:${d2}%"></i><em>조직 평균</em></div></div>
+      <div class="oe-us-cm"><span>기능 사용</span><div><i class="me" style="width:${f1}%"></i><em>나</em></div><div><i style="width:${f2}%"></i><em>조직 평균</em></div></div>
+      <p class="oe-us-note">순위나 다른 사람의 숫자는 보여 드리지 않습니다. 어제까지의 집계 기준입니다.</p></div>`; }
+  const fmax = Math.max(1, ...r.features.map((f) => f.count));
+  const days7 = ["일", "월", "화", "수", "목", "금", "토"]; const H = r.heat || []; const hmax = Math.max(1, ...H.flat());
+  const step = D.length > 31 ? 7 : D.length > 7 ? 5 : 1;
+  w.querySelector(".oe-us-in").innerHTML = usHead() + `
+    <p class="oe-us-me">${hx(r.me.name)}${r.me.unit ? " · " + hx(r.me.unit) : ""}${r.me.position ? " · " + hx(r.me.position) : ""} <small>${hx(r.period.from)} ~ ${hx(r.period.to)}</small></p>
+    ${r.tips.length ? `<div class="oe-us-tips">${r.tips.map((t) => `<div class="oe-us-tip ${t.tone}"><b>${t.tone === "good" ? "👍" : "💡"} ${hx(t.title)}</b><span>${hx(t.text)}</span></div>`).join("")}</div>` : ""}
+    <div class="oe-us-cards">${card("접속한 날", S2.accDays, "일", `${r.period.days}일 중`)}${card("기능을 쓴 날", S2.actDays, "일")}${card("기능 사용", S2.fn, "회")}${card("MyJai 이용", mjN, "회")}</div>
+    ${cmpH}
+    <div class="oe-us-box"><h4>날짜별 기능 사용</h4><div class="oe-us-ch">${D.map((d, i) => `<div class="oe-us-col${d.wd ? "" : " we"}" title="${hx(d.date)} · ${d.fn}회"><i style="height:${Math.round(d.fn / max * 100)}%"></i><small>${i % step === 0 ? hx(d.date.slice(5).replace("-", "/")) : ""}</small></div>`).join("")}</div><p class="oe-us-note">회색 칸은 주말입니다.</p></div>
+    <div class="oe-us-box"><h4>많이 쓴 기능 <small>주황 = 고객에게 닿는 기능</small></h4>${r.features.length ? r.features.slice(0, 12).map((f) => `<div class="oe-us-f"><span>${hx(f.label)}</span><div><i class="${f.touch ? "t" : ""}" style="width:${Math.max(3, Math.round(f.count / fmax * 100))}%"></i></div><b>${f.count}</b></div>`).join("") : '<p class="oe-hb-none">이 기간에 쓴 기능이 없습니다.</p>'}</div>
+    ${r.popular.length ? `<div class="oe-us-box"><h4>동료들이 많이 쓰는데 아직 안 써 본 기능</h4><div class="oe-us-pp">${r.popular.map((p) => `<span class="${p.touch ? "t" : ""}">${hx(p.label)}</span>`).join("")}</div></div>` : ""}
+    <div class="oe-us-box"><h4>요일·시간대 <small>진할수록 많이 씀</small></h4><div class="oe-us-hw"><div class="oe-us-ht"><span></span>${Array.from({ length: 17 }, (_, h) => `<small>${(h + 6) % 3 === 0 ? h + 6 : ""}</small>`).join("")}</div>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<div class="oe-us-ht"><span>${days7[d]}</span>${Array.from({ length: 17 }, (_, h) => { const v = (H[d] || [])[h + 6] || 0; return `<i style="background:rgba(15,36,64,${v ? (0.15 + 0.85 * v / hmax).toFixed(2) : 0.05})" title="${days7[d]} ${h + 6}시 · ${v}회"></i>`; }).join("")}</div>`).join("")}</div></div>
+    <div class="oe-us-box"><h4>최근 이용</h4>${r.recent.length ? `<div class="oe-us-rc">${r.recent.slice(0, 20).map((x) => `<div><span>${hx(hdt(x.at).slice(5))}</span>${hx(x.label)}</div>`).join("")}</div>` : '<p class="oe-hb-none">최근 이용 기록이 없습니다.</p>'}</div>
+    <div class="oe-us-box oe-us-pv"><h4>🔒 회사에 보이는 정보</h4><div class="oe-us-pv2"><div><b>보이는 것</b><ul><li>이름·아이디·소속·직급·연락처</li><li>접속한 날, 기능·콘텐츠 이용 횟수, MyJai 이용 횟수</li><li>위의 날짜별·기능별·시간대별 이용(이 화면과 같은 내용)</li></ul></div><div><b>보이지 않는 것</b><ul><li>고객 이름·연락처·메모</li><li>MyJai 대화 내용</li><li>개인 메모, 결제·포인트 내역</li></ul></div></div><p class="oe-us-note">회사 전체관리자와 내 조직의 리더(본부장·사업단장 등)가 봅니다. 서비스 운영을 위해 자비아 본사도 열람할 수 있으며, 누가 언제 열람했는지 모두 기록됩니다.</p></div>`;
+  usBind();
 }
 function hubDraw() {
   const r = H.d; const B = $("oe-hb-b"); if (!r || !B) return;
@@ -531,6 +583,22 @@ html.jv-oe .oe-hdr-t{font-size:17px;font-weight:800;letter-spacing:-.2px;white-s
 .oe-hb-x{margin-left:auto;border:0;background:#F1F3F6;border-radius:999px;width:30px;height:30px;cursor:pointer;font-size:15px;flex:none}
 .oe-hb-ld{display:flex;align-items:center;gap:10px;background:#0F2440;color:#fff;border-radius:12px;padding:11px 14px;margin:2px 0 10px;text-decoration:none;box-shadow:0 2px 8px rgba(15,36,64,.18)}.oe-hb-ld:hover{background:#1B3A63}
 .oe-hb-ld-i{font-size:20px;flex:none}.oe-hb-ld-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}.oe-hb-ld-t b{font-size:15px}.oe-hb-ld-t small{font-size:12px;opacity:.8;word-break:keep-all}.oe-hb-ld-a{font-size:22px;flex:none;opacity:.8}
+.oe-hb-us{display:flex;align-items:center;gap:10px;width:100%;background:#EEF4FF;color:#0F2440;border:1px solid #C7D7F5;border-radius:12px;padding:10px 14px;margin:0 0 10px;cursor:pointer;font-family:inherit;text-align:left}.oe-hb-us:hover{background:#E1ECFF}
+.oe-us{position:fixed;inset:0;z-index:2147483200;background:#F4F6FA;overflow-y:auto;-webkit-overflow-scrolling:touch}.oe-us-in{max-width:880px;margin:0 auto;padding:0 14px 40px;box-sizing:border-box}
+.oe-us-hd{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;background:#F4F6FA;padding:14px 0 10px}.oe-us-hd>b{font-size:18px;color:#0F2440;white-space:nowrap}
+.oe-us-pd{display:flex;gap:4px;margin-left:auto}.oe-us-pd button{border:1px solid #CBD5E1;background:#fff;border-radius:999px;padding:5px 11px;font-size:12.5px;cursor:pointer;font-family:inherit;color:#334155}.oe-us-pd button.on{background:#0F2440;color:#fff;border-color:#0F2440}
+.oe-us-me{margin:2px 0 12px;font-size:14px;color:#334155;word-break:keep-all}.oe-us-me small{color:#8592A3;margin-left:4px}
+.oe-us-tips{display:grid;gap:8px;margin-bottom:12px}.oe-us-tip{background:#fff;border:1px solid #E2E8F0;border-left:4px solid #3B82F6;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.55;color:#475569;word-break:keep-all}.oe-us-tip.good{border-left-color:#10B981}.oe-us-tip b{display:block;color:#0F2440;font-size:14px;margin-bottom:2px}
+.oe-us-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}.oe-us-c{background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:12px}.oe-us-c small{display:block;font-size:12px;color:#64748B}.oe-us-c b{font-size:24px;color:#0F2440}.oe-us-c b i{font-style:normal;font-size:13px;margin-left:2px;color:#64748B;font-weight:600}.oe-us-c em{display:block;font-style:normal;font-size:11.5px;color:#94A3B8}
+.oe-us-box{background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:14px;margin-bottom:12px;min-width:0}.oe-us-box h4{margin:0 0 10px;font-size:15px;color:#0F2440}.oe-us-box h4 small{font-weight:400;font-size:12px;color:#94A3B8;margin-left:4px}.oe-us-note{margin:8px 0 0;font-size:12px;color:#94A3B8;word-break:keep-all}
+.oe-us-cm{display:grid;grid-template-columns:72px 1fr;gap:4px 10px;align-items:center;margin-bottom:8px;font-size:13px;color:#475569}.oe-us-cm>div{grid-column:2;display:flex;align-items:center;gap:8px;height:16px}.oe-us-cm>span{grid-row:span 2}.oe-us-cm i{display:block;height:12px;border-radius:6px;background:#CBD5E1;min-width:4px}.oe-us-cm i.me{background:#0F2440}.oe-us-cm em{font-style:normal;font-size:11.5px;color:#64748B;white-space:nowrap}
+.oe-us-ch{display:flex;align-items:flex-end;gap:2px;height:140px;padding-bottom:18px;overflow:hidden}.oe-us-col{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;position:relative}.oe-us-col i{display:block;background:#0F2440;border-radius:3px 3px 0 0;min-height:1px}.oe-us-col.we{background:#F1F5F9}.oe-us-col small{position:absolute;bottom:-17px;left:0;font-size:10px;color:#94A3B8;white-space:nowrap}
+.oe-us-f{display:grid;grid-template-columns:minmax(0,9em) 1fr 3em;gap:8px;align-items:center;font-size:13px;color:#334155;margin-bottom:6px}.oe-us-f span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.oe-us-f i{display:block;height:10px;border-radius:5px;background:#3B5B8C}.oe-us-f i.t{background:#F97316}.oe-us-f b{text-align:right;color:#0F2440}
+.oe-us-pp{display:flex;flex-wrap:wrap;gap:6px}.oe-us-pp span{border:1px solid #CBD5E1;border-radius:999px;padding:4px 10px;font-size:12.5px;color:#334155;background:#F8FAFC}.oe-us-pp span.t{border-color:#FDBA74;color:#9A3412;background:#FFF7ED}
+.oe-us-hw{overflow-x:auto}.oe-us-ht{display:grid;grid-template-columns:20px repeat(17,minmax(10px,1fr));gap:2px;margin-bottom:2px;font-size:11px;color:#64748B}.oe-us-ht i{display:block;height:16px;border-radius:3px}.oe-us-ht small{font-size:10px;color:#94A3B8}
+.oe-us-rc div{display:flex;gap:10px;font-size:13px;color:#334155;padding:6px 0;border-bottom:1px solid #F1F5F9;word-break:keep-all}.oe-us-rc span{color:#94A3B8;flex:none;font-size:12px;width:76px}
+.oe-us-pv2{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:13px;color:#475569}.oe-us-pv2 ul{margin:4px 0 0;padding-left:18px;line-height:1.6}.oe-us-pv2 b{color:#0F2440}
+@media(max-width:640px){.oe-us-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.oe-us-pv2{grid-template-columns:1fr}.oe-us-hd>b{font-size:16px}.oe-us-c b{font-size:21px}}
 .oe-hb-tabs{display:flex;gap:4px;border-bottom:1px solid #E5E7EB;margin-bottom:10px}.oe-hb-tabs button{flex:1;border:0;background:none;padding:9px 4px;font-size:14px;font-weight:700;color:#6B7280;border-bottom:3px solid transparent;cursor:pointer;font-family:inherit;white-space:nowrap}
 .oe-hb-tabs button.on{color:#0F2440;border-bottom-color:#0F2440}
 .oe-hb-b{flex:1;overflow-y:auto;min-height:0;display:flex;flex-direction:column}
