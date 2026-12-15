@@ -283,7 +283,7 @@ async function realApi(){
     import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js'),
     import('https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js'),
     import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js')]);
-  const app=initializeApp(FC,'leaders');            // 자비아 회원 화면(index.html)과 로그인 상태를 나누려고 별도 이름
+  const app=HQ?initializeApp(FC):initializeApp(FC,'leaders');   // 리더·회사 계정은 별도 이름으로 로그인 상태를 나눔 · 본사 열람은 관리자 페이지(admin.html) 로그인을 그대로 씀 (2026-12-15)
   const auth=A.getAuth(app);await A.setPersistence(auth,A.browserLocalPersistence).catch(()=>{});
   const fns=F.getFunctions(app,'asia-northeast3');const db=S.getFirestore(app,'javia-db');
   return {
@@ -357,7 +357,9 @@ function loginForm(msg){
 /* 계정이 바뀌면 이전 계정의 화면 상태·불러온 자료를 모두 비운다 */
 function resetView(){Object.assign(S,{me:null,tab:'usage',days:30,unit:'',crumb:[],usage:null,mem:null,mf:'all',mq:'',msort:['act30',-1],mpage:1,careSet:null,det:null,us:null,pf:{sub:'goal',ym:'',metric:'prem',pct:20,psort:['prem',-1],pq:''},og:{q:'',mem:null,r:null},walPop:false,tk:{sub:'notice',r:null},todo:null,todoPop:false});clearInterval(S.todoT);$('dlg').classList.add('hide');$('main').innerHTML='';$('mdl').classList.add('hide');document.body.style.overflow='';}
 async function logout(){resetView();try{await S.api.signOut();}catch(_){}}
-$('b-out').onclick=logout;
+/* 본사 열람은 관리자 페이지와 로그인을 같이 쓰므로 로그아웃 대신 닫기 — 관리자 페이지가 함께 로그아웃되지 않게 (2026-12-15) */
+function hqClose(){window.close();setTimeout(()=>{if(!window.closed)location.href='/admin';},200);}
+if(HQ){$('b-out').textContent='닫기';$('b-out').onclick=hqClose;}else $('b-out').onclick=logout;
 /* 리더 화면 활용 가이드 — 서버가 로그인한 사람의 역할(리더·회사 관리자)에 맞는 한 권만 보냄 (2026-12-15) */
 async function openGuide(){
   const b=$('b-guide');if(b.disabled)return;b.disabled=true;
@@ -381,6 +383,7 @@ async function enter(){
 async function enter2(){
   gate('<div class="load">확인 중…</div>');
   let r;try{r=await CALL('orgView',{mode:'me',open:HQ});}catch(e){r={success:false,error:'연결이 원활하지 않습니다. 잠시 후 다시 시도해 주세요.'};}
+  if(HQ&&(!r.success||!r.me||r.me.role!=='hq')){S.me=null;return loginForm('본사 관리자 아이디로 로그인해 주세요.');}   // 본사 열람 — 관리자 페이지 로그인은 건드리지 않음
   if(!r.success){await logout();loginForm(r.error||'로그인할 수 없습니다.');return;}
   S.me=r;
   if(r.need.pw)return pwForm(true);
@@ -393,8 +396,8 @@ function pwForm(first){
   gate(`<div class="glogo">${brandHtml(S.brand)}</div><p class="gsub">${first?'처음 로그인하셨습니다. 받은 임시 비밀번호를 본인만 아는 비밀번호로 바꿔 주세요.':'새 비밀번호를 정해 주세요.'}</p>
    <form id="pf"><label>새 비밀번호 <small style="font-weight:400;color:var(--mute)">8자 이상, 영문과 숫자 모두</small></label><input class="inp" id="p1" type="password" autocomplete="new-password">
    <label>새 비밀번호 확인</label><input class="inp" id="p2" type="password" autocomplete="new-password">
-   <button class="btn" id="p-go">비밀번호 바꾸기</button>${first?'':'<button type="button" class="btn sec" id="p-cancel" style="margin-top:8px">취소</button>'}<div class="gmsg" id="p-msg"></div></form>`);
-  if(!first)$('p-cancel').onclick=()=>start();
+   <button class="btn" id="p-go">비밀번호 바꾸기</button>${first?'<button type="button" class="btn sec" id="p-out" style="margin-top:8px">로그아웃</button>':'<button type="button" class="btn sec" id="p-cancel" style="margin-top:8px">취소</button>'}<div class="gmsg" id="p-msg"></div></form>`);
+  if(!first)$('p-cancel').onclick=()=>start();else $('p-out').onclick=logout;
   $('pf').onsubmit=async(e)=>{e.preventDefault();const a=$('p1').value,b=$('p2').value,m=$('p-msg');
     if(a!==b){m.textContent='두 비밀번호가 다릅니다.';return;}
     if(a.length<8||!/[A-Za-z]/.test(a)||!/\d/.test(a)){m.textContent='8자 이상, 영문과 숫자를 모두 넣어 주세요.';return;}
