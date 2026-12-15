@@ -54,7 +54,52 @@ function cover(on) {
   document.body.appendChild(c);
 }
 
+/* 회사 관리 계정(exceladmin 등)으로 이 입구에서 로그인하면 → 전체관리자 화면으로 (2026-12-15)
+   · index.html 의 doLogin 을 이 입구에서만 감쌈: 먼저 단체 관리 계정으로 확인하고, 아니면 원래 회원 로그인 그대로
+   · 리더 화면(leaders.html)과 같은 「leaders」 앱·같은 저장 방식으로 로그인해 두므로 비밀번호를 다시 넣지 않음
+   · 관리 계정으로는 자비아 회원 화면이 열리지 않음(약관 제29조의5 ⑫) — 둘러보기는 관리 화면의 「자비아 둘러보기」 */
+const ADM_ID = /^[a-z][a-z0-9_]{3,19}$/i;
+/* 자비아 회원·본사 관리자 아이디면 원래 로그인으로 — 회원 로그인마다 관리 계정 로그인 시도를 하지 않게(index.html 로그인과 같은 조회) */
+async function isMemberId(lid) {
+  try {
+    const app = await appReady(); const F = await import(FB + "firebase-firestore.js"); const db = F.getFirestore(app, "javia-db");
+    const q = (c, f, v) => F.getDocs(F.query(F.collection(db, c), F.where(f, "==", v), F.limit(1)));
+    if (!(await q("admins", "loginId", lid)).empty) return true;
+    if (!(await q("users", "loginIdLower", lid.toLowerCase())).empty) return true;
+    return !(await q("users", "loginId", lid)).empty;
+  } catch (_) { return true; }   // 확인이 안 되면 원래 로그인 그대로
+}
+async function admTry(lid, pw) {
+  try {
+    const app = await appReady();
+    const [M, A] = await Promise.all([import(FB + "firebase-app.js"), import(FB + "firebase-auth.js")]);
+    const la = M.getApps().find((a) => a.name === "leaders") || M.initializeApp(app.options, "leaders");
+    const au = A.getAuth(la); await A.setPersistence(au, A.browserLocalPersistence).catch(() => {});
+    await A.signInWithEmailAndPassword(au, lid.toLowerCase() + "@javia-org.internal", pw);
+    return true;
+  } catch (_) { return false; }
+}
+function admWrap() {
+  let n = 0;
+  const t = () => {
+    const orig = window.doLogin;
+    if (typeof orig !== "function") { if (++n < 300) setTimeout(t, 50); return; }
+    if (orig.__oeAdm) return;
+    const w = async function (e) {
+      if (e && e.preventDefault) e.preventDefault();
+      const lid = (($("li-id") || {}).value || "").trim(), pw = ($("li-pw") || {}).value || "";
+      if (lid && pw && ADM_ID.test(lid) && !(await isMemberId(lid)) && await admTry(lid, pw)) { toast("회사 관리자 화면으로 이동합니다.", "success"); location.href = "/" + ORG + "/leaders"; return; }
+      return orig.call(this, e);
+    };
+    w.__oeAdm = true; window.doLogin = w;
+    const ol = window.doLandLogin;   // 첫 화면(랜딩) 로그인 칸도 같은 길로
+    if (typeof ol === "function" && !ol.__oeAdm) { const w2 = async function (e) { if (e && e.preventDefault) e.preventDefault(); const a = $("land-li-id"), b = $("land-li-pw"); if (a && $("li-id")) $("li-id").value = a.value; if (b && $("li-pw")) $("li-pw").value = b.value; return window.doLogin(e); }; w2.__oeAdm = true; window.doLandLogin = w2; }
+  };
+  t();
+}
+
 async function init() {
+  if (ORG) admWrap();
   // ① 회사 로고·서비스명
   try { const b = await call("orgBrand", { org: ORG }); if (b && b.success) S.brand = b; } catch (_) { /* 아래에서 안내 */ }
   const svc = (S.brand && (S.brand.svcName || S.brand.name)) || "";
@@ -343,6 +388,7 @@ async function hubOpen() {
   if (!w) {
     w = document.createElement("div"); w.id = "oe-hubw"; w.className = "oe-cs"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true");
     w.innerHTML = `<div class="oe-cs-box oe-hb"><div class="oe-hb-top"><b id="oe-hb-org"></b><button type="button" class="oe-hb-x" id="oe-hb-x" aria-label="닫기">✕</button></div>
+      <a id="oe-hb-ld" class="oe-hb-ld" href="#" target="_blank" rel="noopener" style="display:none"><span class="oe-hb-ld-i">📊</span><span class="oe-hb-ld-t"><b>리더 화면 열기</b><small>내 조직 이용 현황·구성원·공지 관리</small></span><span class="oe-hb-ld-a">›</span></a>
       <div class="oe-hb-tabs"><button type="button" data-ht="notice">공지</button><button type="button" data-ht="talk">질문·메시지</button><button type="button" data-ht="me">내 소속</button></div><div id="oe-hb-b" class="oe-hb-b"></div></div>`;
     document.body.appendChild(w);
     $("oe-hb-x").onclick = () => w.remove(); w.addEventListener("click", (e) => { if (e.target === w) w.remove(); });
@@ -352,6 +398,7 @@ async function hubOpen() {
   let r = null; try { r = await call("orgMember", { action: "hub" }); } catch (_) { r = null; }
   if (!r || !r.success) { $("oe-hb-b").innerHTML = `<p class="oe-hb-none">${hx((r && r.error) || "불러오지 못했습니다. 잠시 후 다시 시도해 주세요.")}</p>`; return; }
   H.d = r; $("oe-hb-org").textContent = (r.org.svcName || r.org.name || "우리 회사");
+  const ld = $("oe-hb-ld"); if (ld) { ld.style.display = r.leaderUrl ? "" : "none"; if (r.leaderUrl) ld.href = r.leaderUrl; }   // 승인된 리더만 — 리더 화면은 처음 한 번 같은 아이디로 로그인(2026-12-15)
   hubDraw();
 }
 function hubDraw() {
@@ -482,6 +529,8 @@ html.jv-oe .oe-hdr-t{font-size:17px;font-weight:800;letter-spacing:-.2px;white-s
 .oe-hb{max-width:600px;padding:16px 16px 18px;display:flex;flex-direction:column;height:min(640px,calc(100vh - 32px))}
 .oe-hb-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}.oe-hb-top b{font-size:17px;color:#0F2440;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .oe-hb-x{margin-left:auto;border:0;background:#F1F3F6;border-radius:999px;width:30px;height:30px;cursor:pointer;font-size:15px;flex:none}
+.oe-hb-ld{display:flex;align-items:center;gap:10px;background:#0F2440;color:#fff;border-radius:12px;padding:11px 14px;margin:2px 0 10px;text-decoration:none;box-shadow:0 2px 8px rgba(15,36,64,.18)}.oe-hb-ld:hover{background:#1B3A63}
+.oe-hb-ld-i{font-size:20px;flex:none}.oe-hb-ld-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}.oe-hb-ld-t b{font-size:15px}.oe-hb-ld-t small{font-size:12px;opacity:.8;word-break:keep-all}.oe-hb-ld-a{font-size:22px;flex:none;opacity:.8}
 .oe-hb-tabs{display:flex;gap:4px;border-bottom:1px solid #E5E7EB;margin-bottom:10px}.oe-hb-tabs button{flex:1;border:0;background:none;padding:9px 4px;font-size:14px;font-weight:700;color:#6B7280;border-bottom:3px solid transparent;cursor:pointer;font-family:inherit;white-space:nowrap}
 .oe-hb-tabs button.on{color:#0F2440;border-bottom-color:#0F2440}
 .oe-hb-b{flex:1;overflow-y:auto;min-height:0;display:flex;flex-direction:column}

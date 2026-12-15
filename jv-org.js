@@ -271,6 +271,34 @@ function tUnits(b) {
    ${noUnit.n ? `<div class="og-meta" style="margin-top:8px">소속 없음 ${fmt(noUnit.n)}명</div>` : ""}</div>`;
 }
 
+/* 비밀번호 재발급 창 — 같은 담당자(비밀번호만) / 담당자가 바뀜(새 이름 + 본인 정보·동의 다시 받기) (2026-12-15) */
+function resetDlg(uid, go) {
+  const a = (O.d.admins || []).find((v) => v.uid === uid) || {}; const cur = (a.profile && a.profile.name) || a.name || "";
+  const w = document.createElement("div");
+  w.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";
+  w.innerHTML = `<div style="background:#fff;border-radius:14px;max-width:460px;width:100%;max-height:92vh;overflow:auto;padding:20px 20px 16px;box-sizing:border-box;font-size:14px;line-height:1.6;color:#1E293B">
+    <h3 style="margin:0 0 4px;font-size:17px">비밀번호 재발급 — ${esc(a.loginId || "")}</h3>
+    <p style="margin:0 0 12px;color:#64748B;font-size:13px">지금 담당자: <b>${esc(cur)}</b> · 재발급하면 지금 로그인된 화면은 모두 로그아웃됩니다.</p>
+    <label style="display:flex;gap:8px;align-items:flex-start;border:1.5px solid #CBD5E1;border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer"><input type="radio" name="rs-k" value="same" checked style="margin-top:4px"><span><b>같은 담당자</b> — 비밀번호만 새로<br><small style="color:#64748B">본인 정보·동의는 그대로 둡니다(비밀번호를 잊었을 때)</small></span></label>
+    <label style="display:flex;gap:8px;align-items:flex-start;border:1.5px solid #CBD5E1;border-radius:10px;padding:10px 12px;cursor:pointer"><input type="radio" name="rs-k" value="new" style="margin-top:4px"><span><b>담당자가 바뀜</b><br><small style="color:#64748B">새 담당자는 첫 로그인 때 본인 정보(성명·부서·휴대폰 인증)·운영 규정 동의·열람 책임 확인을 다시 합니다. 이전 담당자의 등록 정보·동의는 이력으로 보관되고, 이전 담당자의 「자비아 둘러보기」는 중지됩니다.</small></span></label>
+    <div id="rs-nmw" style="display:none;margin-top:10px"><label style="font-weight:700;font-size:13px">새 담당자 이름<input id="rs-nm" maxlength="30" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:9px 10px;border:1px solid #CBD5E1;border-radius:8px;font-size:14px"></label></div>
+    <label style="display:block;margin-top:12px;font-weight:700;font-size:13px">임시 비밀번호 <small style="font-weight:400;color:#64748B">8자 이상·영문과 숫자·아이디 넣지 말 것 · 비우면 자동</small><input id="rs-pw" autocomplete="off" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:9px 10px;border:1px solid #CBD5E1;border-radius:8px;font-size:14px"></label>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="og-btn sec" id="rs-x">취소</button><button class="og-btn" id="rs-go">재발급</button></div></div>`;
+  document.body.appendChild(w);
+  const q = (id) => w.querySelector("#" + id); const close = () => w.remove();
+  const kind = () => (w.querySelector("input[name=rs-k]:checked") || {}).value;
+  w.querySelectorAll("input[name=rs-k]").forEach((r) => (r.onchange = () => { const nw = kind() === "new"; q("rs-nmw").style.display = nw ? "" : "none"; q("rs-go").textContent = nw ? "담당자 변경·재발급" : "재발급"; if (nw) q("rs-nm").focus(); }));
+  q("rs-x").onclick = close; w.onclick = (e) => { if (e.target === w) close(); };
+  q("rs-go").onclick = async () => {
+    const nw = kind() === "new"; const nm = q("rs-nm").value.trim();
+    if (nw && nm.length < 2) { O.toast("새 담당자 이름을 넣어 주세요.", "error"); q("rs-nm").focus(); return; }
+    if (nw && !confirm(`담당자를 「${cur}」에서 「${nm}」(으)로 바꾸고 비밀번호를 재발급할까요?\n이전 담당자의 등록 정보·동의는 이력으로 옮겨지고, 새 담당자가 첫 로그인 때 다시 등록합니다.`)) return;
+    q("rs-go").disabled = true;
+    try { await go(nw ? { pw: q("rs-pw").value.trim(), handover: true, name: nm } : { pw: q("rs-pw").value.trim() }); close(); }
+    catch (e) { O.toast(e.message, "error"); q("rs-go").disabled = false; }
+  };
+}
+
 /* ⑤ 회사 계정 — 회사 전체관리자(최대 N명). 회사 전용 아이디(자비아 회원 아이디와 별개) */
 function tAdmins(b) {
   const A = O.d.admins; const lim = O.d.org.adminLimit; const actC = A.filter((a) => a.status === "active").length;
@@ -288,11 +316,9 @@ function tAdmins(b) {
     try { const r = await api({ action: "admin_create", orgId: O.orgId, loginId: $o("oa-id").value.trim().toLowerCase(), name: $o("oa-name").value.trim(), pw: $o("oa-tpw").value.trim() }); await reload(); tAdmins(b); showPw(r, "발급 완료"); }
     catch (e) { O.toast(e.message, "error"); busy(ev.target, false); }
   };
-  b.querySelectorAll("[data-r]").forEach((x) => (x.onclick = async () => {
-    const pw = prompt("새 임시 비밀번호를 넣어 주세요.\n8자 이상, 영문과 숫자 · 아이디는 넣지 말 것 · 비워 두면 자동으로 만듭니다.\n지금 로그인된 기기는 로그아웃되고, 받은 사람은 첫 로그인 때 반드시 바꿔야 합니다.", "");
-    if (pw === null) return;
-    try { const r = await api({ action: "admin_reset", orgId: O.orgId, uid: x.dataset.r, pw: pw.trim() }); await reload(); tAdmins(b); showPw(r, "재발급 완료"); } catch (e) { O.toast(e.message, "error"); }
-  }));
+  b.querySelectorAll("[data-r]").forEach((x) => (x.onclick = () => resetDlg(x.dataset.r, async (q) => {   // 같은 담당자 / 담당자가 바뀜 (2026-12-15)
+    const r = await api(Object.assign({ action: "admin_reset", orgId: O.orgId, uid: x.dataset.r }, q)); await reload(); tAdmins(b); showPw(r, r.handover ? "담당자 변경·재발급 완료" : "재발급 완료");
+  })));
   b.querySelectorAll("[data-n]").forEach((x) => (x.onclick = async () => {
     const nm = prompt("발급 이름(기록용)을 고쳐 주세요. 아이디와 본인이 등록한 성명은 바뀌지 않습니다.", x.dataset.nm || "");
     if (nm === null || !nm.trim()) return;
