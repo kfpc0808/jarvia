@@ -9,7 +9,7 @@ const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":
 const fmt = (n) => Number(n || 0).toLocaleString("ko-KR");
 const fd = (s) => (s ? String(s).slice(0, 16).replace("T", " ") : "-");
 const RK = { company: "회사 전체관리자" };
-const ACT = { org_create: "단체 생성", org_update: "정보 수정", titles_save: "직함 목록 저장", roster_commit: "명단 확정", admin_create: "계정 발급", admin_reset: "비밀번호 재발급", admin_status: "계정 상태 변경", leader_set: "리더 자리 지정", stats_run: "이용 집계 실행", pw_change: "비밀번호 변경(회사)", admin_profile: "관리자 정보 등록·휴대폰 인증", consent_company_terms: "운영 규정 동의", consent_privacy_ack: "열람 책임 확인" };
+const ACT = { org_create: "단체 생성", org_update: "정보 수정", titles_save: "직함 목록 저장", roster_commit: "명단 확정", admin_create: "계정 발급", admin_reset: "비밀번호 재발급", admin_status: "계정 상태 변경", admin_rename: "발급 이름 수정", leader_set: "리더 자리 지정", stats_run: "이용 집계 실행", pw_change: "비밀번호 변경(회사)", admin_profile: "관리자 정보 등록·휴대폰 인증", consent_company_terms: "운영 규정 동의", consent_privacy_ack: "열람 책임 확인" };
 const ACC = { view_member: "구성원 상세", report_member: "활용 리포트", hq_open: "본사 단체 열기", hq_open_leaders: "본사 리더스 열람" };
 const $o = (id) => document.getElementById(id);
 
@@ -265,7 +265,7 @@ function tAdmins(b) {
    <div class="og-tw"><table class="og-tbl"><thead><tr><th>아이디</th><th>등록 성명·부서</th><th>연락처</th><th>상태</th><th>휴대폰 인증</th><th>운영 규정 동의</th><th>최근 로그인</th><th></th></tr></thead><tbody>
    ${A.length ? A.map((a) => { const p = a.profile; return `<tr><td>${esc(a.loginId)}<div style="font-size:11.5px;color:#8592A3">발급 이름 ${esc(a.name)} · ${fd(a.createdAt).slice(0, 10)}</div></td><td>${p ? esc(p.name) + " · " + esc(p.dept) : '<span class="og-tag">미등록</span>'}</td><td>${p ? esc(p.phone.replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$1-$2-$3")) : ""}</td>
      <td>${a.status === "active" ? (a.mustChangePw ? '<span class="og-tag org">비밀번호 변경 전</span>' : '<span class="og-tag grn">사용 중</span>') : '<span class="og-tag red">중지</span>'}</td><td>${p ? fd(p.verifiedAt) : "-"}</td><td>${fd(a.termsAt)}</td><td>${fd(a.lastLoginAt)}</td>
-     <td class="og-nw">${a.status === "active" ? `<button class="og-btn sec sm" data-r="${a.uid}">비밀번호 재발급</button> <button class="og-btn sec sm" data-s="${a.uid}" data-v="stopped">중지</button>` : `<button class="og-btn sec sm" data-s="${a.uid}" data-v="active">다시 사용</button>`}</td></tr>`; }).join("") : '<tr><td colspan="8" class="og-empty">발급된 계정이 없습니다.</td></tr>'}
+     <td class="og-nw">${a.status === "active" ? `<button class="og-btn sec sm" data-n="${a.uid}" data-nm="${esc(a.name)}">이름 수정</button> <button class="og-btn sec sm" data-r="${a.uid}">비밀번호 재발급</button> <button class="og-btn sec sm" data-s="${a.uid}" data-v="stopped">중지</button>` : `<button class="og-btn sec sm" data-n="${a.uid}" data-nm="${esc(a.name)}">이름 수정</button> <button class="og-btn sec sm" data-s="${a.uid}" data-v="active">다시 사용</button>`}</td></tr>`; }).join("") : '<tr><td colspan="8" class="og-empty">발급된 계정이 없습니다.</td></tr>'}
    </tbody></table></div>
    ${actC < lim ? `<div class="og-grid" style="margin-top:14px"><label>아이디<input id="oa-id" maxlength="20" placeholder="예) excel_admin1"><small>영문 소문자로 시작, 4~20자 · 자비아 회원 아이디와 겹치면 안 됨</small></label><label>받는 사람 이름(발급 기록용)<input id="oa-name" maxlength="30"><small>실제 성명·부서·연락처는 받는 사람이 첫 로그인 때 직접 등록·인증합니다</small></label><label>임시 비밀번호<input id="oa-tpw" maxlength="64" autocomplete="new-password" placeholder="예) Excel2027start"><small>8자 이상, 영문과 숫자 · 아이디는 넣지 말 것 · 비우면 자동 생성 · 첫 로그인 때 반드시 바꿔야 씀</small></label></div><div class="og-act"><button class="og-btn" id="oa-new">계정 발급</button></div>` : `<div class="og-meta">정원이 찼습니다. 새로 발급하려면 기존 계정을 중지해 주세요.</div>`}
    <div id="oa-pw"></div></div>`;
@@ -279,6 +279,11 @@ function tAdmins(b) {
     const pw = prompt("새 임시 비밀번호를 넣어 주세요.\n8자 이상, 영문과 숫자 · 아이디는 넣지 말 것 · 비워 두면 자동으로 만듭니다.\n지금 로그인된 기기는 로그아웃되고, 받은 사람은 첫 로그인 때 반드시 바꿔야 합니다.", "");
     if (pw === null) return;
     try { const r = await api({ action: "admin_reset", orgId: O.orgId, uid: x.dataset.r, pw: pw.trim() }); await reload(); tAdmins(b); showPw(r, "재발급 완료"); } catch (e) { O.toast(e.message, "error"); }
+  }));
+  b.querySelectorAll("[data-n]").forEach((x) => (x.onclick = async () => {
+    const nm = prompt("발급 이름(기록용)을 고쳐 주세요. 아이디와 본인이 등록한 성명은 바뀌지 않습니다.", x.dataset.nm || "");
+    if (nm === null || !nm.trim()) return;
+    try { await api({ action: "admin_rename", orgId: O.orgId, uid: x.dataset.n, name: nm.trim() }); O.toast("이름을 바꿨습니다.", "success"); await reload(); tAdmins(b); } catch (e) { O.toast(e.message, "error"); }
   }));
   b.querySelectorAll("[data-s]").forEach((x) => (x.onclick = async () => {
     if (x.dataset.v === "stopped" && !confirm("이 계정을 중지할까요? 바로 로그아웃되고 로그인할 수 없게 됩니다.")) return;
