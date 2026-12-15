@@ -244,18 +244,31 @@ async function commit(ev) {
   const p = O.pv; if (!p) return;
   if (!confirm(`명단을 확정할까요?\n새로 추가 ${p.add} · 변경 ${p.change} · 퇴사 표시 ${p.remove}`)) return;
   busy(ev.target, true, "저장 중…");
-  try { const r = await api({ action: "roster_commit", orgId: O.orgId, rows: O.rows, token: p.token }); O.toast(`확정했습니다 — 추가 ${r.add} · 변경 ${r.change} · 퇴사 ${r.remove}`, "success"); await reload(); O.tab = "units"; tabs(); }
+  try { const r = await api({ action: "roster_commit", orgId: O.orgId, rows: O.rows, token: p.token }); O.toast(`확정했습니다 — 추가 ${r.add} · 변경 ${r.change} · 퇴사 ${r.remove} · 이름은 가입 후 표시됩니다`, "success"); await reload(); O.tab = "units"; tabs(); }
   catch (e) { O.toast(e.message, "error"); busy(ev.target, false); }
 }
 
 /* ④ 조직표 */
 function tUnits(b) {
-  const U = O.d.units; const lv = O.d.org.levels.map((x) => x.name);
+  const U = O.d.units; const lv = O.d.org.levels.map((x) => x.name); const C = O.d.unitCnt || {};
   if (!U.length) { b.innerHTML = `<div class="og-box og-empty">조직표가 없습니다. 「명단 올리기」에서 명단을 확정하면 자동으로 만들어집니다.</div>`; return; }
   const kids = {}; U.forEach((u) => (kids[u.parentId] = kids[u.parentId] || []).push(u));
   Object.values(kids).forEach((a) => a.sort((x, y) => x.name.localeCompare(y.name, "ko")));
-  const tree = (pid) => (kids[pid] || []).map((u) => `<li><span class="og-lv">${esc(lv[u.level - 1] || u.level + "단계")}</span> ${esc(u.name)}${kids[u.unitId] ? `<small> · 하위 ${kids[u.unitId].length}</small><ul>${tree(u.unitId)}</ul>` : ""}</li>`).join("");
-  b.innerHTML = `<div class="og-box"><div class="og-meta">${lv.map((n, i) => `${esc(n)} ${fmt(U.filter((u) => u.level === i + 1).length)}개`).join(" · ")} — 명단을 다시 올리면 자동으로 맞춰집니다.</div><ul class="og-tree">${tree("")}</ul></div>`;
+  /* 조직별 인원 — 자기 소속 + 아래 조직 전부 (2026-12-15 카드형) */
+  const tot = {}; const sum = (u) => { if (tot[u.unitId]) return tot[u.unitId]; const own = C[u.unitId] || { n: 0, j: 0 }; const t = { n: own.n, j: own.j }; (kids[u.unitId] || []).forEach((k) => { const x = sum(k); t.n += x.n; t.j += x.j; }); return (tot[u.unitId] = t); };
+  U.forEach(sum);
+  const all = U.filter((u) => !u.parentId).reduce((a, u) => ({ n: a.n + tot[u.unitId].n, j: a.j + tot[u.unitId].j }), { n: 0, j: 0 });
+  const noUnit = C[""] || { n: 0, j: 0 };
+  const pct = (t) => (t.n ? Math.round((t.j / t.n) * 100) : 0);
+  const chips = (pid) => (kids[pid] || []).map((u) => `<span class="og-chip" title="${esc(u.pathNames ? u.pathNames.join(" › ") : u.name)} · 명단 ${fmt(tot[u.unitId].n)}명 · 가입 ${fmt(tot[u.unitId].j)}명">${esc(u.name)} <small>${fmt(tot[u.unitId].n)}${tot[u.unitId].j ? "·가입 " + fmt(tot[u.unitId].j) : ""}</small></span>${kids[u.unitId] ? `<div class="og-sub">${chips(u.unitId)}</div>` : ""}`).join("");
+  const card = (u) => { const t = tot[u.unitId]; const k = (kids[u.unitId] || []).length; return `<div class="og-uc"><div class="og-uh"><b>${esc(u.name)}</b><span>${k ? `${esc(lv[1] || "하위")} ${k} · ` : ""}${fmt(t.n)}명 · 가입 ${fmt(t.j)}</span></div>
+    <div class="og-bar"><i style="width:${pct(t)}%"></i></div>${k ? `<div class="og-chips">${chips(u.unitId)}</div>` : ""}</div>`; };
+  const top = (kids[""] || []).slice().sort((x, y) => tot[y.unitId].n - tot[x.unitId].n || x.name.localeCompare(y.name, "ko"));   /* 인원 많은 순 */ const big = top.filter((u) => kids[u.unitId]); const small = top.filter((u) => !kids[u.unitId]);
+  b.innerHTML = `<div class="og-box"><div class="og-meta">${lv.map((n, i) => `${esc(n)} ${fmt(U.filter((u) => u.level === i + 1).length)}개`).join(" · ")} · 명단 ${fmt(all.n + noUnit.n)}명 · 가입 ${fmt(all.j + noUnit.j)}명 — 명단을 다시 올리면 자동으로 맞춰집니다.</div>
+   <div class="og-note">이름은 직원이 자비아에 가입한 뒤에 표시됩니다. 명단의 이름은 가입할 때 본인 확인용으로만 쓰고 저장하지 않습니다. 가입 전에는 사번·소속·직책만 보입니다.</div>
+   <div class="og-ucs">${big.map(card).join("")}</div>
+   ${small.length ? `<div class="og-meta" style="margin-top:12px">하위 조직이 없는 ${esc(lv[0] || "조직")}</div><div class="og-chips">${small.map((u) => `<span class="og-chip">${esc(u.name)} <small>${fmt(tot[u.unitId].n)}${tot[u.unitId].j ? "·가입 " + fmt(tot[u.unitId].j) : ""}</small></span>`).join("")}</div>` : ""}
+   ${noUnit.n ? `<div class="og-meta" style="margin-top:8px">소속 없음 ${fmt(noUnit.n)}명</div>` : ""}</div>`;
 }
 
 /* ⑤ 회사 계정 — 회사 전체관리자(최대 N명). 회사 전용 아이디(자비아 회원 아이디와 별개) */
@@ -525,6 +538,18 @@ function injectCss() {
 #org-app .og-tree li{padding:3px 0;font-size:13.5px}
 #org-app .og-tree small{color:#8592A3}
 #org-app .og-lv{display:inline-block;font-size:11px;background:#EEF1F5;color:#5B6878;border-radius:4px;padding:1px 6px;margin-right:4px}
+#org-app .og-note{background:#F4F7FB;border:1px solid #E3E8EF;border-radius:8px;padding:9px 12px;font-size:12.5px;color:#5B6878;line-height:1.6;margin:8px 0 12px;word-break:keep-all}
+#org-app .og-ucs{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+#org-app .og-uc{border:1px solid #E3E8EF;border-radius:10px;padding:12px 14px;background:#fff;min-width:0}
+#org-app .og-uh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+#org-app .og-uh b{font-size:15px;color:#1F2937}
+#org-app .og-uh span{font-size:12px;color:#8592A3}
+#org-app .og-bar{height:4px;background:#EEF1F5;border-radius:2px;margin:8px 0 10px;overflow:hidden}
+#org-app .og-bar i{display:block;height:100%;background:#1E3A8A}
+#org-app .og-chips{display:flex;flex-wrap:wrap;gap:6px}
+#org-app .og-chip{display:inline-block;font-size:12.5px;background:#F4F7FB;border:1px solid #E3E8EF;border-radius:999px;padding:3px 10px;color:#334155;max-width:100%;overflow-wrap:anywhere}
+#org-app .og-chip small{color:#8592A3;font-size:11px}
+#org-app .og-sub{display:flex;flex-wrap:wrap;gap:4px;width:100%;padding-left:10px}
 @media(max-width:640px){#org-app .og-h h2{font-size:17px}#org-app .og-tabs button{padding:8px 9px;font-size:12.5px}#org-app .og-box{padding:12px}}
 `;
   document.head.appendChild(s);
