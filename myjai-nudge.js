@@ -4,7 +4,9 @@
    - 정규회원(MyJai 이용 가능)에게만: index.html 이 localStorage jv_mjn_ok=1 (+ 호칭 jv_mjn_nm) 을 남긴다.
      고객 브라우저에는 이 값이 없으므로 고객에게는 보이지 않는다. 고객용 링크(주소에 fc·k·c·r)로 열린 컨센서스도 건너뛴다.
    - ✕ = 지금만 닫기(화면에 다시 들어오면 다시 보임), 창 아래 「오늘 이 화면 안 보기」 = 오늘 그 화면에서만 숨김(jv_mjn_t_화면=날짜).
-   - 화면에 넣는 방법: </body> 앞에 <script src="myjai-nudge.js" defer></script> 한 줄. ═══ */
+   - 화면에 넣는 방법: </body> 앞에 <script src="myjai-nudge.js" defer></script> 한 줄.
+   - ★ [2026-12-16] 질문 창은 저절로 펼치지 않는다. 오른쪽 아래 작은 MJ 버튼을 누르면 열리고, ✕ 는 다시 MJ 버튼으로 접는다.
+     화면마다 처음 한 번만 말풍선으로 알려 준다(jv_mjn_s_화면=1). 이용 가이드 안의 [data-mjn-open] 링크도 같은 창을 연다(MJN.open). ═══ */
 (function(){
   if(window.MJN)return;
   var CLAUDE='https://claude.ai/new?q=';
@@ -340,6 +342,13 @@
    +'.mjn-cb .mjn-pgo{text-decoration:none;margin-top:4px}.mjn-cp{font-size:13px;line-height:1.6;color:#D5DDEA;margin-bottom:10px}'
    +'.mjn-cs{margin:0 0 12px 18px!important;padding:0;font-size:12.5px;line-height:1.7;color:#C9D3E3}.mjn-cn{margin-top:10px;font-size:11.5px;color:#9FE6C6;text-align:center}'
    +'@media(max-width:360px){.mjn-b{gap:8px}.mjn-b .mjn-mk{width:30px;height:30px;font-size:11px}.mjn-go .gl{display:none}.mjn-go{padding:9px 10px}.mjn-t span{font-size:12.5px}.mjn-tab{font-size:11.5px;padding:8px 3px}.mjn-t b .lb{display:none}}'
+   +'.mjn:not(.open){left:auto;right:calc(12px + env(safe-area-inset-right));width:auto;transform:translate(0,calc(100% + var(--mjn-lift,0px) + 24px))}.mjn.on:not(.open){transform:none}.mjn.on.away:not(.open){transform:translate(0,calc(100% + var(--mjn-lift,0px) + 24px))}'   /* ★ [2026-12-16] 접혀 있을 때는 오른쪽 아래 MJ 버튼만 */
+   +'.mjn.top:not(.open){transform:translate(0,calc(-100% - 24px))}.mjn.top.on:not(.open){transform:none}.mjn.top.on.away:not(.open),.mjn.top.away:not(.open){transform:translate(0,calc(-100% - 24px))}'
+   +'.mjn-fw{display:none;align-items:center;justify-content:flex-end;gap:8px}.mjn:not(.open) .mjn-fw{display:flex}'
+   +'.mjn-fab{position:relative;flex:none;width:46px;height:46px;border-radius:50%;border:1.5px solid #E8C47C;background:radial-gradient(circle at 30% 25%,#2A4778,#0F1E36);color:#F3D58F;font:inherit;font-size:14px;font-weight:800;letter-spacing:-.02em;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 6px 18px rgba(11,21,48,.35)}'
+   +'.mjn-fab i{position:absolute;right:-2px;top:-2px;width:15px;height:15px;border-radius:50%;background:#E8C47C;color:#1B2F4E;font-style:normal;font-size:9px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #0F1E36}'
+   +'.mjn-tip{display:none;max-width:min(240px,calc(100vw - 90px));background:linear-gradient(120deg,#16294A,#1F3A66);color:#F4F7FC;border:1px solid rgba(232,196,124,.75);border-radius:12px;padding:8px 11px;font-size:12.5px;font-weight:600;line-height:1.4;box-shadow:0 6px 18px rgba(11,21,48,.3);cursor:pointer;white-space:normal}'
+   +'.mjn.tip .mjn-tip{display:block;animation:mjnUp .28s ease-out}'
    +'@media(prefers-reduced-motion:reduce){.mjn{transition:none}.mjn-p{animation:none!important}.mjn.on .mjn-b:after,.mjn.on .mjn-b .mjn-mk{animation:none}}';
 
   var el=null,data=null,tab=0,qi=0,curKey='',showT=null,pageOn=-1;
@@ -399,9 +408,8 @@
       var b=e.target.closest('[data-ask],[data-open],[data-close],[data-x],[data-tab],[data-q],[data-today]');if(!b||!data)return;
       var t=data.tabs[tab]||data.tabs[0];
       if(b.hasAttribute('data-ask')){var aq=withName(t.qs[qi]||t.qs[0]);curName='';var ni=el.querySelector('[data-nm]');if(ni)ni.value='';var nh=el.querySelector('[data-nh]');if(nh)nh.innerHTML=nameHint('');ask(aq);return;}   /* 묻고 나면 이름 칸을 비운다 */
-      if(b.hasAttribute('data-open')){el.classList.add('open');return;}
-      if(b.hasAttribute('data-close')){skipKey=curKey;hide();return;}   /* ★ [2026-12-12] 상세 창을 닫으면 얇은 줄로 접지 않고 통째로 닫는다(화면을 다시 열면 다시 나온다) */
-      if(b.hasAttribute('data-x')){skipKey=curKey;hide();return;}   /* 지금만 닫기 — 화면을 다시 열면 다시 나온다 */
+      if(b.hasAttribute('data-open')){clearTimeout(tipT);el.classList.remove('tip');el.classList.add('open');place();return;}
+      if(b.hasAttribute('data-close')||b.hasAttribute('data-x')){el.classList.remove('open');place();return;}   /* ★ [2026-12-16] 닫으면 MJ 버튼으로 접는다 */
       if(b.hasAttribute('data-today')){LS.set('jv_mjn_t_'+curKey,today());hide();return;}   /* 오늘 이 화면에서만 숨김 */
       if(b.hasAttribute('data-tab')){tab=+b.getAttribute('data-tab');qi=0;render();el.classList.add('open');return;}
       if(b.hasAttribute('data-q')){qi=+b.getAttribute('data-q');render();el.classList.add('open');return;}
@@ -420,7 +428,8 @@
         +'<button type="button" class="mjn-pgo" data-close>계산기 고르러 가기 ›</button>'
         +'<div class="mjn-pf"><a href="/myjai.html#conn" target="_blank" rel="noopener">처음이라면 MyJai 연결하기 ›</a><a data-today>오늘 이 화면 안 보기</a></div></div>';
       return;}
-    el.innerHTML='<div class="mjn-b"><div class="mjn-mk" aria-hidden="true">MJ<i>✦</i></div>'
+    el.innerHTML='<div class="mjn-fw"><span class="mjn-tip" data-open>이 화면 질문은 MyJai가 도와드려요</span><button type="button" class="mjn-fab" data-open aria-label="MyJai 추천 질문 열기">MJ<i aria-hidden="true">✦</i></button></div>'   /* ★ [2026-12-16] 접혀 있을 때 보이는 MJ 버튼 */
+      +'<div class="mjn-b"><div class="mjn-mk" aria-hidden="true">MJ<i>✦</i></div>'
       +'<button type="button" class="mjn-t" data-open aria-label="질문 더 보기"><b><span class="lb">MyJai 추천 질문</span>'+(multi?' <em>'+esc(t.label.split(' · ')[0])+' 카드</em>':'')+' ▾</b><span>「'+esc(q.t)+'」</span></button>'
       +(data.detail?'<button type="button" class="mjn-go" data-open>질문 보기 ›</button>'   /* 상세 화면: 바로 묻지 않고 질문 창부터 */
         :'<button type="button" class="mjn-go" data-ask><span class="gl">'+(conn()?'MyJai로 ':'연결하고 ')+'</span>묻기 ›</button>')+'<button type="button" class="mjn-x" data-x aria-label="닫기">✕</button></div>'
@@ -455,6 +464,24 @@
     }
     return null;
   }
+  function corner(W,H,lift){   /* ★ [2026-12-16] MJ 버튼이 놓일 자리를 짚어 보고, 화면에 고정된 다른 버튼이 있으면 그 위로 올린다(최대 4번 · 화면 60%까지) */
+    for(var g=0;g<4;g++){
+      var bt=lift?lift+8:10,top=0,xs=[W-20,W-35,W-52],ys=[H-bt-4,H-bt-23,H-bt-42],i,j,k,st,n,f,c,r;
+      for(i=0;i<xs.length;i++)for(j=0;j<ys.length;j++){
+        st=[];try{st=document.elementsFromPoint(xs[i],ys[j])||[];}catch(e){}
+        for(k=0;k<st.length;k++){n=st[k];if(el.contains(n))continue;
+          for(f=n;f&&f!==document.body&&f!==document.documentElement;f=f.parentElement){if(getComputedStyle(f).position==='fixed')break;}
+          if(f&&f!==document.body&&f!==document.documentElement){
+            r=f.getBoundingClientRect();
+            if(r.height<=H*0.3&&r.width<=W*0.6){if(!top||r.top<top)top=r.top;}
+            else{c=n.closest&&n.closest('button,a,input,select,textarea,label,[onclick],[role="button"]');if(c&&f.contains(c)){r=c.getBoundingClientRect();if(r.height<=120&&(!top||r.top<top))top=r.top;}}
+          }
+          break;}   /* 그 점에서 맨 위에 보이는 것만 */
+      }
+      if(!top)break;var nl=Math.round(H-top);if(nl<=lift||nl>H*0.6)break;lift=nl;
+    }
+    return lift;
+  }
   function place(){
     if(!el)return;
     if(el.classList.contains('top')){el.style.bottom='';el.style.removeProperty('--mjn-lift');el.classList.remove('away');return;}   /* 위쪽에 둔 화면은 아래 막대를 볼 필요 없음 */
@@ -477,17 +504,20 @@
       if(r.height>H*0.45){if(fx){away=true;break;}continue;}
       lift=Math.max(lift,Math.round(H-r.top));
     }
+    if(!away&&!el.classList.contains('open'))lift=corner(W,H,lift);   /* ★ [2026-12-16] MJ 버튼 자리(오른쪽 아래)에 다른 고정 버튼이 있으면 그 위로 */
     el.style.setProperty('--mjn-lift',lift+'px');
     el.style.bottom=lift?'calc('+(lift+8)+'px + env(safe-area-inset-bottom))':'';
     el.classList.toggle('away',away);
   }
-  function hide(){clearTimeout(showT);if(el)el.classList.remove('on','open');data=null;curKey='';pageOn=-1;}
+  function hide(){clearTimeout(showT);clearTimeout(tipT);if(el)el.classList.remove('on','open','tip');data=null;curKey='';pageOn=-1;}
   var sig=function(x){return x.key+'|'+x.tabs.map(function(y){return y.label+'/'+(y.title||'')+'/'+(y.d||'');}).join('|');};
-  var skipKey='';
+  var skipKey='',tipT=null;
+  function reveal(){[].forEach.call(document.querySelectorAll('[data-mjn-open]'),function(n){if(n.style.display==='none')n.style.display='';});}   /* ★ [2026-12-16] 이용 가이드 안의 「MyJai에게 물어보기」는 회원 화면에서만 보인다 */
   function refresh(){
     var d=null;try{d=ad();}catch(e){d=null;}
     if(!d||!d.tabs||!d.tabs.length){skipKey='';if(data)hide();return;}   /* 그 창·화면을 벗어나면 「지금만 닫기」를 풀어 다음에 열 때 다시 보이게 */
     if(d.noAuto||d.info){if(data)hide();return;}   /* ★ [2026-12-12] 얇은 줄만 뜨던 화면(메인 첫 화면·고객 상세·계산기 목록 안내)은 띄우지 않는다 */
+    reveal();
     if(skipKey&&d.key!==skipKey)skipKey='';   /* 다른 화면·창으로 바뀌면 「지금만 닫기」를 푼다 */
     if(d.key===skipKey||LS.get('jv_mjn_t_'+d.key)===today()){if(data)hide();return;}
     var on=-1;d.tabs.forEach(function(x,i){if(x.on)on=i;});
@@ -499,12 +529,20 @@
     qi=0;tab=on<0?0:on;pageOn=on;                      /* 화면에서 카드를 바꾸면 질문도 그 카드로 */
     if(!d.info)d.detail=true;   /* 모든 화면: 바를 누르면 질문 창부터(고른 질문만 펼쳐 설명) */
     render();if(wasOpen&&!fresh)el.classList.add('open');if(fresh)el.classList.remove('open');place();   /* 다른 화면·창으로 바뀌면 일단 접는다(자동 펼침은 아래에서) */
-    if(fresh&&d.detail&&!d.noAuto)el.classList.add('open');   /* 콘텐츠·프로그램을 열 때마다 질문 창을 펼친다(메인 첫 화면·고객 상세는 작은 바) */   /* 그날 처음 들어오면 질문 창을 펼쳐서 */
     if(fresh&&!el.classList.contains('on')){clearTimeout(showT);showT=setTimeout(function(){if(data&&data.key===d.key)el.classList.add('on');},d.delay||1000);}   /* 처음 나타날 때만 잠깐 기다린다 — 이미 떠 있으면(메인 바 → 창 질문) 내렸다 올리지 않고 그 자리에서 바로 바꾼다 */
+    if(fresh){clearTimeout(tipT);el.classList.remove('tip');if(LS.get('jv_mjn_s_'+d.key)!=='1')tipT=setTimeout(function(){if(!data||data.key!==d.key||el.classList.contains('open'))return;LS.set('jv_mjn_s_'+d.key,'1');el.classList.add('tip');tipT=setTimeout(function(){el.classList.remove('tip');},4000);},(d.delay||1000)+600);}   /* ★ [2026-12-16] 화면마다 처음 한 번만 말풍선 */
+  }
+  function open(){   /* ★ [2026-12-16] 바깥(이용 가이드 링크 등)에서 질문 창 열기 — 「오늘 안 보기」로 숨긴 화면도 연다 */
+    var d=null;try{d=ad();}catch(e){d=null;}
+    if(!d||!d.tabs||!d.tabs.length||d.noAuto||d.info)return false;
+    skipKey='';try{localStorage.removeItem('jv_mjn_t_'+d.key);}catch(e){}
+    refresh();if(!el||!data)return false;
+    clearTimeout(showT);clearTimeout(tipT);el.classList.remove('tip');el.classList.add('on','open');place();return true;
   }
   var tm=null;function soon(){if(tm)return;tm=setTimeout(function(){tm=null;refresh();},200);}   /* 계속 바뀌는 화면에서도 0.2초마다 한 번은 확인 */
   function start(){
     if(page==='index')document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-pkey="morningread"],[onclick*="goMorningRead"]');if(t){try{sessionStorage.setItem('jv_mjn_mr',String(Date.now()));}catch(_e){}soon();}},true);
+    document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-mjn-open]');if(!t)return;e.preventDefault();var c=t.getAttribute('data-mjn-open');if(c&&typeof window[c]==='function'){try{window[c]();}catch(_e){}}setTimeout(open,60);});   /* 가이드 창을 닫고 질문 창을 연다 */
     document.addEventListener('visibilitychange',soon);
     if(window.MutationObserver)new MutationObserver(function(ms){for(var i=0;i<ms.length;i++){if(el&&el.contains(ms[i].target))continue;soon();return;}}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden','style']});
     window.addEventListener('resize',soon);
@@ -512,5 +550,5 @@
     refresh();
   }
   if(document.body)start();else document.addEventListener('DOMContentLoaded',start);
-  window.MJN={refresh:refresh};
+  window.MJN={refresh:refresh,open:open};
 })();
