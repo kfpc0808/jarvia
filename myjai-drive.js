@@ -889,6 +889,99 @@
     };
   }
 
+  /* ───────── ★ [2026-12-19] 개인정보 동의서 — 양식 받기 · 화면에서 서명 받아 고객 폴더에 저장 ─────────
+     · 고객 앞에서 회원의 폰·태블릿으로 동의 항목을 체크하고 손가락으로 서명 → 그림 파일(PNG) 한 장으로 회원 본인 드라이브 「1_기본정보」에 저장
+     · 자비아 서버에는 남기지 않는다. 문구의 법률 확인이 끝나면 CONSENT_PILOT=[] 로 비워 모든 회원에게 연다 */
+  var CONSENT_PILOT=['gildong','shinje7377'];
+  var CONSENT_VER='2026-12-19 초안';
+  function consentOk(){return allowed()&&(!CONSENT_PILOT.length||CONSENT_PILOT.indexOf(lid())>=0);}
+  var CONSENT_ITEMS=[
+    {k:'base',need:true,t:'개인정보 수집·이용 동의 (필수)',r:[['목적','보험·재무 상담, 보장·재무 분석, 계약 관리와 만기·보험나이 변경일 안내'],['항목','성명, 생년월일, 연락처, 직업, 가족 관계, 가입한 보험·연금 내용, 자산·소득 등 상담 때 제공하신 재무 정보'],['보유 기간','동의한 날부터 상담·계약 관리가 끝난 뒤 1년까지 (법령에 따로 정한 기간이 있으면 그 기간)']],n:'동의하지 않으실 수 있으며, 이 경우 맞춤 상담이 어려울 수 있습니다.'},
+    {k:'abroad',t:'AI 업무 도구 활용과 국외 이전 동의 (선택)',r:[['받는 곳','Google LLC(구글 드라이브 보관), Anthropic PBC(Claude — 상담 자료 정리·분석)'],['나라·방법','미국 등 · 상담 자료를 저장하거나 물어볼 때 인터넷으로 암호화해 전송'],['항목·목적','위 수집 항목 가운데 상담 준비와 분석에 필요한 내용'],['보유 기간','담당자가 지우거나 동의를 거두실 때까지 (각 회사의 보관 정책에 따름)']],n:'동의하지 않으셔도 상담은 받으실 수 있습니다.'},
+    {k:'health',t:'건강 정보(민감정보) 수집·이용 동의 (선택)',r:[['목적','보험 가입 가능 여부 확인, 보험금 청구 도움'],['항목','병력, 치료·투약 내용, 건강검진 결과'],['보유 기간','목적을 마친 뒤 바로 지움']],n:'동의하지 않으셔도 다른 상담은 받으실 수 있습니다.'},
+    {k:'mkt',t:'상품·서비스 안내 받기 동의 (선택)',r:[['내용','보험·연금·세금 자료, 새 상품과 행사 안내'],['방법','카카오톡, 문자, 전화, 이메일'],['기간','동의를 거두실 때까지']],n:'언제든지 담당자에게 말씀하시면 바로 멈춥니다.'}
+  ];
+  function consentMe(){var o=orgInfo()||{};return {nm:String(o.nm||'').trim(),ti:String(o.ti||'').trim(),co:String(o.co||'').trim()};}
+  /* 한 장 그림으로 — sign 이 없으면 빈 양식 */
+  function consentDraw(c,picks,sign,date){
+    var Wd=1240,pad=80,cv=document.createElement('canvas'),x=cv.getContext('2d'),F='"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif',me=consentMe();
+    function run(draw){
+      var y=pad;
+      function txt(s,size,bold,col,ind,lh){x.font=(bold?'700 ':'400 ')+size+'px '+F;x.fillStyle=col||'#1F2937';var mx=Wd-pad*2-(ind||0),line='',words=String(s).split(/( )/);
+        words.forEach(function(w){if(x.measureText(line+w).width>mx&&line){if(draw)x.fillText(line,pad+(ind||0),y+size);y+=size*(lh||1.55);line=w===' '?'':w;}else line+=w;});
+        if(line){if(draw)x.fillText(line,pad+(ind||0),y+size);y+=size*(lh||1.55);}}
+      txt('개인정보 수집·이용 동의서',44,true,'#15294A');y+=10;
+      txt('담당자: '+([me.co,me.nm,me.ti].filter(Boolean).join(' ')||'________________')+'   |   고객: '+(c?c.name:'________________')+' 님',24,false,'#475569');y+=14;
+      CONSENT_ITEMS.forEach(function(it){
+        var y0=y;y+=18;txt(it.t,27,true,'#15294A',20);y+=2;
+        it.r.forEach(function(r){txt('· '+r[0]+': '+r[1],22,false,'#374151',20);});
+        txt(it.n,20,false,'#6B7280',20);y+=6;
+        var v=picks?picks[it.k]:null;txt((v===true?'☑':'☐')+' 동의합니다      '+(v===false?'☑':'☐')+' 동의하지 않습니다',25,true,'#15294A',20);y+=10;
+        if(draw){x.strokeStyle='#CBD5E1';x.lineWidth=2;x.strokeRect(pad,y0,Wd-pad*2,y-y0);}y+=16;});
+      txt('주민등록번호는 받지 않습니다. 동의는 언제든지 담당자에게 말씀하시면 거두실 수 있습니다.',21,false,'#475569');y+=16;
+      var d=date?date.split('-'):null;txt(d?(d[0]+'년 '+(+d[1])+'월 '+(+d[2])+'일'):'20    년     월     일',26,true);y+=6;
+      txt('고객 성명: '+(sign&&c?c.name:'________________')+'          서명:',28,true);
+      if(draw&&sign){var w=360,h=w*sign.height/sign.width;x.drawImage(sign,Wd-pad-w,y-h*0.75-20,w,h);}
+      if(draw){x.strokeStyle='#94A3B8';x.beginPath();x.moveTo(Wd-pad-380,y+10);x.lineTo(Wd-pad,y+10);x.stroke();}
+      y+=40;txt('양식 '+CONSENT_VER,17,false,'#94A3B8');return y+pad/2;
+    }
+    cv.width=Wd;cv.height=10;var H=Math.ceil(run(false));cv.height=H;x.fillStyle='#fff';x.fillRect(0,0,Wd,H);run(true);return cv;
+  }
+  function consentBlob(cv){return new Promise(function(res,rej){cv.toBlob(function(b){b?res(b):rej(new Error('blob'));},'image/png');});}
+  function consentSave(b,name){var u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},60000);}
+  function alertBox(t,m){var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:9770;background:rgba(11,26,46,.55);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box';
+    d.innerHTML='<div class="mjd-card" role="alertdialog" style="max-width:380px;margin:0;word-break:keep-all"><p class="mjd-h">'+esc(t)+'</p><p class="mjd-p">'+esc(m)+'</p><button type="button" class="mjd-btn">확인</button></div>';
+    ($('mjdOv')||document.body).appendChild(d);d.querySelector('button').onclick=function(){d.remove();};}
+  async function consentBlank(c){
+    try{var b=await consentBlob(consentDraw(c,null,null,''));consentSave(b,'개인정보동의서_양식'+(c?'_'+clean(c.name,30):'')+'.png');
+      toast('양식을 내려받았어요. 인쇄해서 서명받은 뒤 사진으로 올려 주세요');}catch(e){toast('양식을 만들지 못했어요. 잠시 뒤 다시 눌러 주세요');}
+  }
+  function consentOpen(c){
+    var o=document.createElement('div');o.id='mjdCs';o.style.cssText='position:fixed;inset:0;z-index:9760;background:#F4F6FA;overflow-y:auto;-webkit-overflow-scrolling:touch';
+    var me=consentMe();
+    o.innerHTML='<div style="max-width:640px;margin:0 auto;padding:18px 16px 40px;box-sizing:border-box;word-break:keep-all;color:#1F2937">'
+      +'<h2 style="margin:0 0 6px;font-size:20px;color:#15294A">개인정보 수집·이용 동의서</h2><p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#475569">'+esc(c.name)+' 고객님, 내용을 읽고 항목마다 골라 주세요.<br>담당자: '+esc([me.co,me.nm,me.ti].filter(Boolean).join(' '))+'</p>'
+      +CONSENT_ITEMS.map(function(it){return '<div class="mjd-card" style="margin-bottom:10px"><p class="mjd-h" style="font-size:15.5px">'+esc(it.t)+'</p>'
+        +it.r.map(function(r){return '<p style="margin:0 0 4px;font-size:14px;line-height:1.6"><b>'+esc(r[0])+'</b> '+esc(r[1])+'</p>';}).join('')+'<p style="margin:4px 0 10px;font-size:13px;line-height:1.55;color:#6B7280">'+esc(it.n)+'</p>'
+        +'<div style="display:flex;gap:8px">'+[['1','동의합니다'],['0','동의하지 않습니다']].map(function(v){return '<label style="flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;border:1.5px solid #CBD5E1;border-radius:11px;background:#fff;font-size:14px;font-weight:700;cursor:pointer"><input type="radio" name="cs_'+it.k+'" value="'+v[0]+'" style="width:18px;height:18px;margin:0">'+v[1]+'</label>';}).join('')+'</div></div>';}).join('')
+      +'<div class="mjd-card"><p class="mjd-h" style="font-size:15.5px">서명 <button type="button" class="mjd-link" id="csClr" style="float:right">다시 쓰기</button></p>'
+      +'<canvas id="csPad" width="1000" height="360" aria-label="서명 칸" style="width:100%;height:auto;aspect-ratio:1000/360;border:1.5px dashed #94A3B8;border-radius:11px;background:#fff;touch-action:none;display:block"></canvas>'
+      +'<p class="mjd-acc" style="margin-top:8px">'+esc(today())+' · 주민등록번호는 받지 않습니다 · 서명한 동의서는 국외 이전에 동의하시면 담당자의 구글 드라이브에, 아니면 이 기기에만 저장됩니다</p></div>'
+      +'<div class="mjd-err" id="csErr" role="alert"></div><button type="button" class="mjd-btn gold" id="csSave">서명하고 저장하기</button><button type="button" class="mjd-btn line" id="csX" style="margin-top:8px">취소</button></div>';
+    ($('mjdOv')||document.body).appendChild(o);   /* 자료실 모양(#mjdOv)을 그대로 쓰게 안에 넣음 */
+    var pad=$('csPad'),g=pad.getContext('2d'),on=false,ink=0,lp=null;
+    g.lineWidth=7;g.lineCap='round';g.lineJoin='round';g.strokeStyle='#0F2440';
+    var pt=function(e){var r=pad.getBoundingClientRect();return [(e.clientX-r.left)*pad.width/r.width,(e.clientY-r.top)*pad.height/r.height];};
+    pad.onpointerdown=function(e){on=true;lp=pt(e);try{pad.setPointerCapture(e.pointerId);}catch(_e){}e.preventDefault();};
+    pad.onpointermove=function(e){if(!on)return;var p=pt(e);g.beginPath();g.moveTo(lp[0],lp[1]);g.lineTo(p[0],p[1]);g.stroke();ink+=Math.abs(p[0]-lp[0])+Math.abs(p[1]-lp[1]);lp=p;};
+    pad.onpointerup=pad.onpointercancel=function(){on=false;};
+    $('csClr').onclick=function(){g.clearRect(0,0,pad.width,pad.height);ink=0;};
+    $('csX').onclick=function(){o.remove();};
+    $('csSave').onclick=async function(){
+      var er=$('csErr'),bt=$('csSave'),picks={},miss='';er.textContent='';
+      CONSENT_ITEMS.forEach(function(it){var v=o.querySelector('input[name="cs_'+it.k+'"]:checked');if(!v){miss=miss||it.t;return;}picks[it.k]=v.value==='1';});
+      if(miss){er.textContent='「'+miss+'」을(를) 골라 주세요';return;}
+      if(!picks.base){er.textContent='필수 항목에 동의하지 않으시면 동의서를 저장하지 않습니다. 이 고객의 자료는 올리지 말아 주세요.';return;}
+      if(ink<150){er.textContent='서명을 해 주세요';return;}
+      bt.disabled=true;bt.textContent='저장하는 중…';
+      try{
+        var b=await consentBlob(consentDraw(c,picks,pad,today()));
+        if(!picks.abroad){   /* 구글 드라이브(국외) 보관에 동의하지 않은 고객 — 올리지 않고 이 기기에만 */
+          consentSave(b,'개인정보동의서_'+clean(c.name,30)+'_'+today().replace(/-/g,'')+'.png');o.remove();
+          alertBox('동의서를 이 기기에만 저장했어요','고객님이 AI 업무 도구 활용과 국외 이전에 동의하지 않으셔서 구글 드라이브에는 올리지 않았습니다. 이 고객의 자료는 자료실에 올리거나 Claude에 물어보지 말아 주세요.');return;
+        }
+        await ensureCustFolder(c);var sub=await ensureSub(c.id,'info');
+        var yes=CONSENT_ITEMS.filter(function(it){return picks[it.k];}).map(function(it){return {base:'필수',abroad:'AI활용',health:'건강정보',mkt:'안내수신'}[it.k];}).join('·');
+        var fn=today().replace(/-/g,'')+'_개인정보동의서_'+yes+'.png',ap={jvRole:'file',jvCid:c.id,jvKind:'info',jvConsent:today()};
+        var up=await upload({name:fn,parents:[sub],appProperties:ap},b,'image/png');
+        if(up&&up.id)S.pin[up.id]={id:up.id,name:up.name||fn,webViewLink:up.webViewLink,createdTime:new Date().toISOString(),size:String(b.size||0),appProperties:ap};   /* 목록에 바로 보이게 */
+        o.remove();toast('동의서를 '+c.name+' 고객 폴더에 저장했어요');S.quotaAt=0;loadFiles(c.id);
+      }catch(e){bt.disabled=false;bt.textContent='서명하고 저장하기';er.textContent=(e&&e.quota)?'구글 저장공간이 가득 찼어요. 정리한 뒤 다시 눌러 주세요':'저장하지 못했어요. 이 화면을 닫지 말고 잠시 뒤 다시 눌러 주세요';}
+    };
+  }
+  function consentCard(){return consentOk()?('<div class="mjd-card"><p class="mjd-h">✍️ 개인정보 동의서 받기</p><p class="mjd-p">고객 앞에서 이 화면으로 바로 서명받으면 동의서가 이 고객 폴더에 저장돼요. 종이로 받으셨다면 사진을 「기타」로 올려 주세요.</p>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="mjd-btn gold" id="mjdCsGo" style="flex:1.4;min-width:150px;width:auto">화면에서 서명받기</button><button type="button" class="mjd-btn line" id="mjdCsDl" style="flex:1;min-width:120px;width:auto">빈 양식 받기</button></div></div>'):'';}
+
   /* 고객 한 명 — 자료 올리기 */
   async function openCust(cid){
     ui.cid=cid;
@@ -913,9 +1006,11 @@
       +'<div class="mjd-drop" id="mjdDrop">📎 여기를 눌러 파일 고르기<br><span style="font-size:12px;font-weight:600;color:#9A8350">또는 파일을 끌어다 놓으세요 · PDF·사진·엑셀·워드·파워포인트</span><br><span style="font-size:11.5px;font-weight:600;color:#A8956A">여러 개 한 번에 OK · 파일 1개당 100MB까지 · 한글(hwp)은 PDF로 저장해서</span></div>'
       +'<input type="file" id="mjdFile" multiple style="display:none">'
       +'<div id="mjdUp"></div></div>'
+      +consentCard()   /* ★ [2026-12-19] 개인정보 동의서 */
       +'<div class="mjd-card"><p class="mjd-h" style="font-size:14px">올린 자료</p><div id="mjdFiles"><p class="mjd-acc">불러오는 중…</p></div>'
       +(e&&e.card?'<p style="margin:10px 0 0"><a class="mjd-link" style="color:#1B3A5C" target="_blank" rel="noopener" href="https://docs.google.com/document/d/'+esc(e.card)+'/edit">고객카드 열기 ›</a></p>':'')+'</div>';
     $('mjdBackList').onclick=function(){ui.cid=null;renderMain();};
+    if($('mjdCsGo')){$('mjdCsGo').onclick=function(){consentOpen(c);};$('mjdCsDl').onclick=function(){consentBlank(c);};}   /* ★ [2026-12-19] */
     var setKind=function(k){ui.kind=k;Array.prototype.forEach.call(document.querySelectorAll('#mjdKinds button'),function(x){x.classList.toggle('on',x.getAttribute('data-k')===k);});
       var o=KIND[k]||{};var w=$('mjdOrgW');if(w)w.style.display=o.org?'':'none';var l=$('mjdOrgL');if(l)l.textContent=o.org?(o.org+' (필수)'):'';var i=$('mjdOrg');if(i)i.placeholder=o.orgPh||'';
       var hn=$('mjdHint');if(hn)hn.textContent=KHINT[k]?('💡 MyJai가 '+KHINT[k][0]):'';
