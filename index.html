@@ -20893,7 +20893,7 @@ window.jvRptNewPopLive=async function(){
     try{st=JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(_e){st={};}
     const seen=Array.isArray(st.ids)?st.ids:[];
     if(!items.some(x=>seen.indexOf(x.subId)<0))return;
-    jvPopQ(25,function(){return rptNpShow(n,items,k,day);});
+    jvPopQ(25,function(){return rptNpShow(n,items,k,day);},true);
   }catch(e){console.warn('[rpt-newpop-live]',e&&e.message);}
   finally{_rptNpLiveBusy=false;}
 };
@@ -24582,6 +24582,14 @@ window._fcrGoSecureChat = function(){
    10 환영 · 20 고객 요청 · 30 관리자 공지 · 40 기간제 안내 · 50 추천·후기
    다른 창(모달)이 떠 있으면 닫힐 때까지 기다렸다가 다음 것을 띄운다. (var — 선언 전 호출 대비) */
 var _jvPQ, _jvPQRun=false, _jvPQReady=false, _jvPQReadyAt=0;
+/* ★ [2026-12-19] 팝업 간격 — 첫 팝업은 시작 1분 뒤(비로그인: 화면이 열린 때 · 로그인: 로그인한 때), 서로 다른 팝업은 앞 팝업이 닫힌 뒤 1분.
+   jvPopQ(순서,함수,true) 로 넣은 것(이용 방식 선택 · 고객 요청 상세 · 보고 있는 중 들어온 리포트 새 신청자)은 기다리지 않고 바로. */
+var JV_POP_GAP=60000, _jvPQLast=0, _jvPQPageAt=Date.now();
+function _jvPQDue(){ var t0=(window.me&&window.__jvLoginAt)?window.__jvLoginAt:_jvPQPageAt; return Math.max(t0,_jvPQLast)+JV_POP_GAP; }
+function _jvPopSeen(){   /* 지금 팝업이 화면에 떠 있는가 — 실제로 뜬 팝업만 간격을 센다 */
+  try{ if(_jvPopBusy()) return true; if(document.getElementById('jvMjl')||document.getElementById('jvPbAlim')||document.getElementById('jvtf')||document.querySelector('.jvpop')) return true; }catch(_e){}
+  return false;
+}
 function _jvPopBusy(){
   try{
     if(window.__signupCardFlow) return true;
@@ -24595,10 +24603,10 @@ function _jvPopBusy(){
 function _jvPopIdle(){   /* 600ms 연속으로 비어 있어야 '빈 상태' — 공지 연속 표시 사이 틈 보호 */
   return new Promise(res=>{let ok=0;const t=setInterval(()=>{if(_jvPopBusy()){ok=0;return;}ok+=150;if(ok>=600){clearInterval(t);res();}},150);});
 }
-function jvPopQ(pri,fn){
+function jvPopQ(pri,fn,now){
   if(window.meData&&window.meData.isTrial===true)return;   /* ★ [2026-11-19] 영업 체험 계정 — 회원용 순서 팝업(환영·카톡 연결·설문·추천·후기·공지 등) 띄우지 않음. 체험 전용 안내는 jvTrialInit */
   _jvPQ=_jvPQ||[];
-  _jvPQ.push({pri:pri,fn:fn});
+  _jvPQ.push({pri:pri,fn:fn,now:now===true});
   _jvPQ.sort((a,b)=>a.pri-b.pri);
   if(!_jvPQReadyAt)_jvPQReadyAt=Date.now();
   _jvPQPump();
@@ -24609,10 +24617,16 @@ async function _jvPQPump(){
     while(_jvPQ&&_jvPQ.length){
       while(!_jvPQReady && Date.now()-_jvPQReadyAt<5000) await new Promise(r=>setTimeout(r,200));   /* 환영 팝업 준비 대기(최대 5초) */
       await new Promise(r=>setTimeout(r,350));
+      while(_jvPQ.length && !_jvPQ.some(x=>x.now) && Date.now()<_jvPQDue()) await new Promise(r=>setTimeout(r,500));   /* ★ [2026-12-19] 1분 간격 대기(바로 띄울 것이 들어오면 즉시 진행) */
       await _jvPopIdle();
-      const it=_jvPQ.shift(); if(!it) break;
+      const ni=_jvPQ.findIndex(x=>x.now);
+      if(ni<0 && Date.now()<_jvPQDue()) continue;   /* 기다리는 사이 로그인해 기준 시각이 바뀐 경우 */
+      const it=ni>=0?_jvPQ.splice(ni,1)[0]:_jvPQ.shift(); if(!it) break;
+      let seen=false; const sw=setInterval(()=>{ if(!seen&&_jvPopSeen()) seen=true; },150);
       try{ await it.fn(); }catch(e){ console.warn('[popQ]',e); }
       await new Promise(r=>setTimeout(r,250));
+      if(_jvPopSeen()) seen=true; clearInterval(sw);
+      if(seen){ await _jvPopIdle(); _jvPQLast=Date.now(); }   /* ★ [2026-12-19] 실제로 뜬 팝업이 닫힌 때부터 1분 */
     }
   }finally{ _jvPQRun=false; }
 }
@@ -24720,11 +24734,7 @@ async function jvMjlShow(){   /* ★ [2026-12-08] 개편 — 폰(600px 이하) �
 setTimeout(async function(){
   try{
     if(_jvMjlOff()) return;
-    if(window.__authResolved&&!window.me){   /* 비로그인 — 열린 창이 없을 때 바로 (큐는 로그인 후 준비되므로 기다리지 않음) */
-      await _jvPopIdle();
-      if(!window.me){ jvMjlShow(); return; }
-    }
-    jvPopQ(5,jvMjlShow);   /* 로그인 — 접속 팝업 큐 맨 앞(카드 등록 팝업 판정 다음) */
+    jvPopQ(5,jvMjlShow);   /* ★ [2026-12-19] 비로그인도 접속 팝업 큐로 — 화면이 열린 뒤 1분 · 다른 팝업과 1분 간격 (로그인: 큐 맨 앞, 카드 등록 팝업 판정 다음) */
   }catch(_e){}
 },1200);
 
@@ -24775,6 +24785,7 @@ function _jvKstDay(){ return new Date(Date.now()+9*3600000).toISOString().slice(
 function _jvKstWeekMon(ds){ try{ const t=new Date(String(ds).slice(0,10)+'T00:00:00Z'); if(isNaN(t))return ''; return new Date(t.getTime()-((t.getUTCDay()+6)%7)*86400000).toISOString().slice(0,10); }catch(_e){ return ''; } }   /* ★ [2026-10-23] 그 주 월요일 (YYYY-MM-DD) */
 var JV_WELCOME_ON=false;   /* ★ [2026-10-02] 환영 팝업 보류 — true 로 바꾸면 다시 표시 */
 function jvWelcomeArm(){
+  try{ if(me&&window.__jvLoginUid!==me.uid){ window.__jvLoginUid=me.uid; window.__jvLoginAt=Date.now(); } }catch(_e){}   /* ★ [2026-12-19] 팝업 1분 기준 — 로그인한 때(같은 계정으로 다시 불려도 그대로) */
   try{ _cgNeed=null; jvCardUnlock(); }catch(_e){}   /* ★ 로그인할 때마다 카드 판정 새로 */
   try{
     if(JV_WELCOME_ON&&me&&meData&&meData.role!=='admin'&&!window.__signupCardFlow){
@@ -25948,7 +25959,7 @@ function jvKkcArm(){
     if(!me||!meData||window.__signupCardFlow)return;
     if(meData.role==='admin')return;
     /* ★ [2026-11-16] 이용 방식을 안 고른 새 가입 절차 회원 → 이용 방식부터 (카톡 연결 여부와 무관) */
-    if(meData.onboardV===1&&_kkcNeedPlan()){_kkc.plan='m';jvPopQ(4,()=>kkcShow('force','plan'));return;}
+    if(meData.onboardV===1&&_kkcNeedPlan()){_kkc.plan='m';jvPopQ(4,()=>kkcShow('force','plan'),true);return;}
     if(_kkcDone())return;
     _kkc.plan='m';
     const v=meData.kakaoCsSt==='chat'?'confirm':'add';   /* ★ [2026-11-16] 친구 추가 단계 삭제 — 채팅방 바로 열기 */
@@ -26264,7 +26275,7 @@ function _rqpOnVis(){
 }
 function _rqpEnqueue(){
   if(_rqpQueued) return; _rqpQueued=true;
-  jvPopQ(20,()=>{ _rqpQueued=false; if(!_rqpList.length) return; _rqpIdx=0; _rqpMarkSeen(_rqpList.map(x=>x.key)); _rqpRender(); openM('mdl-rqp'); });
+  jvPopQ(20,()=>{ _rqpQueued=false; if(!_rqpList.length) return; _rqpIdx=0; _rqpMarkSeen(_rqpList.map(x=>x.key)); _rqpRender(); openM('mdl-rqp'); },true);
 }
 function _rqpBlink(){
   if(_rqpBlinkT) return;
