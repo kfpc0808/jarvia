@@ -48,7 +48,7 @@
         return{label:kn+' · '+seg,title:title,d:dl,on:b.classList.contains('on'),qs:[
           Q('📞','이 주제, 내 고객 중 누구한테 먼저 전화하지?',dl+' '+kn+' 영업주제(「'+title+'」)에 딱 맞는 '+who+' 3명을 내 고객 목록에서 골라 줘. 관심사·나이·고객이 직접 답한 상담 신호·최근 열람을 보고 고른 이유와, 한 분씩 다른 전화 첫마디까지 써 줘','관심사·나이·고객이 직접 답한 상담 신호로 딱 맞는 '+who+' 3명과 한 분씩 다른 첫마디를 뽑아 드려요'),
           Q('💬','전화해서 뭐라고 꺼내지? 「관심 없어요」 하면?',base+who+'에게 전화할 때 쓸 첫마디 2가지와, 「관심 없어요」「바빠요」「이미 있어요」라고 할 때 받는 말, 미팅으로 잇는 마무리 한마디를 만들어 줘','첫마디 2가지, 거절할 때 받는 말 3가지, 미팅 잡는 마무리까지 준비해 드려요'),
-          Q('🎯','전화 전에 '+seg+' 고객 역할로 한 번만 연습해 볼래',base+who+' 상담 연습해 보자. 네가 '+who+' 역할을 맡아 현실적으로 반응해 주고, 끝나면 잘한 점과 고칠 점을 알려 줘','MyJai가 '+who+'이 되어 실전처럼 받아 주고, 끝나면 잘한 점·고칠 점을 알려 드려요')]};
+          Q('🎯','전화 전에 '+seg+' 고객 역할로 한 번만 연습해 볼래',base+who+' 상담 연습해 보자. 네가 '+who+' 역할을 맡아 현실적으로 반응해 주고, 끝나면 잘한 점과 고칠 점을 알려 줘','자비아 AI가 '+who+'이 되어 실전처럼 받아 주고, 끝나면 잘한 점·고칠 점을 알려 드려요')]};
       })};
     },
     /* 세무예규·판례 영업주제 — 연 주제 제목을 읽는다(목록 화면이면 최신 주제로 묻는다) */
@@ -147,7 +147,7 @@
       var cd=$('#mpCustDetail'),cn=cd&&cd.classList.contains('show')&&vis(cd)?txt($('#mpcdName')):'';   /* 고객 상세를 보고 있으면 그 고객 전용 질문 */
       if(cn&&cn!=='고객'){var w='「'+cn+'」 고객';
         return{key:'fc-cust',cust:true,noAuto:true,tabs:[{label:'고객',title:cn+' 님',qs:[
-          Q('🗓️',cn+' 님 다음 상담 준비',w+' 다음 상담을 준비해 줘 — 고객 정보·지난 상담 기억·최근 반응을 보고 꺼낼 이야기와 준비할 자료를 정리해 줘','고객 정보·MyJai 기억·최근 열람 반응을 모아 다음 상담에서 꺼낼 이야기와 준비할 자료를 정리합니다'),
+          Q('🗓️',cn+' 님 다음 상담 준비',w+' 다음 상담을 준비해 줘 — 고객 정보·지난 상담 기억·최근 반응을 보고 꺼낼 이야기와 준비할 자료를 정리해 줘','고객 정보·자비아 AI 기억·최근 열람 반응을 모아 다음 상담에서 꺼낼 이야기와 준비할 자료를 정리합니다'),
           Q('📚',cn+' 님에게 맞는 자료 고르기',w+'에게 맞는 자비아 자료를 골라 보낼 순서를 정해 줘','관심사·가족·나이에 맞는 자비아 자료(리포트·콘텐츠·계산기)를 골라 보낼 순서를 정합니다'),
           Q('🧠',cn+' 님 지난 상담 이어서 정리',w+' 지난 상담 이야기를 이어서 정리하고 지켜야 할 약속을 알려 줘','지난 상담 요약·가족·관심사·약속을 이어서 정리하고 놓친 약속을 짚어 줍니다'),
           Q('✉️',cn+' 님에게 보낼 안부 카톡',w+'에게 보낼 안부 카톡을 최근 상담 내용과 관심사를 반영해서 써 줘','최근 상담과 관심사를 반영한 안부 문구를 만들고 「카톡으로 보내기」 카드로 드립니다')]}]};}
@@ -156,10 +156,10 @@
         Q('🗣️','방금 만난 고객, 말로 등록할게','방금 만난 고객을 등록해 줘. 이름, 나이, 직업, 관심사 순서로 하나씩 물어봐 줘','하나씩 물어보며 고객을 등록해 드려요'),
         Q('👥','명함 받은 이름들 한 번에 등록','고객 이름만 여러 명 한 번에 등록하고 싶어','이름만 여러 명을 한꺼번에 등록해 드려요'),
         Q('📞','통화 끝났어, 내용 남기고 다음 연락일 잡아 줘','방금 통화한 고객 상담 내용을 말할 테니 정리해서 남기고 다음 연락일도 잡아 줘','통화 내용을 정리해 남기고 다음 연락일을 잡아 드려요')]}]};
-      if(o==='ai')return{key:'fc-ai',over:'#aiSheet',tabs:[{label:'AI 비서 → MyJai',qs:[
-        Q('🌅','오늘 뭐부터 하지?','MyJai 시작','오늘 할 일·연락할 고객·새 자료를 한 번에 정리해 드려요'),
+      if(o==='ai')return{key:'fc-ai',over:'#aiSheet',tabs:[{label:'AI 비서 → 자비아 AI',qs:[
+        Q('🌅','오늘 뭐부터 하지?','자비아 시작','오늘 할 일·연락할 고객·새 자료를 한 번에 정리해 드려요'),
         Q('📞','오늘 전화할 고객 3명이랑 첫마디','오늘 전화할 고객 3명을 골라 고른 이유와 고객별 첫마디를 써 줘','오늘 전화할 3명과 이유, 고객별 첫마디를 드려요'),
-        Q('❓','내 일 중에 MyJai한테 뭘 맡길 수 있어?','MyJai로 할 수 있는 일을 내 업무 흐름에 맞춰 알려 줘','내 업무 흐름에 맞춰 맡길 수 있는 일을 알려 드려요')]}]};
+        Q('❓','내 일 중에 자비아 AI한테 뭘 맡길 수 있어?','자비아로 할 수 있는 일을 내 업무 흐름에 맞춰 알려 줘','내 업무 흐름에 맞춰 맡길 수 있는 일을 알려 드려요')]}]};
       if(o==='map')return{key:'fc-map',tabs:[{label:'고객 현황',qs:[
         Q('🙋','상담하고 싶다고 손 든 고객 누구야?','고객이 「오늘의 질문」이나 「나도 해당될까요?」에 답하면서 상담이 필요하다고 한 고객을 보여 주고, 고객별로 무엇을 답했는지와 전화 첫마디를 써 줘','고객이 직접 답한 상담 신호로 손 든 고객과 첫마디를 드려요'),
         Q('⏰','연락 미뤄 둔 고객, 누구부터 어떻게 다시 연락하지?','연락 예정일이 지난 고객을 찾아 먼저 연락할 순서와 어색하지 않은 첫마디를 고객별로 써 줘','밀린 고객의 우선순위와 고객별 첫마디를 정리해 드려요'),
@@ -180,12 +180,12 @@
     },
     /* 계산기(전문가용) 첫 화면(calculators/) */
     'calc-pro':function(){   /* ★ 계산기 목록 화면은 질문 대신 「계산기마다 MyJai 질문이 있다」는 안내만 */
-      return{key:'calc-pro',info:{t:'계산기마다 MyJai 추천 질문이 있어요',h:'계산기를 열면 MyJai 질문이 나와요',
-        body:'계산기를 하나 열면, 그 계산기로 상담 때 가장 많이 하는 사례 4가지(계산·비교·고객 카톡·제안서)가 바로 펼쳐집니다. 고르고 「MyJai로 묻기」를 누르면 필요한 숫자는 MyJai가 하나씩 물어보고 계산 과정·놓치기 쉬운 점까지 정리해 드려요.',
+      return{key:'calc-pro',info:{t:'계산기마다 자비아 AI 추천 질문이 있어요',h:'계산기를 열면 자비아 AI 질문이 나와요',
+        body:'계산기를 하나 열면, 그 계산기로 상담 때 가장 많이 하는 사례 4가지(계산·비교·고객 카톡·제안서)가 바로 펼쳐집니다. 고르고 「자비아 AI로 묻기」를 누르면 필요한 숫자는 자비아 AI가 하나씩 물어보고 계산 과정·놓치기 쉬운 점까지 정리해 드려요.',
         ex:[['🧮','상속세 계산기를 열면','「재산 20억·배우자와 자녀 둘 상속세」, 「배우자공제 최대로 받을 때 비교」 같은 질문이 나와요'],
             ['🏢','가지급금 계산기를 열면','「가지급금 3억 인정이자」, 「급여·배당·퇴직금 정리 방법 비교」, 「대표님 설득 첫마디」가 나와요'],
             ['🌅','연금 계산기를 열면','「고객 연금설계」, 「납입액별 연금 비교」, 「5년 늦게 시작할 때 차이」가 나와요']]},
-        tabs:[{label:'계산기',qs:[Q('🧮','계산기마다 MyJai 추천 질문이 있어요','')]}]};
+        tabs:[{label:'계산기',qs:[Q('🧮','계산기마다 자비아 AI 추천 질문이 있어요','')]}]};
     },
     /* 계산기 각 화면 — 화면 제목(예: 증여세계산기)의 분야를 가려, 그 분야에서 상담 때 가장 많이 계산하는 사례 3개를 띄운다(분야를 못 찾으면 공통 질문) */
     'calc-each':function(){
@@ -202,7 +202,7 @@
       var ask=function(c){return'자비아 「'+nm+'」로 '+c+' 도와줘. 필요한 정보는 고객 이름부터 하나씩 물어보고, 계산 결과와 고객에게 설명할 말, 놓치기 쉬운 점까지 정리해 줘';};
       if(cat)return{key:key,detail:true,autoAlways:true,tabs:[{label:nm,title:nm,qs:cat[1].map(function(x){return Q(x[0],x[1],ask(x[2]||x[1]));})}]};
       return{key:key,autoAlways:true,tabs:[{label:nm,title:nm,qs:[
-        Q('🧮',nm+' MyJai로 계산·설명','자비아 「'+nm+'」로 계산해 줘. 필요한 숫자는 하나씩 물어보고, 결과를 고객에게 설명할 말과 놓치기 쉬운 점·줄일 방법까지 정리해 줘'),
+        Q('🧮',nm+' 자비아 AI로 계산·설명','자비아 「'+nm+'」로 계산해 줘. 필요한 숫자는 하나씩 물어보고, 결과를 고객에게 설명할 말과 놓치기 쉬운 점·줄일 방법까지 정리해 줘'),
         Q('✉️','결과로 고객 카톡 쓰기','「'+nm+'」 계산 결과를 고객에게 설명하는 카톡 문구 써 줘. 결과 숫자는 내가 알려 줄게'),
         Q('🧭','함께 볼 계산기 추천','「'+nm+'」와 함께 고객 상담에 쓰면 좋은 자비아 계산기와 보는 순서를 추천해 줘')]}]};
     },
@@ -291,7 +291,7 @@
       if(nv){sig.push('열람 '+nv+'명');qs.push(Q('📞','오늘 자료를 연 고객 '+nv+'명 연락 순서','오늘 리포트나 자료를 열어 본 고객을 보여 주고 연락 순서와 고객별 첫마디를 정해 줘','지금 관심이 있는 고객입니다. 누가 무엇을 열어 봤는지 보고 연락 순서와 고객별 전화 첫마디를 정합니다'));}
       if(nr){sig.push('요청 '+nr+'건');qs.push(Q('📥','새 고객 요청 '+nr+'건 답장','들어온 고객 요청을 정리하고 고객별 답장 문구를 만들어 줘','상담·검진·미팅 요청을 정리하고 고객별 답장 문구를 만들어 바로 연락할 수 있게 합니다'));}
       if(nt){sig.push('생일·상령일');qs.push(Q('🎂','오늘 생일·상령일 고객 챙기기','오늘 생일이나 상령일인 고객을 정리하고 보낼 문구와 안내할 내용을 만들어 줘',pv+' — 축하 문구와 상령일 안내(보험료 오르기 전 점검)를 고객별로 만듭니다'));}
-      qs.push(Q('🌅','오늘 브리핑으로 하루 시작','MyJai 시작','오늘 할 일·연락할 고객·새 자료를 한 번에 정리해 하루를 시작합니다'));
+      qs.push(Q('🌅','오늘 브리핑으로 하루 시작','자비아 시작','오늘 할 일·연락할 고객·새 자료를 한 번에 정리해 하루를 시작합니다'));
       if(qs.length<4)qs.push(Q('📞','오늘 전화할 고객 3명','오늘 전화할 고객 3명을 골라 줘','열람·요청·연락일·상령일 신호로 오늘 전화할 고객 3명과 이유를 골라 줍니다'));
       return{key:'index-main',noAuto:true,delay:2500,tabs:[{label:'오늘 챙길 고객',title:'오늘 챙길 고객 — '+sig.join(' · '),qs:qs.slice(0,4)}]};
     }
@@ -349,42 +349,44 @@
    +'.mjn-fab i{position:absolute;right:-2px;top:-2px;width:15px;height:15px;border-radius:50%;background:#E8C47C;color:#1B2F4E;font-style:normal;font-size:9px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #0F1E36}'
    +'.mjn-tip{display:none;max-width:min(240px,calc(100vw - 90px));background:linear-gradient(120deg,#16294A,#1F3A66);color:#F4F7FC;border:1px solid rgba(232,196,124,.75);border-radius:12px;padding:8px 11px;font-size:12.5px;font-weight:600;line-height:1.4;box-shadow:0 6px 18px rgba(11,21,48,.3);cursor:pointer;white-space:normal}'
    +'.mjn.tip .mjn-tip{display:block;animation:mjnUp .28s ease-out}'
+   +'.jv-i{background:none!important;border:0!important;border-radius:24%!important;padding:0!important;color:transparent!important}.jv-i img{display:block;width:100%;height:100%}.mjn-fab.jv-i{box-shadow:0 6px 16px rgba(15,36,64,.35)}'   /* ★ [2026-12-19] MyJai → 자비아 AI: MJ 자리에 JAI 아이콘 */
+   +'.jv-badge{display:inline-flex;align-items:center;gap:3px;background:linear-gradient(135deg,#F3E3B8,#C9A96E);color:#0F2440;font-weight:800;font-size:.92em;line-height:1.45;padding:0 .62em 0 .5em;border-radius:999px;box-shadow:0 1px 4px rgba(0,0,0,.3);vertical-align:.06em;white-space:nowrap}.jv-badge i{font-style:normal;font-size:.78em}'   /* ★ [2026-12-19] 「✦자비아 AI」 강조(어두운 바탕용 골드) */
    +'@media(prefers-reduced-motion:reduce){.mjn{transition:none}.mjn-p{animation:none!important}.mjn.on .mjn-b:after,.mjn.on .mjn-b .mjn-mk{animation:none}}';
 
   var el=null,data=null,tab=0,qi=0,curKey='',showT=null,pageOn=-1;
   /* ★ [2026-12-08] MyJai 커넥터를 연결한 회원만 Claude 로 보낸다(index.html 이 jv_mjn_conn=1 을 남김 — 서버 users.mjConn 기준).
      연결 전이면 일반 Claude 로 넘기지 않고 연결 안내 창을 띄운다 */
-  var OC='https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=MyJai&connectorUrl='+encodeURIComponent('https://mcp-connector-388025068900.asia-northeast3.run.app/mcp');
+  var OC='https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName='+encodeURIComponent('자비아')+'&connectorUrl='+encodeURIComponent('https://mcp-connector-388025068900.asia-northeast3.run.app/mcp');
   function conn(){if(LS.get('jv_mjn_conn')==='1')return true;var v=+(LS.get('myjai_conn_ok')||0);return v>0&&Date.now()-v<30*86400000;}   /* ★ [2026-12-12] 연결 도우미·conn-guard 기록(myjai_conn_ok)도 연결로 본다 */
   function copyQ(t){try{if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).catch(function(){});return;}var a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();}catch(e){}}
   function connSheet(q){
     var old=document.getElementById('mjnConn');if(old)old.remove();
     var ov=document.createElement('div');ov.id='mjnConn';ov.className='mjn-cv';
-    ov.innerHTML='<div class="mjn-cb" role="dialog" aria-modal="true" aria-label="MyJai 연결 안내"><div class="mjn-ph"><div class="mjn-mk" aria-hidden="true">MJ<i>✦</i></div><div class="h"><small>이 질문은 MyJai가 답합니다</small><strong>MyJai를 먼저 연결해 주세요</strong></div><button type="button" class="mjn-x" data-cx aria-label="닫기">✕</button></div>'
+    ov.innerHTML='<div class="mjn-cb" role="dialog" aria-modal="true" aria-label="자비아 AI 연결 안내"><div class="mjn-ph"><div class="mjn-mk jv-i" aria-hidden="true"><img src="/jarvia-ai-icon.svg" alt=""></div><div class="h"><small>이 질문은 자비아 AI가 답합니다</small><strong><span class="jv-badge"><i>✦</i>자비아 AI</span>를 먼저 연결해 주세요</strong></div><button type="button" class="mjn-x" data-cx aria-label="닫기">✕</button></div>'
       +'<div class="mjn-tt"><i>“</i><span>'+esc(q.t)+'</span></div>'
       +'<p class="mjn-cp">연결하면 회원님 고객·자비아 자료·계산기로 바로 답해 드립니다. 연결하지 않고 물으면 일반 AI가 답해서 회원님 고객과 자료를 모릅니다.</p>'
-      +'<a class="mjn-pgo" href="/myjai.html#conn" target="_blank" rel="noopener">MyJai 연결 도우미 열기 ›</a>'   /* ★ [2026-12-12] 연결 안내는 연결 도우미 한 곳으로 */
+      +'<a class="mjn-pgo" href="/myjai.html#conn" target="_blank" rel="noopener">연결 도우미 열기 ›</a>'   /* ★ [2026-12-12] 연결 안내는 연결 도우미 한 곳으로 */
       +'<div class="mjn-pf"><a data-cx>닫기</a></div>'
       +'<div class="mjn-cn">질문은 복사해 두었어요 — 연결 후 Claude 입력창에 붙여 넣어도 됩니다.</div></div>';
     ov.addEventListener('click',function(e){if(e.target===ov||e.target.closest('[data-cx]'))ov.remove();});
-    copyQ('MyJai, '+q.s);
+    copyQ('자비아, '+q.s);
     document.body.appendChild(ov);
   }
   /* 고객 이름 칸 — 늘 빈칸에서 시작. 적은 이름은 지금 화면에서만 쓰고, 화면이 바뀌거나 묻고 나면 비운다(다른 고객 이름이 실수로 들어가지 않게) */
   var curName='';try{sessionStorage.removeItem('jv_mjn_cn');}catch(e){}
   function cname(){return curName;}
-  function nameHint(n){n=String(n||'').replace(/[「」<>]/g,'').trim();return n?'✔ 「'+esc(n)+'」 고객으로 묻습니다 — MyJai가 이 고객 정보·지난 상담을 찾아 바로 답해요':'💡 고객 이름을 적으면 MyJai가 그 고객 정보·지난 상담을 찾아 바로 답해요. 비워 두면 MyJai가 먼저 물어봐요. 목록에 없는 이름이면 먼저 알려 드려요';}
+  function nameHint(n){n=String(n||'').replace(/[「」<>]/g,'').trim();return n?'✔ 「'+esc(n)+'」 고객으로 묻습니다 — 자비아 AI가 이 고객 정보·지난 상담을 찾아 바로 답해요':'💡 고객 이름을 적으면 자비아 AI가 그 고객 정보·지난 상담을 찾아 바로 답해요. 비워 두면 자비아 AI가 먼저 물어봐요. 목록에 없는 이름이면 먼저 알려 드려요';}
   function withName(q){var n=data&&data.cust?'':String(cname()).replace(/[「」<>]/g,'').trim();if(!n)return q;
     var s=q.s.replace('필요한 숫자는 고객 이름부터 하나씩 물어봐 주고','필요한 숫자는 하나씩 물어봐 주고').replace('고객 상황(이름·나이·가족)부터','고객 상황(나이·가족)부터').replace('필요한 정보는 고객 이름부터 하나씩 물어보고','필요한 정보는 하나씩 물어보고');
     return{ic:q.ic,t:q.t,d:q.d,s:'「'+n+'」 고객 건이야. '+s};}
-  function ask(q){if(!conn()){connSheet(q);return;}var u=CLAUDE+encodeURIComponent('MyJai, '+q.s);copyQ('MyJai, '+q.s);
+  function ask(q){if(!conn()){connSheet(q);return;}var u=CLAUDE+encodeURIComponent('자비아, '+q.s);copyQ('자비아, '+q.s);
     if(LS.get('jv_mjn_direct')==='1'){var w=null;try{w=window.open(u,'_blank');}catch(e){}if(w){try{w.opener=null;}catch(e){}}else location.href=u;return;}
     goSheet(q,u);}
   /* ★ [2026-12-14] Claude 웹(claude.ai)은 앱과 로그인이 따로라 로그인 화면이 먼저 나올 수 있다 — 질문을 복사해 두고 안내한 뒤 회원이 직접 눌러 연다(「다음부터 바로 열기」 체크 시 jv_mjn_direct=1) */
   function goSheet(q,u){
     var old=document.getElementById('mjnGo');if(old)old.remove();
     var ov=document.createElement('div');ov.id='mjnGo';ov.className='mjn-cv';
-    ov.innerHTML='<div class="mjn-cb" role="dialog" aria-modal="true" aria-label="Claude로 묻기 안내"><div class="mjn-ph"><div class="mjn-mk" aria-hidden="true">MJ<i>✦</i></div><div class="h"><small>질문을 복사해 두었어요</small><strong>Claude를 열어 MyJai에게 물어볼게요</strong></div><button type="button" class="mjn-x" data-cx aria-label="닫기">✕</button></div>'
+    ov.innerHTML='<div class="mjn-cb" role="dialog" aria-modal="true" aria-label="Claude로 묻기 안내"><div class="mjn-ph"><div class="mjn-mk jv-i" aria-hidden="true"><img src="/jarvia-ai-icon.svg" alt=""></div><div class="h"><small>질문을 복사해 두었어요</small><strong>Claude를 열어 <span class="jv-badge"><i>✦</i>자비아 AI</span>에게 물어볼게요</strong></div><button type="button" class="mjn-x" data-cx aria-label="닫기">✕</button></div>'
       +'<div class="mjn-tt"><i>“</i><span>'+esc(q.t)+'</span></div>'
       +'<p class="mjn-cp">아래 버튼을 누르면 Claude가 열리고 질문이 들어가 있어요.</p>'
       +'<ul class="mjn-cs"><li><b>로그인 화면이 나오면</b> Claude 앱에서 쓰는 것과 <b>같은 계정</b>(구글·이메일)으로 한 번만 로그인하세요. 다음부터는 바로 열려요.</li>'
@@ -401,7 +403,7 @@
   function build(){
     if(el)return;
     var st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
-    el=document.createElement('div');el.className='mjn';el.setAttribute('role','region');el.setAttribute('aria-label','MyJai 추천 질문');
+    el=document.createElement('div');el.className='mjn';el.setAttribute('role','region');el.setAttribute('aria-label','자비아 AI 추천 질문');
     document.body.appendChild(el);
     el.addEventListener('input',function(e){if(e.target&&e.target.hasAttribute&&e.target.hasAttribute('data-nm')){curName=e.target.value;var h=el.querySelector('[data-nh]');if(h)h.innerHTML=nameHint(curName);}});
     el.addEventListener('click',function(e){
@@ -418,29 +420,29 @@
   function render(){
     var t=data.tabs[tab]||data.tabs[0],q=t.qs[qi]||t.qs[0],multi=data.tabs.length>1,nm=LS.get('jv_mjn_nm')||'';
     if(data.info){var I=data.info;   /* 안내만 하는 바(묻기 없음) */
-      el.innerHTML='<div class="mjn-b"><div class="mjn-mk" aria-hidden="true">MJ<i>✦</i></div>'
-        +'<button type="button" class="mjn-t" data-open aria-label="안내 보기"><b><span class="lb">MyJai 안내</span> ▾</b><span>'+esc(I.t)+'</span></button>'
+      el.innerHTML='<div class="mjn-b"><div class="mjn-mk jv-i" aria-hidden="true"><img src="/jarvia-ai-icon.svg" alt=""></div>'
+        +'<button type="button" class="mjn-t" data-open aria-label="안내 보기"><b><span class="lb">자비아 AI 안내</span> ▾</b><span>'+esc(I.t)+'</span></button>'
         +'<button type="button" class="mjn-go" data-open>알아보기 ›</button><button type="button" class="mjn-x" data-x aria-label="닫기">✕</button></div>'
         +'<div class="mjn-p"><div class="mjn-gr" data-close aria-hidden="true"></div>'
-        +'<div class="mjn-ph"><div class="mjn-mk" aria-hidden="true">MJ<i>✦</i></div><div class="h"><small>'+(nm?esc(nm)+', ':'')+'알아 두세요</small><strong>'+esc(I.h)+'</strong></div><button type="button" class="mjn-x" data-close aria-label="접기">✕</button></div>'
+        +'<div class="mjn-ph"><div class="mjn-mk jv-i" aria-hidden="true"><img src="/jarvia-ai-icon.svg" alt=""></div><div class="h"><small>'+(nm?esc(nm)+', ':'')+'알아 두세요</small><strong>'+esc(I.h)+'</strong></div><button type="button" class="mjn-x" data-close aria-label="접기">✕</button></div>'
         +'<div class="mjn-cp" style="margin:0 0 12px">'+esc(I.body)+'</div>'
         +'<div class="mjn-qs">'+I.ex.map(function(x){return'<div class="mjn-q" style="cursor:default"><span class="qi" aria-hidden="true">'+esc(x[0])+'</span><span class="qt">'+esc(x[1])+'<span class="qd">'+esc(x[2])+'</span></span></div>';}).join('')+'</div>'
         +'<button type="button" class="mjn-pgo" data-close>계산기 고르러 가기 ›</button>'
-        +'<div class="mjn-pf"><a href="/myjai.html#conn" target="_blank" rel="noopener">처음이라면 MyJai 연결하기 ›</a><a data-today>오늘 이 화면 안 보기</a></div></div>';
+        +'<div class="mjn-pf"><a href="/myjai.html#conn" target="_blank" rel="noopener">처음이라면 연결하기 ›</a><a data-today>오늘 이 화면 안 보기</a></div></div>';
       return;}
-    el.innerHTML='<div class="mjn-fw"><span class="mjn-tip" data-open>이 화면 질문은 MyJai가 도와드려요</span><button type="button" class="mjn-fab" data-open aria-label="MyJai 추천 질문 열기">MJ<i aria-hidden="true">✦</i></button></div>'   /* ★ [2026-12-16] 접혀 있을 때 보이는 MJ 버튼 */
-      +'<div class="mjn-b"><div class="mjn-mk" aria-hidden="true">MJ<i>✦</i></div>'
-      +'<button type="button" class="mjn-t" data-open aria-label="질문 더 보기"><b><span class="lb">MyJai 추천 질문</span>'+(multi?' <em>'+esc(t.label.split(' · ')[0])+' 카드</em>':'')+' ▾</b><span>「'+esc(q.t)+'」</span></button>'
+    el.innerHTML='<div class="mjn-fw"><span class="mjn-tip" data-open>이 화면 질문은 자비아 AI가 도와드려요</span><button type="button" class="mjn-fab jv-i" data-open aria-label="자비아 AI 추천 질문 열기"><img src="/jarvia-ai-icon.svg" alt=""></button></div>'   /* ★ [2026-12-16] 접혀 있을 때 보이는 MJ 버튼 */
+      +'<div class="mjn-b"><div class="mjn-mk jv-i" aria-hidden="true"><img src="/jarvia-ai-icon.svg" alt=""></div>'
+      +'<button type="button" class="mjn-t" data-open aria-label="질문 더 보기"><b><span class="lb">자비아 AI 추천 질문</span>'+(multi?' <em>'+esc(t.label.split(' · ')[0])+' 카드</em>':'')+' ▾</b><span>「'+esc(q.t)+'」</span></button>'
       +(data.detail?'<button type="button" class="mjn-go" data-open>질문 보기 ›</button>'   /* 상세 화면: 바로 묻지 않고 질문 창부터 */
-        :'<button type="button" class="mjn-go" data-ask><span class="gl">'+(conn()?'MyJai로 ':'연결하고 ')+'</span>묻기 ›</button>')+'<button type="button" class="mjn-x" data-x aria-label="닫기">✕</button></div>'
+        :'<button type="button" class="mjn-go" data-ask><span class="gl">'+(conn()?'자비아 AI로 ':'연결하고 ')+'</span>묻기 ›</button>')+'<button type="button" class="mjn-x" data-x aria-label="닫기">✕</button></div>'
       +'<div class="mjn-p"><div class="mjn-gr" data-close aria-hidden="true"></div>'
-      +'<div class="mjn-ph"><div class="mjn-mk" aria-hidden="true">MJ<i>✦</i></div><div class="h"><small>'+(nm?esc(nm)+', ':'')+'눌러서 바로 물어보세요</small><strong>누르면 MyJai가 바로 답을 만들어 드려요</strong></div><button type="button" class="mjn-x" data-close aria-label="접기">✕</button></div>'
+      +'<div class="mjn-ph"><div class="mjn-mk jv-i" aria-hidden="true"><img src="/jarvia-ai-icon.svg" alt=""></div><div class="h"><small>'+(nm?esc(nm)+', ':'')+'눌러서 바로 물어보세요</small><strong>누르면 <span class="jv-badge"><i>✦</i>자비아 AI</span>가 바로 답을 만들어 드려요</strong></div><button type="button" class="mjn-x" data-close aria-label="접기">✕</button></div>'
       +(multi?'<div class="mjn-tabs" role="tablist">'+data.tabs.map(function(x,i){return'<button type="button" role="tab" aria-selected="'+(i===tab)+'" class="mjn-tab'+(i===tab?' on':'')+'" data-tab="'+i+'">'+esc(x.label)+'</button>';}).join('')+'</div>':'')
       +(t.title?'<div class="mjn-tt"><i>“</i><span>'+esc(t.title)+'</span></div>':'')
       +'<div class="mjn-qs">'+t.qs.map(function(x,i){return'<button type="button" class="mjn-q'+(i===qi?' on':'')+'" data-q="'+i+'" aria-pressed="'+(i===qi)+'"><span class="qi" aria-hidden="true">'+esc(x.ic||'💬')+'</span><span class="qt">'+esc(x.t)+(x.d?'<span class="qd">'+esc(x.d)+'</span>':'')+'</span><span class="ck" aria-hidden="true"></span></button>';}).join('')+'</div>'
       +(data.cust?'':'<div class="mjn-nm"><input type="text" data-nm maxlength="20" autocomplete="off" placeholder="고객 이름 (선택)" value="'+esc(cname())+'"><div class="mjn-nh" data-nh>'+nameHint(cname())+'</div></div>')
-      +'<button type="button" class="mjn-pgo" data-ask>'+(conn()?'MyJai로 묻기 ›':'MyJai 연결하고 묻기 ›')+'</button>'
-      +'<div class="mjn-pf"><a href="/myjai.html#conn" target="_blank" rel="noopener">처음이라면 MyJai 연결하기 ›</a><a data-today>오늘 이 화면 안 보기</a></div></div>';
+      +'<button type="button" class="mjn-pgo" data-ask>'+(conn()?'자비아 AI로 묻기 ›':'자비아 AI 연결하고 묻기 ›')+'</button>'
+      +'<div class="mjn-pf"><a href="/myjai.html#conn" target="_blank" rel="noopener">처음이라면 연결하기 ›</a><a data-today>오늘 이 화면 안 보기</a></div></div>';
   }
   /* 화면 아래에 고정된 막대(탭바·하단 버튼·오디오 바 등)가 있으면 그 위로 올리고,
      아래에서 올라온 시트(보내기 창 등)가 열려 있으면 잠시 숨긴다. 전체를 덮는 창(모달 배경·상세 보기)은 그대로 둔다 */

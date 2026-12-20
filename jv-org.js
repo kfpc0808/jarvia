@@ -485,7 +485,7 @@ async function tLog(b) {
   const y = new Date(Date.now() + 9 * 3600e3 - 864e5).toISOString().slice(0, 10); $o("ol-d").value = y;
   $o("ol-run").onclick = async (ev) => {
     busy(ev.target, true, "집계 중…");
-    try { const r = await api({ action: "stats_run", orgId: O.orgId, date: $o("ol-d").value }); const t = (r.totals || {})[O.orgId] || {}; $o("ol-res").textContent = `${r.date}: 가입 ${fmt(t.members)}명 중 접속 ${fmt(t.acc)}명 · 기능 사용 ${fmt(t.act)}명 · 기능 ${fmt(t.fn)}회 · MyJai ${fmt(t.mj)}회`; }
+    try { const r = await api({ action: "stats_run", orgId: O.orgId, date: $o("ol-d").value }); const t = (r.totals || {})[O.orgId] || {}; $o("ol-res").textContent = `${r.date}: 가입 ${fmt(t.members)}명 중 접속 ${fmt(t.acc)}명 · 기능 사용 ${fmt(t.act)}명 · 기능 ${fmt(t.fn)}회 · 자비아 AI ${fmt(t.mj)}회`; }
     catch (e) { O.toast(e.message, "error"); }
     busy(ev.target, false);
   };

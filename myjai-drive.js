@@ -487,7 +487,7 @@
     var ov=$('mjdOv');
     if(!ov){
       ov=document.createElement('div');ov.id='mjdOv';
-      ov.innerHTML='<div class="mjd-top"><b>📂 MyJai 고객 자료실</b><button type="button" class="mjd-x" id="mjdClose">닫기</button></div>'
+      ov.innerHTML='<div class="mjd-top"><b>📂 자비아 AI 고객 자료실</b><button type="button" class="mjd-x" id="mjdClose">닫기</button></div>'
         +'<div class="mjd-body"><div class="mjd-in" id="mjdIn"></div></div>';
       document.body.appendChild(ov);
       $('mjdClose').onclick=close;
@@ -521,13 +521,13 @@
   function renderSoon(){
     var b=shell();
     b.innerHTML='<div class="mjd-card" style="text-align:center;padding:28px 18px"><p style="font-size:34px;margin:0">📁</p>'
-      +'<p class="mjd-h" style="margin-top:8px">MyJai 고객 자료실은 1월 초에 열려요</p>'
+      +'<p class="mjd-h" style="margin-top:8px">자비아 AI 고객 자료실은 1월 초에 열려요</p>'
       +'<p class="mjd-p">그때 고객 등록과 증권·재무자료 올리기를 여기서 하실 수 있어요.<br>지금은 고객입력 화면과 📎 파일 첨부를 그대로 이용해 주세요.</p>'
       +'<button type="button" class="mjd-btn" id="mjdSoonX" style="margin-top:14px">닫기</button></div>';
     $('mjdSoonX').onclick=close;
   }
   function steps(n){
-    var t=['① 구글 연결','② 고객 자료','③ MyJai 쓰기'];
+    var t=['① 구글 연결','② 고객 자료','③ 자비아 AI 쓰기'];
     var nav=!!lsGet('first',0)&&n>=1;   /* 처음 준비가 끝난 뒤에만 눌러서 이동 */
     return '<div class="mjd-steps">'+t.map(function(x,i){var c='mjd-step '+(i<n?'ok':(i===n?'on':''));
       return nav?'<button type="button" class="'+c+' nav" data-mjdstep="'+i+'">'+(i<n?'✓ ':'')+x+' ›</button>':'<div class="'+c+'">'+(i<n?'✓ ':'')+x+'</div>';}).join('')+'</div>';
@@ -539,10 +539,10 @@
     b.innerHTML=steps(0)
       +'<div class="mjd-card"><p class="mjd-h">고객 자료 저장 안내</p>'
       +'<p class="mjd-p">올리시는 파일은 <b>갖고 계신 그대로 회원님 본인의 구글 드라이브</b>(「자비아 고객자료」 폴더)에 저장됩니다. 자비아 서버에는 보관되지 않습니다.</p>'
-      +'<ul class="mjd-ul"><li>MyJai(Claude)가 이 폴더의 자료를 읽고 미팅 준비·보장 분석에 활용합니다.</li>'
+      +'<ul class="mjd-ul"><li>자비아 AI(Claude)가 이 폴더의 자료를 읽고 미팅 준비·보장 분석에 활용합니다.</li>'
       +'<li>고객의 개인정보 수집·AI 활용 동의를 받은 자료만 올려 주세요.</li>'
       +'<li>드라이브에 저장된 자료의 관리 책임은 회원님께 있습니다.</li>'
-      +'<li>엑셀·워드·파워포인트는 MyJai가 잘 읽을 수 있도록 구글 문서 형식으로 함께 저장됩니다.</li></ul>'
+      +'<li>엑셀·워드·파워포인트는 자비아 AI가 잘 읽을 수 있도록 구글 문서 형식으로 함께 저장됩니다.</li></ul>'
       +(LAB?'<p class="mjd-acc" style="margin:0 0 8px;color:#8a6a1f;font-weight:700">🧪 실험실 버전 · 12월 24일 정식 오픈 전이에요. 지금 동의하시면 정식 오픈 뒤에도 그대로 이어서 쓰실 수 있어요.</p>':'')
       +'<label class="mjd-ck"><input type="checkbox" id="mjdAgree">위 내용과 이용약관 제29조의3'+(LAB?'(12월 24일 시행)':'')+'에 동의합니다</label>'
       +'<button type="button" class="mjd-btn gold" id="mjdStart" disabled>동의하고 시작하기</button>'
@@ -581,7 +581,7 @@
   }
   async function firstSync(){
     var b=shell();
-    b.innerHTML=steps(1)+'<div class="mjd-card"><p class="mjd-h" id="mjdPT">등록된 고객을 MyJai용으로 준비하고 있어요</p>'
+    b.innerHTML=steps(1)+'<div class="mjd-card"><p class="mjd-h" id="mjdPT">등록된 고객을 자비아 AI용으로 준비하고 있어요</p>'
       +'<p class="mjd-p" id="mjdPS">잠시만 기다려 주세요. 창을 닫아도 다음에 이어서 진행됩니다.</p>'
       +'<div class="mjd-bar"><i id="mjdPB"></i></div><p class="mjd-acc" id="mjdPN"></p></div>';
     var setP=function(t,a,n,sub){var e=$('mjdPT');if(e&&t)e.textContent=t;var s=$('mjdPS');if(s&&sub)s.textContent=sub;var p=$('mjdPB');if(p)p.style.width=(n?Math.round(a/n*100):0)+'%';var c=$('mjdPN');if(c)c.textContent=n?(a+' / '+n):'';};
@@ -595,7 +595,7 @@
       errN+=c.errs||0;
       var tries=lsGet('firstTry',0)+1;lsSet('firstTry',tries);
       if(!errN||tries>=3)lsSet('first',Date.now());   /* 실패가 남으면 다음에 열 때 이어서(최대 3번) */
-      toast(errN?('대부분 준비됐어요 — '+errN+'건은 다음에 열 때 자동으로 다시 시도해요'):('준비 끝! 고객 '+list.length+'명'+(c.count?(', 첨부 '+c.count+'건'):'')+'이 MyJai에 연결됐어요'));
+      toast(errN?('대부분 준비됐어요 — '+errN+'건은 다음에 열 때 자동으로 다시 시도해요'):('준비 끝! 고객 '+list.length+'명'+(c.count?(', 첨부 '+c.count+'건'):'')+'이 자비아 AI에 연결됐어요'));
       if(errN){S.map=null;lsSet('last',0);}
       renderMain();
     }catch(e){
@@ -609,13 +609,13 @@
   function claudeCard(list){
     var n=exName(list),ex=list&&list.find(function(x){return x&&x.addr;}),dong='';
     if(ex){var m=String(ex.addr).match(/([가-힣0-9]+(동|읍|면))(\s|$)/);if(m)dong=m[1];}
-    var qs=['마이자이, 오늘 미팅 준비해 줘','마이자이, '+n+' 고객 보장 분석해 줘',dong?('마이자이, 오늘 '+dong+' 가는데 그쪽 고객 알려 줘'):'마이자이, 연락한 지 오래된 고객 알려 줘'];
+    var qs=['자비아, 오늘 미팅 준비해 줘','자비아, '+n+' 고객 보장 분석해 줘',dong?('자비아, 오늘 '+dong+' 가는데 그쪽 고객 알려 줘'):'자비아, 연락한 지 오래된 고객 알려 줘'];
     return '<div class="mjd-card" id="mjdClaude" style="border-color:#C9A96E;background:#FFFCF5"><p class="mjd-h">③ 이제 Claude에서 이렇게 말해 보세요</p>'
-      +'<p class="mjd-p">Claude에 MyJai와 구글 드라이브를 연결해 두면, 말 한마디로 고객 정보와 자료를 찾아 드려요.</p>'
+      +'<p class="mjd-p">Claude에 자비아 AI와 구글 드라이브를 연결해 두면, 말 한마디로 고객 정보와 자료를 찾아 드려요.</p>'
       +qs.map(function(q,i){return '<div class="mjd-q"><span>“'+esc(q)+'”</span><button type="button" data-mjdq="'+i+'">복사</button></div>';}).join('')
       +(function(){var ok=false;try{var v=+(localStorage.getItem('myjai_conn_ok')||0);ok=v>0&&Date.now()-v<2592000000;}catch(e){}   /* ★ [2026-12-14] 미연결이면 연결 도우미로 */
         return ok?'<a href="myjai-connect.html" target="_blank" rel="noopener" class="mjd-btn line" style="text-align:center;text-decoration:none;margin-top:12px">메일·일정 연결 보기 ›</a>'
-                 :'<a href="myjai.html#conn" target="_blank" rel="noopener" class="mjd-btn line" style="text-align:center;text-decoration:none;margin-top:12px">⚡ Claude에 MyJai 연결하기 ›</a>';})()+'</div>';
+                 :'<a href="myjai.html#conn" target="_blank" rel="noopener" class="mjd-btn line" style="text-align:center;text-decoration:none;margin-top:12px">⚡ Claude에 자비아 AI 연결하기 ›</a>';})()+'</div>';
   }
   function wireQs(){
     Array.prototype.forEach.call(document.querySelectorAll('#mjdOv [data-mjdq]'),function(bt){
@@ -709,21 +709,21 @@
   /* 자료를 올리면 좋은 점 — 처음엔 펼침, 「알겠어요」 뒤엔 한 줄로 접힘 */
   function callName(){var o=orgInfo()||{},n=String(o.nm||'').trim(),t=String(o.ti||'').trim();return n||t?((n?n+' ':'')+(t||'')).trim()+'님':'회원님';}
   function whyHtml(){
-    if(lsGet('whyOff',false))return '<button type="button" class="mjd-whyline" id="mjdWhyOpen">💡 자료를 올리면 MyJai가 이렇게 일해요 — 좋은 점 보기 ›</button>';
+    if(lsGet('whyOff',false))return '<button type="button" class="mjd-whyline" id="mjdWhyOpen">💡 자료를 올리면 자비아 AI가 이렇게 일해요 — 좋은 점 보기 ›</button>';
     var nm=esc(callName());
-    if(!ui.whyFull)return '<div class="mjd-card mjd-why"><p class="mjd-h">💡 자료를 올려 두면 MyJai가 이렇게 일해요</p>'
-      +'<p class="mjd-p" style="margin-bottom:6px">MyJai가 그 고객을 <b>'+nm+'만큼 아는 비서</b>가 돼요.</p>'
+    if(!ui.whyFull)return '<div class="mjd-card mjd-why"><p class="mjd-h">💡 자료를 올려 두면 자비아 AI가 이렇게 일해요</p>'
+      +'<p class="mjd-p" style="margin-bottom:6px">자비아 AI가 그 고객을 <b>'+nm+'만큼 아는 비서</b>가 돼요.</p>'
       +'<div class="mjd-wmini"><p>📄 <b>증권·약관</b> → 「보장 분석해 줘」 한마디로 1분 분석</p><p>📊 <b>기업 고객</b> → 외감 기업은 DART에서 자동으로, 중소기업은 크레탑으로 재무 분석·제안 포인트</p><p>📝 <b>상담기록·제안서</b> → 다음 미팅 브리핑·보완안 자동</p></div>'
       +'<div class="mjd-row2" style="margin-top:10px"><button type="button" class="mjd-btn line" id="mjdWhyMore">자세히 보기 ›</button><button type="button" class="mjd-btn" id="mjdWhyOk">알겠어요</button></div></div>';
     var it=[['📄','증권·약관 → 보장 분석이 1분','「김민수 고객 보장 분석해 줘」 한마디면 계약별 보장, 겹치는 곳·비어 있는 곳, 갱신 보험료가 오르는 시점까지 정리해 드려요. 약관을 함께 올리면 면책·감액 조건도 조항으로 짚어 드려요.'],
-      ['📊','기업 고객 → 재무 분석과 제안 포인트까지','<b>외부감사 대상 기업</b>이면 자료를 올리지 않아도 MyJai가 DART(전자공시)에서 감사보고서를 직접 찾아 재무·주석까지 분석하고 제안 포인트를 뽑아 드려요. 감사보고서가 없는 중소기업은 크레탑·재무제표를 올려 두면 똑같이 가지급금·이익잉여금·퇴직금 준비 같은 영업 포인트와 첫마디 화법이 나와요.'],
+      ['📊','기업 고객 → 재무 분석과 제안 포인트까지','<b>외부감사 대상 기업</b>이면 자료를 올리지 않아도 자비아 AI가 DART(전자공시)에서 감사보고서를 직접 찾아 재무·주석까지 분석하고 제안 포인트를 뽑아 드려요. 감사보고서가 없는 중소기업은 크레탑·재무제표를 올려 두면 똑같이 가지급금·이익잉여금·퇴직금 준비 같은 영업 포인트와 첫마디 화법이 나와요.'],
       ['📝','상담기록 → 다음 미팅 브리핑 자동','「내일 미팅 준비해 줘」라고 하면 지난 상담 내용, 고객이 걱정하던 점, 이번에 꺼낼 이야기를 한 장으로 정리해 드려요.'],
       ['📑','제안서 → 같은 실수 없이 이어서','지난번에 보낸 제안을 기억하고, 바뀐 제도와 고객 상황에 맞춰 보완안을 만들어 드려요.'],
       ['📲','분석에서 고객 전달까지 한 번에','분석이 끝나면 「이 내용으로 고객에게 보낼 카톡 만들어 줘」 한마디로 고객용 요약 페이지·카톡 카드·제안서까지 이어서 만들어 드려요.']];
-    return '<div class="mjd-card mjd-why"><p class="mjd-h">💡 자료를 올려 두면 MyJai가 이렇게 일해요</p>'
-      +'<p class="mjd-p">고객 자료를 올려 두면 MyJai가 그 고객을 <b>'+nm+'만큼 아는 비서</b>가 됩니다. 자료가 잘 정리돼 있을수록 MyJai의 답이 정확해져요.</p>'
+    return '<div class="mjd-card mjd-why"><p class="mjd-h">💡 자료를 올려 두면 자비아 AI가 이렇게 일해요</p>'
+      +'<p class="mjd-p">고객 자료를 올려 두면 자비아 AI가 그 고객을 <b>'+nm+'만큼 아는 비서</b>가 됩니다. 자료가 잘 정리돼 있을수록 자비아 AI의 답이 정확해져요.</p>'
       +it.map(function(x){return '<div class="mjd-wi"><span class="ic">'+x[0]+'</span><div><b>'+x[1]+'</b><p>'+x[2]+'</p></div></div>';}).join('')
-      +'<div class="mjd-wt"><b>✍️ 이렇게 올리면 더 똑똑해져요</b><ul><li>회사명·자료 이름을 정확히 — MyJai는 파일 이름으로 자료를 찾아요</li><li>사진보다 PDF가 좋아요. 사진이면 흔들림 없이 한 면씩</li><li>주민번호 뒷자리는 가리고 올려 주세요</li></ul></div>'
+      +'<div class="mjd-wt"><b>✍️ 이렇게 올리면 더 똑똑해져요</b><ul><li>회사명·자료 이름을 정확히 — 자비아 AI는 파일 이름으로 자료를 찾아요</li><li>사진보다 PDF가 좋아요. 사진이면 흔들림 없이 한 면씩</li><li>주민번호 뒷자리는 가리고 올려 주세요</li></ul></div>'
       +'<div class="mjd-row2" style="margin-top:12px"><button type="button" class="mjd-btn line" id="mjdWhyLess">간단히 보기</button><button type="button" class="mjd-btn" id="mjdWhyOk">알겠어요</button></div></div>';
   }
   function wireWhy(){
@@ -1013,7 +1013,7 @@
     if($('mjdCsGo')){$('mjdCsGo').onclick=function(){consentOpen(c);};$('mjdCsDl').onclick=function(){consentBlank(c);};}   /* ★ [2026-12-19] */
     var setKind=function(k){ui.kind=k;Array.prototype.forEach.call(document.querySelectorAll('#mjdKinds button'),function(x){x.classList.toggle('on',x.getAttribute('data-k')===k);});
       var o=KIND[k]||{};var w=$('mjdOrgW');if(w)w.style.display=o.org?'':'none';var l=$('mjdOrgL');if(l)l.textContent=o.org?(o.org+' (필수)'):'';var i=$('mjdOrg');if(i)i.placeholder=o.orgPh||'';
-      var hn=$('mjdHint');if(hn)hn.textContent=KHINT[k]?('💡 MyJai가 '+KHINT[k][0]):'';
+      var hn=$('mjdHint');if(hn)hn.textContent=KHINT[k]?('💡 자비아 AI가 '+KHINT[k][0]):'';
       ui.doc='';var dw=$('mjdDocW'),dc=$('mjdDocs');
       if(dw){dw.hidden=!o.docs;dc.innerHTML=(o.docs||[]).map(function(n){return '<button type="button" data-d="'+esc(n)+'">'+esc(n)+'</button>';}).join('');
         Array.prototype.forEach.call(dc.querySelectorAll('button'),function(x){x.onclick=function(){ui.doc=x.getAttribute('data-d');
@@ -1092,7 +1092,7 @@
       }catch(e){if(e&&e.quota){full=true;st.textContent='구글 저장공간이 가득 찼어요';}else st.textContent='잠시 뒤 다시 올려 주세요';st.style.color='#B3261E';}
     }
     S.quotaAt=0;if(full)toast('구글 저장공간이 가득 찼어요. 정리한 뒤 다시 올려 주세요');
-    if(okN&&KHINT[kind]){var ask='마이자이, '+KHINT[kind][1].replace('{c}',clean(c.name,30)).replace('{o}',clean(org,30)||clean(c.company,30)||clean(c.name,30));
+    if(okN&&KHINT[kind]){var ask='자비아, '+KHINT[kind][1].replace('{c}',clean(c.name,30)).replace('{o}',clean(org,30)||clean(c.company,30)||clean(c.name,30));
       var tip=document.createElement('div');tip.className='mjd-wt';tip.style.marginTop='10px';
       tip.innerHTML='<b>✓ 올렸어요. 이제 Claude에서 이렇게 말해 보세요</b><div class="mjd-q"><span>“'+esc(ask)+'”</span><button type="button" data-mjdq="up">복사</button></div>';
       box.appendChild(tip);wireQs();}
@@ -1300,7 +1300,7 @@
     if(!allowed()){
       await waitFor(function(){return window.__ccOwnerView===true&&!!orgInfo();},6000);
       if(soon()){renderSoon();return;}
-      if(!allowed()){toast('MyJai 고객 자료실은 준비 중이에요');return;}
+      if(!allowed()){toast('자비아 AI 고객 자료실은 준비 중이에요');return;}
     }
     shell().innerHTML='<p class="mjd-acc" style="text-align:center;padding:40px 0">불러오는 중…</p>';
     await waitFor(function(){return window.ccStorage&&window.__mpcEnsureCustomers;},10000);
@@ -1317,13 +1317,13 @@
 
   /* 기존 고객입력 화면의 안내 띠 */
   window.mjdBannerHtml=function(){
-    if(soon())return '<div style="background:#F4F7FB;border:1px solid #DDE3EC;border-radius:11px;padding:10px 12px;margin-bottom:10px;font-size:12.5px;line-height:1.6;color:#475569">📁 <b style="color:#15294A">MyJai 고객 자료실</b> — '+SOON_TXT+'이에요. 조금만 기다려 주세요.</div>';
+    if(soon())return '<div style="background:#F4F7FB;border:1px solid #DDE3EC;border-radius:11px;padding:10px 12px;margin-bottom:10px;font-size:12.5px;line-height:1.6;color:#475569">📁 <b style="color:#15294A">자비아 AI 고객 자료실</b> — '+SOON_TXT+'이에요. 조금만 기다려 주세요.</div>';
     if(!allowed())return '';
-    if(isOn())return '<div style="background:#EEF8F1;border:1px solid #9BC9A8;border-radius:11px;padding:10px 12px;margin-bottom:10px;font-size:12.5px;line-height:1.6;color:#1F5133">✅ 여기서 등록해도 MyJai에 자동으로 연결돼요. 증권 등 자료 파일은 <button type="button" onclick="window.mjdOpen()" style="border:0;background:none;padding:0;color:#15294A;font-weight:800;text-decoration:underline;font-size:12.5px;font-family:inherit;cursor:pointer">MyJai 고객 자료실</button>에서 올려 주세요.</div>';
+    if(isOn())return '<div style="background:#EEF8F1;border:1px solid #9BC9A8;border-radius:11px;padding:10px 12px;margin-bottom:10px;font-size:12.5px;line-height:1.6;color:#1F5133">✅ 여기서 등록해도 자비아 AI에 자동으로 연결돼요. 증권 등 자료 파일은 <button type="button" onclick="window.mjdOpen()" style="border:0;background:none;padding:0;color:#15294A;font-weight:800;text-decoration:underline;font-size:12.5px;font-family:inherit;cursor:pointer">자비아 AI 고객 자료실</button>에서 올려 주세요.</div>';
     return '<div style="background:#FFF8E7;border:1.5px solid #E0C36B;border-radius:12px;padding:12px 13px;margin-bottom:10px">'
-      +'<b style="display:block;font-size:13.5px;color:#15294A">🤖 이제 고객 등록은 「MyJai 고객 자료실」에서 하세요</b>'
-      +'<div style="font-size:12.5px;color:#5C6678;line-height:1.6;margin-top:4px">등록한 고객과 자료를 MyJai가 바로 알고, 「마이자이, 김민수 대표 증권 분석해 줘」처럼 말만 하면 찾아 드려요.</div>'
-      +'<button type="button" onclick="window.mjdOpen()" style="margin-top:9px;width:100%;border:0;border-radius:10px;background:#15294A;color:#fff;padding:11px 0;font-size:13.5px;font-weight:800;font-family:inherit;cursor:pointer">MyJai 고객 자료실로 가기 ›</button></div>';
+      +'<b style="display:block;font-size:13.5px;color:#15294A">🤖 이제 고객 등록은 「자비아 AI 고객 자료실」에서 하세요</b>'
+      +'<div style="font-size:12.5px;color:#5C6678;line-height:1.6;margin-top:4px">등록한 고객과 자료를 자비아 AI가 바로 알고, 「자비아, 김민수 대표 증권 분석해 줘」처럼 말만 하면 찾아 드려요.</div>'
+      +'<button type="button" onclick="window.mjdOpen()" style="margin-top:9px;width:100%;border:0;border-radius:10px;background:#15294A;color:#fff;padding:11px 0;font-size:13.5px;font-weight:800;font-family:inherit;cursor:pointer">자비아 AI 고객 자료실로 가기 ›</button></div>';
   };
   /* 고객 상세 「📎 파일 첨부」 — 연결을 켠 회원은 자료실로 */
   window.mjdAttachHook=function(cid){
