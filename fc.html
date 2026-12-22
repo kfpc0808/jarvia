@@ -6344,32 +6344,44 @@ window.ccStorage=(function(){
   /* ── 암호화 열쇠 — 드라이브 숨김저장소(appData) 보관 ──
      ★ 재작성: spaces=appDataFolder 누락으로 열쇠를 못 찾아 세션마다 새 열쇠가 생기던 결함 수정.
        기존에 만들어진 열쇠 전부를 불러와 차례로 복호 시도 → 어느 열쇠로 잠겼든 데이터 복구. */
-  let _keysArr=null;
+  let _keysArr=null,_keysP=null;
+  /* ★ [2026-12-22] 열쇠 불러오기 속도 — 예전 결함으로 열쇠 파일이 여러 개(gildong 22개) 쌓여 있어, 하나씩 차례로 받느라 화면을 열 때마다 약 20초가 걸렸다.
+     ① 12개씩 동시에 받고 실패한 것은 한 번 더 받는다 — 순서는 그대로(만든 순서, ks[0]=가장 오래된 열쇠 → enc 가 잠그는 열쇠는 종전과 같음)
+     ② 같은 화면에서 여러 곳이 동시에 불러도 한 번만 받는다(_keysP)
+     ③ 열쇠 목록을 못 받거나 가장 오래된 열쇠를 못 받으면 새 열쇠를 만들지 않고 오류로 끝낸다(다음 호출 때 다시 받음) — 일시 오류 때 새 열쇠가 생겨 열쇠가 쌓이던 원인 차단
+     ④ pageSize 25→100 — 열쇠가 25개를 넘어도 모두 불러온다 */
   async function vaultKeys(){
     if(_keysArr&&_keysArr.length)return _keysArr;
-    const arr=[];
-    try{
-      const r=await api('/drive/v3/files?q='+encodeURIComponent("name='vault_key.v1' and trashed=false")+'&spaces=appDataFolder&orderBy=createdTime&fields=files(id)&pageSize=25',{});
+    if(_keysP)return _keysP;
+    _keysP=(async()=>{
+      const r=await api('/drive/v3/files?q='+encodeURIComponent("name='vault_key.v1' and trashed=false")+'&spaces=appDataFolder&orderBy=createdTime&fields=files(id)&pageSize=100',{});
       const files=(await r.json()).files||[];
-      for(const f of files){
-        try{
-          const rr=await api('/drive/v3/files/'+f.id+'?alt=media',{});
-          const raw=Uint8Array.from(atob((await rr.json()).k),c=>c.charCodeAt(0));
-          arr.push(await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']));
-        }catch(_e){}
+      const one=async(f)=>{
+        const rr=await api('/drive/v3/files/'+f.id+'?alt=media',{});   /* 통신 오류는 여기서 throw → null(다시 받음) */
+        try{const raw=Uint8Array.from(atob((await rr.json()).k),c=>c.charCodeAt(0));
+          return await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);}
+        catch(_e){return false;}   /* 받았지만 내용이 깨진 열쇠 → false(종전처럼 건너뜀, 다시 받지 않음) */
+      };
+      const got=new Array(files.length).fill(null);
+      const run=async(idxs)=>{let p=0;const w=async()=>{while(p<idxs.length){const i=idxs[p++];try{got[i]=await one(files[i]);}catch(_e){got[i]=null;}}};await Promise.all(Array.from({length:Math.min(12,idxs.length)},w));};
+      await run(files.map((_,i)=>i));
+      const miss=got.map((k,i)=>k===null?i:-1).filter(i=>i>=0);
+      if(miss.length)await run(miss);   /* 실패한 것만 한 번 더 */
+      if(got.some(k=>k===null)&&got.findIndex(k=>k!==false)===got.indexOf(null))throw new Error('vault-key-load');   /* 잠글 때 쓰는 열쇠(깨지지 않은 것 중 가장 오래된 열쇠)를 통신 오류로 못 받으면 다른 열쇠로 잠그게 되므로 쓰지 않고 다음에 다시 받는다. 나머지 실패는 종전처럼 건너뜀 */
+      const arr=got.filter(Boolean);
+      if(!arr.length){ // 진짜 최초(드라이브에 열쇠 파일이 없음) 또는 열쇠가 모두 깨짐 — 새 열쇠 1개 생성(종전과 같음)
+        const raw=crypto.getRandomValues(new Uint8Array(32));
+        const meta={name:'vault_key.v1',parents:['appDataFolder']};
+        const body=JSON.stringify({k:btoa(String.fromCharCode.apply(null,raw))});
+        const bnd='ccb'+Date.now();
+        await api('/upload/drive/v3/files?uploadType=multipart',{method:'POST',
+          headers:{'Content-Type':'multipart/related; boundary='+bnd},
+          body:'--'+bnd+'\r\nContent-Type: application/json\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+bnd+'\r\nContent-Type: application/json\r\n\r\n'+body+'\r\n--'+bnd+'--'});
+        arr.push(await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']));
       }
-    }catch(_e){}
-    if(!arr.length){ // 진짜 최초 — 새 열쇠 1개 생성
-      const raw=crypto.getRandomValues(new Uint8Array(32));
-      const meta={name:'vault_key.v1',parents:['appDataFolder']};
-      const body=JSON.stringify({k:btoa(String.fromCharCode.apply(null,raw))});
-      const bnd='ccb'+Date.now();
-      await api('/upload/drive/v3/files?uploadType=multipart',{method:'POST',
-        headers:{'Content-Type':'multipart/related; boundary='+bnd},
-        body:'--'+bnd+'\r\nContent-Type: application/json\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+bnd+'\r\nContent-Type: application/json\r\n\r\n'+body+'\r\n--'+bnd+'--'});
-      arr.push(await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']));
-    }
-    _keysArr=arr;return arr;
+      _keysArr=arr;return arr;
+    })();
+    try{return await _keysP;}finally{_keysP=null;}
   }
   async function enc(bytes){ // Uint8Array → iv(12)+ct — 항상 첫(가장 오래된) 열쇠로 잠금: 모든 기기 동일
     const ks=await vaultKeys();const iv=crypto.getRandomValues(new Uint8Array(12));
