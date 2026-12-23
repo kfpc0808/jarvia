@@ -479,6 +479,19 @@
     +'#mjdOv .mjd-acc{font-size:12px;color:#6B7280;margin:4px 0 0}'
     +'#mjdOv .mjd-err{font-size:12.5px;color:#B3261E;margin-top:8px;line-height:1.6}'
     +'#mjdBack{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:9690;border:0;border-radius:24px;background:#15294A;color:#fff;padding:12px 20px;font-size:14px;font-weight:800;font-family:inherit;box-shadow:0 6px 20px rgba(0,0,0,.3);cursor:pointer}'
+    /* ★ [2026-12-23] 고객 목록을 따로 구분한 상자 · 처음 열 때 드라이브에서 불러오는 중 표시 */
+    +'#mjdOv .mjd-lcard{border:1.5px solid #15294A;padding:0;overflow:hidden}'
+    +'#mjdOv .mjd-lhead{background:#15294A;color:#fff;display:flex;align-items:center;gap:8px;padding:12px 16px}'
+    +'#mjdOv .mjd-lhead b{font-size:15.5px;font-weight:800;flex:1;min-width:0}'
+    +'#mjdOv .mjd-lhead .n{background:#C9A96E;color:#15294A;border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:800;flex-shrink:0;white-space:nowrap}'
+    +'#mjdOv .mjd-lbody{padding:12px 14px 14px;background:#F8FAFD}'
+    +'#mjdOv .mjd-lbody .mjd-srch{margin:0 0 10px}'
+    +'#mjdOv .mjd-lnote{font-size:12px;color:#6B7280;margin:10px 0 0;text-align:center;line-height:1.6;word-break:keep-all}'
+    +'#mjdOv .mjd-load{text-align:center;padding:26px 10px}'
+    +'#mjdOv .mjd-load .sp{width:30px;height:30px;border:3px solid #DDE3EC;border-top-color:#15294A;border-radius:50%;margin:0 auto 10px;animation:mjdSpin .9s linear infinite}'
+    +'@keyframes mjdSpin{to{transform:rotate(360deg)}}'
+    +'#mjdOv .mjd-load b{display:block;font-size:14px;color:#15294A}'
+    +'#mjdOv .mjd-load small{display:block;font-size:12px;color:#6B7280;margin-top:4px}'
     +'@media(max-width:420px){#mjdOv .mjd-kinds{grid-template-columns:repeat(2,minmax(0,1fr))}#mjdOv .mjd-kinds button:last-child{grid-column:1/-1}#mjdOv .mjd-row2{grid-template-columns:minmax(0,1fr)}}';
   function css(){if($('mjdCss'))return;var s=document.createElement('style');s.id='mjdCss';s.textContent=CSS;document.head.appendChild(s);}
 
@@ -643,7 +656,7 @@
           var e=map[c.id];var m=md(c);
           var sub=[m?(m.slice(0,2)+'.'+m.slice(2)):'',c.job||'',c.company||''].filter(Boolean).join(' · ');
           return '<button type="button" class="mjd-li" data-mjdc="'+esc(c.id)+'"><span class="nm">'+esc(c.name)+'</span><span class="ed" role="button" tabindex="0" data-mjde="'+esc(c.id)+'">✏️ 수정</span><span class="sub">'+esc(sub)+'</span>'+'<span class="go">자료 올리기 ›</span></button>';
-        }).join(''):'<p class="mjd-p" style="text-align:center;padding:18px 0">'+(q?'찾는 고객이 없어요':'아직 등록된 고객이 없어요 — [+ 고객 추가] 또는 엑셀로 명단을 올려 주세요')+'</p>')+'</div>'
+        }).join(''):'<p class="mjd-p" style="text-align:center;padding:18px 0">'+(q?'찾는 고객이 없어요':((ui.pullSt==='error'||ui.pullSt==='disconnected')?'구글 드라이브에서 고객 목록을 받지 못했어요 <button type="button" class="mjd-link" id="mjdRePull" style="color:#15294A;font-weight:700">다시 불러오기</button>':'아직 등록된 고객이 없어요 — 위 [+ 고객 추가] 또는 엑셀로 명단을 올려 주세요'))+'</p>')+'</div>'
       +pager(ui.page,pages);
   }
   function custMs(v){try{if(!v)return 0;if(typeof v==='number')return v;if(v.toMillis)return v.toMillis();if(v.seconds)return v.seconds*1000;var t=Date.parse(v);return isNaN(t)?0:t;}catch(e){return 0;}}
@@ -664,6 +677,7 @@
   }
   function wireList(list,map){
     var redraw=function(top){var w=$('mjdListWrap');if(!w)return;w.innerHTML=listPart(list,map);wireList(list,map);if(top){var sr=$('mjdSrch');if(sr&&sr.scrollIntoView)sr.scrollIntoView({block:'start',behavior:'smooth'});}};
+    var rp=$('mjdRePull');if(rp)rp.onclick=function(){ui.pullTried=false;ui.pullSt='';renderMain();};
     var so=$('mjdSort');if(so)so.onchange=function(){ui.sort=so.value;ui.page=1;redraw();};
     var pe=$('mjdPer');if(pe)pe.onchange=function(){ui.per=+pe.value||20;ui.page=1;redraw();};
     Array.prototype.forEach.call(document.querySelectorAll('#mjdOv [data-pg]'),function(bt){bt.onclick=function(){if(bt.disabled)return;ui.page=+bt.getAttribute('data-pg')||1;redraw(true);};});
@@ -673,23 +687,30 @@
   async function renderMain(){
     var b=shell();var list=customersNow();
     if(!list.length)list=await ensureCustomers();
+    /* ★ [2026-12-23] 이 브라우저에 고객이 없으면(다른 브라우저·휴대폰에서 처음 열 때) 드라이브 백업에서 바로 받아 온다.
+       종전에는 0명으로 그리고 끝나, 다른 화면을 열어야 목록이 채워졌다. fc.html 의 「고객 목록 불러오기」(__mpcPullNow)를 그대로 쓴다. 한 번 열 때 한 번만. */
+    if(!list.length&&!ui.pullTried&&window.__mpcPullNow){
+      ui.pullTried=true;ui.pulling=true;
+      window.__mpcPullNow(function(st){ui.pulling=false;ui.pullSt=st||'';if(ui.open&&!ui.cid&&$('mjdListWrap'))renderMain();});
+    }
+    var pulling=!list.length&&!!ui.pulling;   /* 받는 중에 다른 이유로 다시 그려도 「불러오는 중」을 유지 */
     var map=S.map||lsGet('map',{})||{};
+    var lastTxt=S.busy?'반영 중…':('마지막 반영 '+(lsGet('last',0)?new Date(lsGet('last',0)).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'-'));
     b.innerHTML=steps(list.length?2:1)
       +'<div id="mjdWhy">'+whyHtml()+'</div>'
       +'<div class="mjd-card">'+tabs('up')+'<p class="mjd-h">② 고객 자료 올리기</p>'
-      +'<div class="mjd-guide"><b>자료 올리기</b> ① 고객 고르기 <i>›</i> ② 자료 종류 고르기 <i>›</i> ③ 파일 올리기</div>'
+      +'<div class="mjd-guide"><b>자료 올리기</b> ① 아래 목록에서 고객 고르기 <i>›</i> ② 자료 종류 고르기 <i>›</i> ③ 파일 올리기</div>'
       +'<div class="mjd-row2 mjd-sm" style="margin-top:12px"><button type="button" class="mjd-btn line" id="mjdAddT">+ 고객 추가</button><button type="button" class="mjd-btn" id="mjdXlsT">📊 엑셀로 명단 올리기</button></div>'   /* ★ [2026-12-12] 고객이 많으면 아래 버튼이 안 보여 목록 위에도 둔다 */
-      +'<input class="mjd-srch" id="mjdSrch" type="search" placeholder="자료를 올릴 고객 찾기 (이름·회사·전화번호)" value="'+esc(ui.q)+'">'
-      +'<div id="mjdListWrap">'+listPart(list,map)+'</div>'
-      +'<p class="mjd-acc" style="margin:12px 0 0">찾는 고객이 없나요? 새 고객은 [+ 고객 추가], 여러 명은 엑셀로 명단을 올리면 고객관리·고객 지도에도 함께 반영돼요.</p>'
-      +'<div class="mjd-row2 mjd-sm" style="margin-top:8px"><button type="button" class="mjd-btn line" id="mjdAdd">+ 고객 추가</button><button type="button" class="mjd-btn line" id="mjdXls">📊 엑셀로 명단 올리기</button></div>'
-      +'<p class="mjd-acc" style="margin-top:10px">전체 '+list.length+'명 · '+(S.busy?'반영 중…':('마지막 반영 '+(lsGet('last',0)?new Date(lsGet('last',0)).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'-')))+'</p></div>'
+      +'</div>'
+      /* ★ [2026-12-23] 고객 목록은 따로 구분한 상자로 — 찾기 칸도 목록 안에. 아래쪽 중복 버튼(고객 추가·엑셀) 삭제 */
+      +'<div class="mjd-card mjd-lcard"><div class="mjd-lhead"><b>📋 내 고객 목록</b><span class="n">'+(pulling?'불러오는 중':(list.length+'명'))+'</span></div><div class="mjd-lbody">'
+      +'<input class="mjd-srch" id="mjdSrch" type="search" placeholder="고객 찾기 (이름·회사·전화번호)" value="'+esc(ui.q)+'"'+(pulling?' disabled':'')+'>'
+      +'<div id="mjdListWrap">'+(pulling?'<div class="mjd-load"><div class="sp"></div><b>구글 드라이브에서 고객 목록을 불러오는 중…</b><small>이 브라우저에서 처음 열 때 한 번만 받아요 · 보통 몇 초면 끝나요</small></div>':listPart(list,map))+'</div>'
+      +'<p class="mjd-lnote">찾는 고객이 없으면 위 [+ 고객 추가] 또는 엑셀로 명단을 올려 주세요 · '+lastTxt+'</p></div></div>'
       +(list.length?claudeCard(list):'')
       +'<p class="mjd-acc" id="mjdAcc">'+(S.email?('연결된 구글 계정: '+esc(S.email)+' — Claude에도 같은 계정으로 드라이브를 연결해 주세요'):'')+'</p>'
       +'<div id="mjdQuota">'+quotaHtml(S.quota)+'</div>'
       +'<p style="text-align:center;margin:8px 0 0"><button type="button" class="mjd-link" id="mjdRoot">내 드라이브에서 「자비아 고객자료」 열기</button> · <button type="button" class="mjd-link" id="mjdOff">드라이브 자동 정리 끄기</button></p>';
-    $('mjdAdd').onclick=openAddSheet;
-    $('mjdXls').onclick=openExcel;
     $('mjdAddT').onclick=openAddSheet;$('mjdXlsT').onclick=openExcel;
     wireWhy();
     wireTabs();
@@ -1296,7 +1317,7 @@
 
   /* ───────── 열기 ───────── */
   async function mjdOpen(opt){
-    opt=opt||{};
+    opt=opt||{};ui.pullTried=false;ui.pullSt='';   /* ★ [2026-12-23] 열 때마다 드라이브 불러오기 1회 허용 */
     if(!allowed()){
       await waitFor(function(){return window.__ccOwnerView===true&&!!orgInfo();},6000);
       if(soon()){renderSoon();return;}
