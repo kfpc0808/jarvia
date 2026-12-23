@@ -71,7 +71,14 @@ button { cursor: pointer; }
 .row { display: grid; grid-template-columns: 58px 1fr 130px 96px 64px; gap: 10px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); cursor: pointer; min-width: 0; }
 .row:last-child { border-bottom: 0; }
 .row:hover { background: #f8fafc; }
-.row.head { background: #f3f5f9; cursor: default; font-size: 12.5px; font-weight: 800; color: var(--mu); padding: 9px 14px; }
+.row.head { background: #f3f5f9; cursor: default; font-size: 12.5px; font-weight: 800; color: var(--mu); padding: 4px 14px; }
+/* ★ [2026-12-23] 목록 머리글 누르면 정렬 — 한 번 더 누르면 반대로 */
+.row.head .sh { border: 0; background: none; padding: 0; margin: 0; min-height: 36px; font: inherit; color: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.row.head .sh:hover, .row.head .sh.on { color: var(--navy); }
+.row.head .sh i { font-style: normal; font-size: 10px; opacity: .35; }
+.row.head .sh.on i { opacity: 1; color: var(--amber-d); }
+.meta-line b { color: var(--navy); }
+.swipe { display: none; }
 .row .t { font-weight: 700; color: var(--navy); font-size: 14.5px; min-width: 0; }
 .row .t small { display: block; font-weight: 500; color: var(--mu); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row .c, .row .d, .row .n { font-size: 13px; color: #4b5563; }
@@ -160,9 +167,11 @@ body.lock { overflow: hidden; }
 @media (max-width: 720px) {
   .grid, .hist { grid-template-columns: 1fr; }
   .tools .sel { flex: 1 1 auto; }
-  .row { grid-template-columns: 44px 1fr 56px; }
-  .row .c, .row .d { display: none; }
-  .row.head .c, .row.head .d { display: none; }
+  /* ★ [2026-12-23] 폰에서도 분야·공개일까지 모두 — 목록을 옆으로 밀어 봄 */
+  .list { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .row { grid-template-columns: 40px minmax(190px, 1fr) 112px 82px 40px; gap: 8px; min-width: 540px; padding: 12px; }
+  .row.head { padding: 4px 12px; }
+  .swipe { display: block; margin: 4px 2px 0; font-size: 12px; color: var(--mu); }
   .top h1 small { display: none; }
 }
 </style>
@@ -192,7 +201,9 @@ body.lock { overflow: hidden; }
   var FB_CFG = { apiKey: 'AIzaSyBD9p-bf162RiiD1Y3BsY-NvbYjpOSrzmg', authDomain: 'jarvia-platform.firebaseapp.com', projectId: 'jarvia-platform', storageBucket: 'jarvia-platform.firebasestorage.app', messagingSenderId: '388025068900', appId: '1:388025068900:web:09ba8e12e9e9e2ec49de71' };
   var CUST_BASE = 'https://mypb.kr/topic.html?k=';
   var LS = { view: 'tt.view', sort: 'tt.sort', pend: 'tt.pending' };
-  var SORTS = [['new', '최신 공개순'], ['old', '오래된 순'], ['no', '번호순'], ['cat', '분야순'], ['sent', '많이 보낸 순']];
+  var SORTS = [['new', '최신 공개순'], ['old', '오래된 순'], ['no', '번호순'], ['noDesc', '번호 역순'], ['title', '주제 가나다순'], ['titleDesc', '주제 가나다 역순'], ['cat', '분야순'], ['catDesc', '분야 역순'], ['sent', '많이 보낸 순'], ['sentAsc', '적게 보낸 순']];
+  /* ★ [2026-12-23] 목록 머리글 정렬 — [처음 누를 때, 한 번 더 누를 때] */
+  var HEAD_SORT = { no: ['no', 'noDesc'], title: ['title', 'titleDesc'], cat: ['cat', 'catDesc'], date: ['new', 'old'], sent: ['sent', 'sentAsc'] };
   var S = { edit: null, tab: 'topics', token: null, me: {}, topics: [], hist: null, cat: '', qq: '', hq: '', hf: '', view: lsGet(LS.view) === 'list' ? 'list' : 'card', sort: lsGet(LS.sort) || 'new', cur: null, send: null };
   var main = document.getElementById('main');
 
@@ -247,7 +258,12 @@ body.lock { overflow: hidden; }
       old: function (x, y) { return x.pubDate > y.pubDate ? 1 : x.pubDate < y.pubDate ? -1 : x.no - y.no; },
       no: function (x, y) { return x.no - y.no; },
       cat: function (x, y) { return x.cat === y.cat ? (x.pubDate < y.pubDate ? 1 : -1) : (x.cat > y.cat ? 1 : -1); },
-      sent: function (x, y) { return (y.sent - x.sent) || (x.pubDate < y.pubDate ? 1 : -1); }
+      sent: function (x, y) { return (y.sent - x.sent) || (x.pubDate < y.pubDate ? 1 : -1); },
+      noDesc: function (x, y) { return y.no - x.no; },
+      title: function (x, y) { return String(x.title || '').localeCompare(String(y.title || ''), 'ko'); },
+      titleDesc: function (x, y) { return String(y.title || '').localeCompare(String(x.title || ''), 'ko'); },
+      catDesc: function (x, y) { return x.cat === y.cat ? (x.pubDate < y.pubDate ? 1 : -1) : (x.cat < y.cat ? 1 : -1); },
+      sentAsc: function (x, y) { return (x.sent - y.sent) || (x.pubDate < y.pubDate ? 1 : -1); }
     };
     return a.sort(by[S.sort] || by['new']);
   }
@@ -259,13 +275,27 @@ body.lock { overflow: hidden; }
       '';
     return h + '<div id="vbody">' + vTopicsBody() + '</div>';
   }
+  /* ★ [2026-12-23] 다음 공개일 안내 — 매주 월·목 (오늘이 공개일인데 아직 안 올라왔으면 「오늘」) */
+  function nextPub() {
+    var W = ['일', '월', '화', '수', '목', '금', '토'], td = today(), has = S.topics.some(function (t) { return t.pubDate === td; });
+    for (var i = 0; i < 8; i++) {
+      var d = new Date(Date.parse(td) + i * 86400000), w = d.getUTCDay();
+      if ((w === 1 || w === 4) && !(i === 0 && has)) return '매주 <b>월·목요일</b>에 새 주제가 올라옵니다 · 다음 공개 <b>' + (i === 0 ? '오늘' : (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일') + '(' + W[w] + ')</b>';
+    }
+    return '매주 <b>월·목요일</b>에 새 주제가 올라옵니다';
+  }
+  /* 목록 머리글 정렬 버튼 */
+  function sh(k, label) {
+    var p = HEAD_SORT[k], on = p.indexOf(S.sort), dn = (k === 'date' || k === 'sent') ? on === 0 : on === 1;   /* ▼ = 큰 것·최근 것부터 */
+    return '<button type="button" class="sh' + (on >= 0 ? ' on' : '') + '" data-sorth="' + k + '" aria-label="' + label + ' 기준 정렬">' + label + '<i aria-hidden="true">' + (on < 0 ? '↕' : dn ? '▼' : '▲') + '</i></button>';
+  }
   function vTopicsBody() {
     var list = filtered();
-    var h = '<div class="meta-line">매주 월·목 새 주제가 올라옵니다 · ' + list.length + '개</div>';
+    var h = '<div class="meta-line">' + nextPub() + ' · ' + list.length + '개</div>';
     if (!S.topics.length) return h + '<div class="empty"><b>아직 공개된 주제가 없습니다</b>첫 주제가 공개되면 여기에 보입니다.</div>';
     if (!list.length) return h + '<div class="empty"><b>찾는 주제가 없습니다</b>검색어나 분야를 바꿔 보세요.</div>';
     if (S.view === 'list') {
-      h += '<div class="list" role="list"><div class="row head"><span>No.</span><span>주제</span><span class="c">분야</span><span class="d">공개일</span><span class="n">보냄</span></div>' + list.map(function (t) {
+      h += '<div class="swipe">← 옆으로 밀면 분야·공개일이 보입니다 · 머리글을 누르면 정렬됩니다</div><div class="list" role="list"><div class="row head"><span>' + sh('no', 'No.') + '</span><span>' + sh('title', '주제') + '</span><span class="c">' + sh('cat', '분야') + '</span><span class="d">' + sh('date', '공개일') + '</span><span class="n">' + sh('sent', '보냄') + '</span></div>' + list.map(function (t) {
         return '<div class="row" role="listitem" tabindex="0" data-open="' + esc(t.tid) + '"><span><span class="bd no">' + (t.no > 0 ? t.no : '시범') + '</span></span><span class="t">' + esc(t.title) + (isNew(t.pubDate) ? ' <span class="bd new">NEW</span>' : '') + '<small>' + esc(t.hook) + '</small></span><span class="c">' + esc(t.cat) + '</span><span class="d">' + dot(t.pubDate) + '</span><span class="n">' + (t.sent || 0) + '</span></div>';
       }).join('') + '</div>';
     } else {
@@ -467,6 +497,7 @@ body.lock { overflow: hidden; }
   document.addEventListener('click', function (e) {
     var t = e.target;
     var tab = t.closest('.tabs button'); if (tab) { S.tab = tab.getAttribute('data-tab'); render(); if (S.tab === 'hist') loadHist(true); return; }
+    var shb = t.closest('[data-sorth]'); if (shb) { var hp = HEAD_SORT[shb.getAttribute('data-sorth')]; S.sort = hp[0] === S.sort ? hp[1] : hp[0]; lsSet(LS.sort, S.sort); render(); return; }   /* ★ [2026-12-23] 머리글 정렬 */
     var op = t.closest('[data-open]'); if (op) { openTopic(op.getAttribute('data-open')); return; }
     var vb = t.closest('[data-view]'); if (vb) { S.view = vb.getAttribute('data-view'); lsSet(LS.view, S.view); render(); return; }
     var cb = t.closest('[data-cat]'); if (cb) { S.cat = cb.getAttribute('data-cat'); render(); return; }
