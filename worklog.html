@@ -4463,7 +4463,22 @@ window.wlPremLive=el=>{const n=num(el.value);el.value=n==null?'':comma(n);};   /
 let _wlMcIdx=null, _wlMcState='idle', _wlMcNote='', _wlMcKeys=null, _wlMcTok=null, _wlMcTokAt=0, _wlMcAt=0, _wlMcBusy=false;
 function _wlMcMtKey(){ return 'wl_mc_mt:'+(_loginId||''); }
 
+/* ★ [2026-12-23] 회사 드라이브 — 단체(엑셀 등) 구성원은 회사 드라이브 본인 폴더의 평문 내고객.json 을 서버(orgDrive)를 거쳐 읽는다.
+   판단 결과는 고객입력(fc.html)·메인(index.html)과 같은 칸(jv_orgdrv_fc:아이디)에 함께 보관. 이 화면은 읽기만 하므로 판단을 못 하면 종전 방식 */
+const WL_ORGTOK='JV_ORG_DRIVE';
+async function _wlOrgDrv(){
+  const K='jv_orgdrv_fc:'+_loginId;let c=null;try{c=JSON.parse(localStorage.getItem(K)||'null');}catch(_e){}
+  if(c&&c.member===false&&Date.now()-(c.at||0)<6*3600e3)return c;
+  let o=null;
+  try{const d=((await httpsCallable(fns,'orgDrive')({action:'me'}))||{}).data||{};
+    if(d.success)o={member:true,on:true,fid:d.folderId||''};else if(d.driveOff)o={member:true,on:false,broken:!!d.broken,msg:d.error||''};else if(d.notMember||d.needLogin)o={member:false};}
+  catch(_e){}
+  if(!o)return c||{member:false,at:0};
+  o.at=Date.now();try{localStorage.setItem(K,JSON.stringify(o));}catch(_e){}
+  return o;
+}
 async function _wlMcToken(){
+  {const og=await _wlOrgDrv();if(og.member){if(og.on)return WL_ORGTOK;throw new Error('org-drive-off');}}   /* ★ [2026-12-23] 회사 드라이브 구성원 */
   if(_wlMcTok&&(Date.now()-_wlMcTokAt)<50*60000)return _wlMcTok;
   let pin='';try{pin=localStorage.getItem('cc_pin_fc:'+_loginId)||'';}catch(_e){}
   const tk=await httpsCallable(fns,'gdAccessToken')({slug:'fc:'+_loginId,pin:pin});
@@ -4481,13 +4496,19 @@ async function wlMcSync(force){
   _wlMcBusy=true;_wlMcState='load';_wlMcNote='';wlMcPaint();
   try{
     const T=await _wlMcToken();
-    const gapi=async pth=>{const r=await fetch('https://www.googleapis.com'+pth,{headers:{Authorization:'Bearer '+T}});if(!r.ok)throw new Error('drive-'+r.status);return r;};
-    const fr=await(await gapi('/drive/v3/files?q='+encodeURIComponent("name='내고객.safe' and trashed=false")+'&fields=files(id,modifiedTime)&orderBy=modifiedTime desc&pageSize=1')).json();
+    const ORG=T===WL_ORGTOK;   /* ★ [2026-12-23] 회사 드라이브 — 서버를 거쳐 본인 폴더만 읽음 · 평문 */
+    const gapi=ORG?async pth=>{const u=new URL('https://www.googleapis.com'+pth);const q={};u.searchParams.forEach((v,k)=>{q[k]=v;});
+      const d=((await httpsCallable(fns,'orgDrive')({action:'api',method:'GET',path:u.pathname,query:q}))||{}).data||{};
+      if(!d.success)throw new Error(d.driveOff?'org-drive-off':'drive-org');
+      const r=d.res||{};if(r.status>=400)throw new Error('drive-'+r.status);
+      return r.b64!=null?new Response(Uint8Array.from(atob(r.b64),ch=>ch.charCodeAt(0))):new Response(JSON.stringify(r.json||{}));}
+    :async pth=>{const r=await fetch('https://www.googleapis.com'+pth,{headers:{Authorization:'Bearer '+T}});if(!r.ok)throw new Error('drive-'+r.status);return r;};
+    const fr=await(await gapi('/drive/v3/files?q='+encodeURIComponent("name='"+(ORG?'내고객.json':'내고객.safe')+"' and trashed=false")+'&fields=files(id,modifiedTime)&orderBy=modifiedTime desc&pageSize=1')).json();
     const ff=(fr.files||[])[0];
     if(!ff){_wlMcState='nofile';_wlMcNote='드라이브에 고객 백업이 아직 없습니다';_wlMcBusy=false;wlMcPaint();return false;}
     let lastMt='';try{lastMt=localStorage.getItem(_wlMcMtKey())||'';}catch(_e){}
     if(!force&&_wlMcIdx&&ff.modifiedTime===lastMt){_wlMcState='ok';_wlMcAt=Date.now();_wlMcBusy=false;wlMcPaint();return false;}
-    if(!_wlMcKeys||!_wlMcKeys.length){
+    if(!ORG&&(!_wlMcKeys||!_wlMcKeys.length)){   /* 회사 드라이브는 평문 — 열쇠 없음 */
       const kr=await(await gapi('/drive/v3/files?q='+encodeURIComponent("name='vault_key.v1' and trashed=false")+'&spaces=appDataFolder&orderBy=createdTime&fields=files(id)&pageSize=25')).json();
       const keys=[];
       for(const f of (kr.files||[])){try{const kd=await(await gapi('/drive/v3/files/'+f.id+'?alt=media')).json();const raw=Uint8Array.from(atob(kd.k),ch=>ch.charCodeAt(0));keys.push(await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']));}catch(_e){}}
@@ -4495,8 +4516,8 @@ async function wlMcSync(force){
       _wlMcKeys=keys;
     }
     const bytes=new Uint8Array(await(await gapi('/drive/v3/files/'+ff.id+'?alt=media')).arrayBuffer());
-    let plain=null;const iv=bytes.slice(0,12),ct=bytes.slice(12);
-    for(const k of _wlMcKeys){try{plain=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:iv},k,ct));break;}catch(_e){}}
+    let plain=ORG?bytes:null;const iv=bytes.slice(0,12),ct=bytes.slice(12);
+    if(!ORG)for(const k of _wlMcKeys){try{plain=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:iv},k,ct));break;}catch(_e){}}
     if(!plain)throw new Error('decrypt');
     const obj=JSON.parse(new TextDecoder().decode(plain));
     const list=(obj&&obj.customers)||[];
@@ -4509,7 +4530,7 @@ async function wlMcSync(force){
     return true;
   }catch(e){
     _wlMcIdx=null;_wlMcState='fail';
-    _wlMcNote=(String((e&&e.message)||'')==='no-token')?'드라이브가 연결되어 있지 않습니다':'드라이브 확인에 실패했습니다';
+    _wlMcNote=(String((e&&e.message)||'')==='org-drive-off')?'회사 드라이브가 아직 연결되지 않았습니다':(String((e&&e.message)||'')==='no-token')?'드라이브가 연결되어 있지 않습니다':'드라이브 확인에 실패했습니다';
     _wlMcBusy=false;wlMcPaint();
     return false;
   }

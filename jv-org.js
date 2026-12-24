@@ -9,8 +9,13 @@ const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":
 const fmt = (n) => Number(n || 0).toLocaleString("ko-KR");
 const fd = (s) => (s ? String(s).slice(0, 16).replace("T", " ") : "-");
 const RK = { company: "회사 전체관리자" };
-const ACT = { org_create: "단체 생성", org_update: "정보 수정", titles_save: "직함 목록 저장", roster_commit: "명단 확정", admin_create: "계정 발급", admin_reset: "비밀번호 재발급", admin_status: "계정 상태 변경", admin_rename: "발급 이름 수정", leader_set: "리더 자리 지정", stats_run: "이용 집계 실행", pw_change: "비밀번호 변경(회사)", admin_profile: "관리자 정보 등록·휴대폰 인증", consent_company_terms: "운영 규정 동의", consent_privacy_ack: "열람 책임 확인" };
+const ACT = { demo_until: "체험 기간 변경", demo_end: "체험 끝내기", demo_account: "체험 계정 변경", drive_connect: "회사 드라이브 연결", drive_disconnect: "회사 드라이브 연결 끊기", org_create: "단체 생성", org_update: "정보 수정", titles_save: "직함 목록 저장", roster_commit: "명단 확정", admin_create: "계정 발급", admin_reset: "비밀번호 재발급", admin_status: "계정 상태 변경", admin_rename: "발급 이름 수정", leader_set: "리더 자리 지정", stats_run: "이용 집계 실행", pw_change: "비밀번호 변경(회사)", admin_profile: "관리자 정보 등록·휴대폰 인증", consent_company_terms: "운영 규정 동의", consent_privacy_ack: "열람 책임 확인" };
 const ACC = { view_member: "구성원 상세", report_member: "활용 리포트", hq_open: "본사 단체 열기", hq_open_leaders: "본사 리더스 열람" };
+/* ★ [2026-12-23] 체험용 단체 — 엑셀용과 영업용(다른 회사에 보여 주는 것) */
+const DEMOS = [
+  { id: "hklife-demo", name: "본사 시연용 체험 단체 · 한국생명 (hklife-demo)", leader: "서울본부장", desc: "우리가 직접 보여 줄 때 쓰는 것(기간 제한 없음) · 업체에 줄 때는 위 「업체에 체험판 보내기」를 씁니다 · 회사·조직·이름·이용·실적 모두 가상 · 실제 회원 장부와 섞이지 않음" },
+  { id: "excel-demo", name: "엑셀용 체험 단체 (excel-demo)", leader: "Win본부장", desc: "엑셀 관리자에게만 보여 주는 것(조직·인원 구조가 실제 — 다른 회사에 보여 주지 않음) · 런칭 직전에 지움" },
+];
 const $o = (id) => document.getElementById(id);
 
 async function api(data) {
@@ -23,6 +28,7 @@ function busy(btn, on, txt) { if (!btn) return; if (on) { btn.dataset.t = btn.te
 export async function mountOrg(o) {
   O.root = o.root; O.toast = o.toast || ((m) => alert(m));
   O.call = (data) => o.httpsCallable(o.functions, "orgAdmin", { timeout: 300000 })(data);
+  O.drive = (data) => o.httpsCallable(o.functions, "orgDrive", { timeout: 60000 })(data);   /* ★ [2026-12-23] 회사 드라이브 상태 */
   if (!O.ready) { O.ready = true; injectCss(); }
   O.view = "list"; await renderList();
 }
@@ -32,28 +38,87 @@ async function renderList() {
   O.root.innerHTML = `<div id="org-app"><div class="og-h"><h2>🏢 단체가입회사</h2><button class="og-btn" id="og-new">+ 새 단체 등록</button></div>
   <p class="og-lead">회사 단위로 자비아를 쓰는 단체(B2B)를 등록하고 조직표·명단·단체 관리자 계정을 관리합니다. 명단은 <b>사번·소속·직급·직책만</b> 저장합니다. 이름은 가입 때 본인 확인용 지문으로만 바꿔 두고 이름 자체는 저장하지 않습니다.</p>
   <div id="og-list" class="og-empty">불러오는 중…</div>
-  <div class="og-box" style="margin-top:16px"><b>체험용 단체 (excel-demo)</b> <span class="og-meta">엑셀 조직·인원 구조 그대로 · 이름·사번·이용·실적은 가상 · 실제 회원 장부와 섞이지 않음 · 런칭 직전에 지움</span>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="og-btn" id="og-demo-b">체험 자료 만들기 · 다시 만들기</button><button class="og-btn sec" id="og-demo-w">체험 자료 전부 지우기</button></div>
-    <div id="og-demo-r" class="og-meta" style="margin-top:10px;line-height:1.8"></div></div></div>`;
+  <div class="og-box" style="margin-top:16px" id="og-dc"><b>업체에 체험판 보내기 · 한국생명</b> <span class="og-meta">업체마다 따로 만들어 서로의 내용이 보이지 않습니다 · 기간이 지나면 저절로 닫힙니다</span>
+    <div class="og-grid" style="margin-top:10px"><label>업체 이름 *<input id="dc-co" maxlength="40" placeholder="예) ○○금융서비스"><small>본사만 봅니다. 체험 화면에는 나오지 않습니다.</small></label><label>받는 분<input id="dc-ps" maxlength="30" placeholder="예) 영업지원팀 김부장"></label>
+     <label>끝나는 날 *<input id="dc-un" type="date"><span class="og-row" style="gap:6px">${[7, 14, 30].map((n) => `<button type="button" class="og-btn sec sm" data-dq="${n}">${n}일</button>`).join("")}</span></label></div>
+    <div class="og-grid" style="margin-top:12px">${accForm("dc", "비우면 자동으로 만듭니다")}</div>
+    <div class="og-meta">여기서 정한 비밀번호는 다시 안내할 수 있게 본사 화면에 그대로 보입니다. 평소 쓰는 비밀번호는 넣지 마세요.</div>
+    <div class="og-act"><button class="og-btn" id="dc-go">체험판 만들기</button></div><div id="dc-r"></div><div id="dc-l" class="og-meta">불러오는 중…</div></div>
+  ${DEMOS.map((d) => `<div class="og-box" style="margin-top:16px"><b>${d.name}</b> <span class="og-meta">${d.desc}</span>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="og-btn" data-db="${d.id}">체험 자료 만들기 · 다시 만들기</button><button class="og-btn sec" data-dw="${d.id}">체험 자료 전부 지우기</button></div>
+    <div id="og-dr-${d.id}" class="og-meta" style="margin-top:10px;line-height:1.8"></div></div>`).join("")}</div>`;
   $o("og-new").onclick = () => openNew();
-  $o("og-demo-b").onclick = async (e) => {
-    if (!confirm("체험용 단체(excel-demo)를 새로 만듭니다. 이미 있으면 가상 자료를 오늘 기준으로 다시 만들며, 체험 계정 비밀번호는 그대로 유지됩니다. 진행할까요?")) return;
+  O.root.querySelectorAll("[data-db]").forEach((x) => (x.onclick = async (e) => {
+    const id = x.dataset.db, D = DEMOS.find((d) => d.id === id), out = $o("og-dr-" + id);
+    if (!confirm(`${D.name}를 새로 만듭니다. 이미 있으면 가상 자료를 오늘 기준으로 다시 만들며, 체험 계정 비밀번호는 그대로 유지됩니다. 진행할까요?`)) return;
     busy(e.target, true, "만드는 중… (1~2분)");
-    try { const r = await api({ action: "demo_build" }); const url = location.origin + r.url;
-      $o("og-demo-r").innerHTML = `✓ 가상 구성원 ${fmt(r.people)}명(가입 ${fmt(r.joined)}명) · 조직 ${fmt(r.units)}개 · 이용 ${fmt(r.days)}일 · 실적 ${r.months[0]} ~ ${r.months[r.months.length - 1]}<br>
-        주소: <a href="${esc(url)}" target="_blank">${esc(url)}</a><br>${r.accounts.map((a) => `<b>${a.role === "company" ? "회사 전체관리자" : "리더(Win본부장)"}</b> 아이디 <b>${esc(a.loginId)}</b> · 비밀번호 <b>${esc(a.password)}</b>`).join("<br>")}
+    try { const r = await api({ action: "demo_build", demoId: id }); const url = location.origin + r.url;
+      out.innerHTML = `✓ 가상 구성원 ${fmt(r.people)}명(가입 ${fmt(r.joined)}명) · 조직 ${fmt(r.units)}개 · 이용 ${fmt(r.days)}일 · 실적 ${r.months[0]} ~ ${r.months[r.months.length - 1]}<br>
+        주소: <a href="${esc(url)}" target="_blank">${esc(url)}</a><br>${r.accounts.map((a) => `<b>${a.role === "company" ? "회사 전체관리자" : `리더(${D.leader})`}</b> 아이디 <b>${esc(a.loginId)}</b> · 비밀번호 <b>${esc(a.password)}</b>`).join("<br>")}
         <br><span class="og-meta">※ 이 주소·계정은 단체 상세 「기본 정보」의 「체험 접속 정보」에서 언제든 다시 볼 수 있습니다.</span>`;
       O.toast("체험 단체를 만들었습니다."); await refreshListOnly(); }
-    catch (err) { $o("og-demo-r").textContent = "만들지 못했습니다: " + err.message; } finally { busy(e.target, false); }
-  };
-  $o("og-demo-w").onclick = async (e) => {
-    if (!confirm("체험용 단체(excel-demo)의 가상 자료와 체험 계정을 모두 지웁니다. 되돌릴 수 없습니다. 진행할까요?")) return;
+    catch (err) { out.textContent = "만들지 못했습니다: " + err.message; } finally { busy(e.target, false); }
+  }));
+  O.root.querySelectorAll("[data-dw]").forEach((x) => (x.onclick = async (e) => {
+    const id = x.dataset.dw, D = DEMOS.find((d) => d.id === id), out = $o("og-dr-" + id);
+    if (!confirm(`${D.name}의 가상 자료와 체험 계정을 모두 지웁니다. 되돌릴 수 없습니다. 진행할까요?`)) return;
     busy(e.target, true, "지우는 중…");
-    try { const r = await api({ action: "demo_wipe" }); $o("og-demo-r").textContent = `✓ 체험 자료를 지웠습니다 (${fmt(r.deleted)}건).`; O.toast("체험 자료를 지웠습니다."); await refreshListOnly(); }
-    catch (err) { $o("og-demo-r").textContent = "지우지 못했습니다: " + err.message; } finally { busy(e.target, false); }
-  };
+    try { const r = await api({ action: "demo_wipe", demoId: id }); out.textContent = `✓ 체험 자료를 지웠습니다 (${fmt(r.deleted)}건).`; O.toast("체험 자료를 지웠습니다."); await refreshListOnly(); }
+    catch (err) { out.textContent = "지우지 못했습니다: " + err.message; } finally { busy(e.target, false); }
+  }));
+  demoCopies();
   const refreshListOnly = async () => { try { await loadList(); } catch (_) { /* 무시 */ } };
   await loadList();
+}
+/* 체험 계정 아이디·비밀번호 칸 — 새로 만들기(dc)·바꾸기(da) 공용 */
+const accForm = (p, hint) => [["c", "관리자 화면"], ["l", "리더 화면"]].map(([k, t]) => `<label>${t} 아이디<input id="${p}-${k}i" maxlength="20" autocomplete="off" placeholder="${hint}"><small>영문 소문자로 시작, 4~20자</small></label><label>${t} 비밀번호<input id="${p}-${k}p" maxlength="60" autocomplete="off" placeholder="${hint}"><small>8자 이상, 영문과 숫자 모두</small></label>`).join("");
+const accVals = (p) => ({ companyId: $o(p + "-ci").value.trim(), companyPw: $o(p + "-cp").value.trim(), leaderId: $o(p + "-li").value.trim(), leaderPw: $o(p + "-lp").value.trim() });
+/* ═════ ★ [2026-12-23] 업체별 체험판 — 만들기·접속 정보·기간 바꾸기·끝내기·삭제 ═════ */
+async function demoCopies() {
+  const plus = (n) => new Date(Date.now() + 9 * 3600e3 + (n - 1) * 864e5).toISOString().slice(0, 10);   // 오늘을 하루로 셈
+  const un = $o("dc-un"); if (!un) return; un.min = plus(1); un.max = plus(91); un.value = plus(14);
+  O.root.querySelectorAll("[data-dq]").forEach((b) => (b.onclick = () => { un.value = plus(+b.dataset.dq); }));
+  const card = (r, co, until) => {
+    const url = location.origin + r.url; const nm = (a) => (a.role === "company" ? "회사 관리자 화면" : "본부장(리더) 화면");
+    const txt = [`주소: ${url}`].concat(r.accounts.map((a) => `${nm(a)}: 아이디 ${a.loginId} / 비밀번호 ${a.password}`), [`이용 기간: ${until}까지`, "※ 화면의 회사·이름·숫자는 모두 가상입니다."]).join("\n");
+    $o("dc-r").innerHTML = `<div class="og-pw"><b>${esc(co)} 체험판 접속 정보</b><div style="white-space:pre-wrap;margin:6px 0">${esc(txt)}</div><button class="og-btn sec sm" id="dc-cp">안내문 복사</button></div>`;
+    $o("dc-cp").onclick = async () => { try { await navigator.clipboard.writeText(txt); O.toast("복사했습니다."); } catch (_) { O.toast("복사하지 못했습니다 — 직접 선택해 복사해 주세요."); } };
+    $o("dc-r").scrollIntoView({ block: "nearest" });
+  };
+  $o("dc-go").onclick = async (ev) => {
+    const co = $o("dc-co").value.trim(); if (!co) return O.toast("업체 이름을 넣어 주세요.", "error");
+    busy(ev.target, true, "만드는 중… (1~2분)");
+    try { const r = await api({ action: "demo_issue", company: co, person: $o("dc-ps").value.trim(), until: un.value, ...accVals("dc") }); card(r, co, r.until); ["dc-co", "dc-ps", "dc-ci", "dc-cp", "dc-li", "dc-lp"].forEach((i) => ($o(i).value = "")); O.toast("체험판을 만들었습니다.", "success"); await list(); }
+    catch (e) { O.toast(e.message, "error"); } finally { busy(ev.target, false); }
+  };
+  async function list() {
+    const el = $o("dc-l"); if (!el) return; let r; try { r = await api({ action: "demo_copies" }); } catch (e) { el.textContent = "목록을 불러오지 못했습니다: " + e.message; return; }
+    if (!r.list.length) { el.textContent = "아직 보낸 체험판이 없습니다."; return; }
+    const left = (u) => Math.round((Date.parse(u) - Date.parse(r.today)) / 864e5);
+    el.innerHTML = r.list.map((x) => `<div style="border-top:1px solid #EEF1F5;padding:12px 0;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center">
+      <div style="flex:1 1 260px;min-width:0"><b style="font-size:14px;color:#1F2A37">${esc(x.company)}</b>${x.person ? ` <span>${esc(x.person)}</span>` : ""} ${x.expired ? '<span class="og-tag red">끝남</span>' : `<span class="og-tag ${left(x.until) <= 3 ? "org" : "grn"}">${left(x.until) ? left(x.until) + "일 남음" : "오늘까지"}</span>`}
+       <div>${esc(x.from)} ~ ${esc(x.until < x.from ? x.from : x.until)} · 최근 로그인 ${x.lastLoginAt ? esc(wKst(x.lastLoginAt)) : "없음"}</div><div style="overflow-wrap:anywhere">아이디 ${esc(x.ids)}</div></div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">${[["info", "접속 정보"], ["acc", "계정 바꾸기"], ["until", x.expired ? "다시 열기" : "기간 바꾸기"], ["see", "화면 보기"]].concat(x.expired ? [] : [["end", "바로 끝내기"]], [["del", "삭제"]]).map(([k, t]) => `<button class="og-btn sec sm" data-dk="${k}" data-id="${x.orgId}">${t}</button>`).join("")}</div></div>`).join("");
+    el.querySelectorAll("[data-dk]").forEach((b) => (b.onclick = async () => {
+      const x = r.list.find((y) => y.orgId === b.dataset.id), k = b.dataset.dk;
+      if (k === "see") return void window.open(x.url + "?hq=1", "_blank");
+      if (k === "acc") {
+        $o("dc-r").innerHTML = `<div class="og-pw"><b>${esc(x.company)} 계정 바꾸기</b> <span class="og-meta">지금 아이디 ${esc(x.ids)} · 바꿀 칸만 넣으세요. 바꾸면 그 계정은 바로 로그아웃됩니다.</span><div class="og-grid" style="margin-top:8px">${accForm("da", "그대로 두려면 비움")}</div><div class="og-act"><button class="og-btn sec" id="da-x">취소</button><button class="og-btn" id="da-go">바꾸기</button></div></div>`;
+        $o("da-x").onclick = () => ($o("dc-r").innerHTML = ""); $o("dc-r").scrollIntoView({ block: "nearest" });
+        $o("da-go").onclick = async (ev) => { busy(ev.target, true); try { const y = await api(Object.assign({ action: "demo_account", demoId: x.orgId }, accVals("da"))); O.toast("바꿨습니다.", "success"); await list(); card(y, x.company, x.until); } catch (e) { O.toast(e.message, "error"); busy(ev.target, false); } };
+        return;
+      }
+      let q;
+      if (k === "until") { const v = prompt(`${x.company} 체험판이 끝나는 날을 넣어 주세요. (오늘부터 ${r.maxDays}일까지)\n예) 2027-01-31`, x.expired ? plus(7) : x.until); if (!v) return; q = { action: "demo_until", until: v.trim() }; }
+      if (k === "end") { if (!confirm(`${x.company} 체험판을 지금 끝낼까요?\n바로 로그아웃되고 들어올 수 없습니다. 나중에 「다시 열기」로 열 수 있습니다.`)) return; q = { action: "demo_until", end: true }; }
+      if (k === "del") { if (!confirm(`${x.company} 체험판과 그 안의 내용을 모두 지웁니다. 되돌릴 수 없습니다. 지울까요?`)) return; q = { action: "demo_wipe" }; }
+      busy(b, true, "…");
+      try { if (k === "info") { card(await api({ action: "demo_info", demoId: x.orgId }), x.company, x.until); busy(b, false); return; }
+        await api(Object.assign(q, { demoId: x.orgId })); O.toast(k === "del" ? "지웠습니다." : k === "end" ? "끝냈습니다." : "기간을 바꿨습니다.", "success"); $o("dc-r").innerHTML = ""; await list(); }
+      catch (e) { O.toast(e.message, "error"); busy(b, false); }
+    }));
+  }
+  await list();
 }
 async function loadList() {
   try {
@@ -63,9 +128,17 @@ async function loadList() {
     el.innerHTML = `<div class="og-cards">${r.orgs.map((g) => `<button class="og-card" data-id="${esc(g.orgId)}">
       <div class="og-ct">${g.color ? `<i style="background:${esc(g.color)}"></i>` : ""}${esc(g.name)} <small>${esc(g.orgId)}</small>${g.demo ? '<span class="og-tag">체험용</span>' : ""}${g.status !== "active" ? '<span class="og-tag red">이용 중지</span>' : ""}</div>
       <div class="og-cs">${esc(g.svcName || "서비스명 미정")}</div>
-      <div class="og-cm"><span>명단 <b>${fmt(g.rosterCount)}</b></span><span>가입 <b>${fmt(g.memberCount)}</b></span><span>조직 <b>${fmt(g.unitsCount)}</b></span><span>리더스 권한 <b>${g.adminCount}</b></span>${g.demo ? "" : `<span>알림톡 <b class="${g.walletBalance < 0 ? "og-neg" : g.walletBalance < g.walletLow ? "og-low" : ""}">${fmt(g.walletBalance)}P</b></span>`}</div>
-      <div class="og-cd">계약 ${esc(g.contractFrom || "-")} ~ ${esc(g.contractTo || "")} · 석수 ${fmt(g.seats)} · ${g.termsAgreedAt ? "회사 약관 동의 " + esc(fd(g.termsAgreedAt).slice(0, 10)) : "회사 약관 미동의"}</div></button>`).join("")}</div>`;
+      <div class="og-cm"><span>명단 <b>${fmt(g.rosterCount)}</b></span><span>가입 <b>${fmt(g.memberCount)}</b></span><span>조직 <b>${fmt(g.unitsCount)}</b></span><span>리더스 권한 <b>${g.adminCount}</b></span><span>알림톡 <b class="${g.walletBalance < 0 ? "og-neg" : g.walletBalance < g.walletLow ? "og-low" : ""}">${fmt(g.walletBalance)}P</b></span></div>
+      <div class="og-cd">계약 ${esc(g.contractFrom || "-")} ~ ${esc(g.contractTo || "")} · 석수 ${fmt(g.seats)} · ${g.termsAgreedAt ? "회사 약관 동의 " + esc(fd(g.termsAgreedAt).slice(0, 10)) : "회사 약관 미동의"}</div><div class="og-cd" data-drv="${esc(g.orgId)}">회사 드라이브 확인 중…</div></button>`).join("")}</div>`;
     el.querySelectorAll(".og-card").forEach((b) => (b.onclick = () => openOrg(b.dataset.id)));
+    /* ★ [2026-12-23] 회사 드라이브 상태를 글로 한 줄 — 목록을 먼저 보이고 뒤에서 채움 */
+    el.querySelectorAll("[data-drv]").forEach(async (d) => {
+      let r = null; try { r = (await O.drive({ action: "status", orgId: d.dataset.drv })).data; } catch (_) { /* 아래에서 안내 */ }
+      if (!r || !r.success) { d.textContent = "회사 드라이브 상태를 확인하지 못했습니다"; return; }
+      const gb = (n) => (n / 1073741824).toFixed(1) + "GB"; const full = r.on && r.limit && r.usage / r.limit >= 0.85;
+      d.textContent = r.on ? `회사 드라이브 연결됨 · ${r.email}${r.limit ? ` · ${gb(r.usage)} / ${gb(r.limit)} 사용` : ""}${full ? " · 용량 부족" : ""}${r.demo ? " (가상)" : ""}` : r.broken ? "회사 드라이브 연결 끊김 · 다시 연결 필요" : "회사 드라이브 연결 안 됨";
+      d.style.color = r.on && !full ? "#067647" : r.broken ? "#B42318" : "#B54708"; d.style.overflowWrap = "anywhere";
+    });
   } catch (e) { $o("og-list").textContent = "불러오지 못했습니다: " + e.message; }
 }
 
@@ -89,7 +162,7 @@ function openNew() {
 async function openOrg(id, tab) {
   O.orgId = id; O.tab = tab || O.tab || "info"; O.pv = null; O.rows = null;
   O.root.innerHTML = `<div id="org-app"><div class="og-h"><button class="og-btn sec" id="og-back">‹ 목록</button><h2 id="og-title">…</h2><button class="og-btn sec" id="og-lead" title="회사 전체관리자가 보는 리더스 화면을 본사 관리자 아이디로 엽니다. 열람 기록이 남습니다.">리더스 화면 열기(본사 열람)</button></div>
-  <div class="og-tabs">${[["info", "기본 정보"], ["titles", "직함 목록"], ["roster", "명단 올리기"], ["units", "조직표"], ["admins", "회사 계정"], ["leaders", "리더 자리"], ["legacy", "기존 회원 전환"], ["wallet", "알림톡 지갑"], ["log", "기록·집계"]].map(([k, t]) => `<button data-t="${k}">${t}</button>`).join("")}</div>
+  <div class="og-tabs">${[["info", "기본 정보"], ["titles", "직함 목록"], ["roster", "명단 올리기"], ["units", "조직표"], ["admins", "회사 계정"], ["leaders", "리더 자리"], ["legacy", "기존 회원 전환"], ["wallet", "알림톡 지갑"], ["drive", "회사 드라이브"], ["log", "기록·집계"]].map(([k, t]) => `<button data-t="${k}">${t}</button>`).join("")}</div>
   <div id="og-body" class="og-empty">불러오는 중…</div></div>`;
   $o("og-back").onclick = renderList;
   $o("og-lead").onclick = () => window.open("/" + encodeURIComponent(O.orgId) + "/leaders?hq=1", "_blank");
@@ -104,29 +177,29 @@ function tabs() {
   O.root.querySelectorAll(".og-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === O.tab));
   if (!O.d) return;
   const b = $o("og-body"); b.className = "";
-  ({ info: tInfo, titles: tTitles, roster: tRoster, units: tUnits, admins: tAdmins, leaders: tLeaders, legacy: tLegacy, wallet: tWallet, log: tLog })[O.tab](b);
+  ({ info: tInfo, titles: tTitles, roster: tRoster, units: tUnits, admins: tAdmins, leaders: tLeaders, legacy: tLegacy, wallet: tWallet, drive: tDrive, log: tLog })[O.tab](b);
 }
 
 /* 체험 접속 정보 (체험 단체만) */
 async function demoInfo() {
   const v = $o("oi-demo-v"); if (!v) return; let txt = "";
-  const show = (r) => { const url = location.origin + r.url; const nm = (a) => (a.role === "company" ? "회사 전체관리자" : "리더(Win본부장)");
+  const show = (r) => { const url = location.origin + r.url; const nm = (a) => (a.role === "company" ? "회사 전체관리자" : `리더(${(DEMOS.find((d) => d.id === O.orgId) || {}).leader || "리더"})`);
     v.innerHTML = r.accounts.length ? `주소 <a href="${esc(url)}" target="_blank">${esc(url)}</a><br>${r.accounts.map((a) => `<b>${nm(a)}</b> · 아이디 <b>${esc(a.loginId)}</b> · 비밀번호 <b style="font-size:15px;letter-spacing:.02em">${esc(a.password)}</b>`).join("<br>")}`
       : `주소 <a href="${esc(url)}" target="_blank">${esc(url)}</a><br><span style="color:#B45309">저장된 비밀번호가 없습니다 — 「비밀번호 새로 만들기」를 누르면 새 비밀번호가 여기에 계속 표시됩니다.</span>`;
     txt = [url].concat(r.accounts.map((a) => `${nm(a)}: ${a.loginId} / ${a.password}`)).join("\n"); };
-  try { show(await api({ action: "demo_info" })); } catch (e) { v.textContent = "불러오지 못했습니다: " + e.message; }
+  try { show(await api({ action: "demo_info", demoId: O.orgId })); } catch (e) { v.textContent = "불러오지 못했습니다: " + e.message; }
   $o("oi-demo-cp").onclick = async () => { if (!txt) return; try { await navigator.clipboard.writeText(txt); O.toast("주소와 계정을 복사했습니다."); } catch (_) { O.toast("복사하지 못했습니다 — 직접 선택해 복사해 주세요."); } };
   $o("oi-demo-pw").onclick = async (e) => {
     if (!confirm("체험 계정 2개의 비밀번호를 새로 만듭니다. 가상 자료는 그대로이며, 이전 비밀번호로는 더 이상 들어갈 수 없습니다. 진행할까요?")) return;
     busy(e.target, true, "만드는 중…");
-    try { show(await api({ action: "demo_pw" })); O.toast("비밀번호를 새로 만들었습니다."); } catch (err) { O.toast("만들지 못했습니다: " + err.message); } finally { busy(e.target, false); }
+    try { show(await api({ action: "demo_pw", demoId: O.orgId })); O.toast("비밀번호를 새로 만들었습니다."); } catch (err) { O.toast("만들지 못했습니다: " + err.message); } finally { busy(e.target, false); }
   };
 }
 
 /* ① 기본 정보 */
 function tInfo(b) {
   const g = O.d.org;
-  b.innerHTML = `${g.demo ? `<div class="og-box" id="oi-demo" style="border:1.5px solid #1D4ED8;background:#F5F8FF"><b style="color:#1D4ED8">체험 접속 정보</b> <span class="og-meta">엑셀 관리자에게 전달할 주소·계정 — 체험 단체에만 보입니다</span><div id="oi-demo-v" class="og-meta" style="margin-top:8px;line-height:2">불러오는 중…</div>
+  b.innerHTML = `${g.demo ? `<div class="og-box" id="oi-demo" style="border:1.5px solid #1D4ED8;background:#F5F8FF"><b style="color:#1D4ED8">체험 접속 정보</b> <span class="og-meta">보여 줄 때 쓰는 주소·계정 — 체험 단체에만 보입니다</span><div id="oi-demo-v" class="og-meta" style="margin-top:8px;line-height:2">불러오는 중…</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="og-btn sec" id="oi-demo-cp">주소·계정 복사</button><button class="og-btn sec" id="oi-demo-pw">비밀번호 새로 만들기</button></div></div>` : ""}<div class="og-box"><div class="og-grid">
    <label>단체 이름 *<input id="oi-name" maxlength="60" value="${esc(g.name)}"></label>
    <label>서비스명 (고객 화면 머리글)<input id="oi-svc" maxlength="60" value="${esc(g.svcName)}"></label>
@@ -475,6 +548,34 @@ async function tWallet(b, ym, f) {
     try { const x = await api({ action: "wallet_add", orgId: O.orgId, kind, amount, memo }); O.toast(`반영했습니다 · 잔액 ${fmt(x.balance)}P`, "success"); tWallet(b, r.ym, f); }
     catch (e) { O.toast(e.message, "error"); busy(ev.target, false); }
   };
+}
+
+/* ═════ ★ [2026-12-23] 회사 드라이브 — 상태만 봄(연결·끊기는 회사 전체관리자가 리더스 화면에서) · 본사도 구성원 자료는 볼 수 없음 ═════ */
+async function tDrive(b) {
+  b.innerHTML = `<div class="og-empty">불러오는 중…</div>`;
+  const id = O.orgId; let r;
+  try { r = (await O.drive({ action: "status", orgId: id })).data || {}; if (!r.success) throw new Error(r.error || "처리하지 못했습니다."); }
+  catch (e) { if (O.tab === "drive" && O.orgId === id) b.innerHTML = `<div class="og-box">불러오지 못했습니다: ${esc(e.message)}</div>`; return; }
+  if (O.tab !== "drive" || O.orgId !== id) return;
+  const day = (ms) => (ms ? new Date(Number(ms) + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ") : "-");
+  const gb = (n) => (n / 1073741824).toFixed(1) + "GB";
+  const pc = r.limit ? Math.min(100, Math.round((r.usage / r.limit) * 100)) : 0;
+  const st = r.on ? ["grn", r.demo ? "연결됨 (가상)" : "연결됨"] : r.broken ? ["red", "연결 끊김"] : ["org", "연결 안 됨"];
+  const row = (k, v) => `<tr><th style="width:130px">${k}</th><td style="overflow-wrap:anywhere">${v}</td></tr>`;
+  const tip = r.on ? (pc >= 85 ? "용량이 얼마 남지 않았습니다. 회사에 구글 계정 저장 공간을 늘리도록 안내해 주세요." : "정상입니다.")
+    : r.broken ? "회사 구글 계정에서 연결을 해제했거나 비밀번호가 바뀌었습니다. 회사 전체관리자에게 리더스 화면 「조직·권한」 › 「☁ 회사 드라이브」에서 <b>같은 계정으로 「다시 연결」</b>을 누르도록 안내해 주세요. 그동안 구성원은 고객 자료를 저장·열람할 수 없습니다."
+    : "회사 전체관리자에게 리더스 화면 「조직·권한」 › 「☁ 회사 드라이브」에서 <b>「회사 구글 계정 연결」</b>을 누르도록 안내해 주세요. 연결 전에는 구성원이 고객 자료를 저장할 수 없습니다.";
+  b.innerHTML = `<div class="og-box"><div class="og-row"><b>회사 드라이브</b> <span class="og-tag ${st[0]}">${st[1]}</span><button class="og-btn sec sm" id="odv-re" style="margin-left:auto">새로 확인</button></div>
+    <div class="og-tw"><table class="og-tbl"><tbody>
+     ${row("구글 계정", r.email ? esc(r.email) : "-")}
+     ${row("연결한 때", r.connectedAt ? esc(day(r.connectedAt)) + (r.connectedBy ? " · " + esc(r.connectedBy) : "") : "-")}
+     ${r.broken && r.lastErrAt ? row("끊긴 것을 안 때", esc(day(r.lastErrAt))) : ""}${!r.on && !r.broken && r.offAt ? row("연결을 끊은 때", esc(day(r.offAt))) : ""}
+     ${r.on ? row("자료 폴더", `구성원 ${fmt(r.members)}명`) : ""}
+     ${r.on ? row("사용량", r.limit ? `${gb(r.usage)} / ${gb(r.limit)} (${pc}%)<div class="og-bar" style="max-width:320px;margin:6px 0 0"><i style="width:${pc}%${pc >= 85 ? ";background:#B42318" : ""}"></i></div>` : "확인하지 못했습니다") : ""}
+    </tbody></table></div>
+    <div class="${r.on && pc < 85 ? "og-note" : "og-warn"}">${tip}</div>
+    <div class="og-meta">본사는 상태만 볼 수 있습니다. 연결·끊기는 회사 전체관리자만 하고, 구성원의 고객 자료는 본사·회사 관리자·리더 화면에서 열리지 않습니다. 연결·끊기 이력은 「기록·집계」에 남습니다.</div></div>`;
+  $o("odv-re").onclick = () => tDrive(b);
 }
 
 async function tLog(b) {

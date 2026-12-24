@@ -46,12 +46,16 @@
   /* ★ [2026-12-09] 엑셀금융서비스 소속 — 회사 드라이브 저장 방식이 준비될 때까지(1월 초) 자료실 대신 「오픈 예정」 안내.
      판단: orgPolicy==='excel' 또는 소속사2(companyStd)·소속사(company)에 「엑셀」. 회원 정보를 아직 못 읽었으면 막는다(안전 쪽) */
   function orgInfo(){try{return window.__mjdOrg?window.__mjdOrg():null;}catch(e){return null;}}
-  function isExcel(){var o=orgInfo();if(!o)return true;return o.pol==='excel'||/엑셀/.test(o.std||'')||/엑셀/.test(o.co||'');}
+  /* ★ [2026-12-23] 회사 드라이브 구성원(서버 판단 orgDrive) — 자료실을 회사 드라이브 본인 폴더로 연다(「1월 초 오픈」 안내 대신).
+     드라이브 요청은 고객입력(fc.html)의 저장 모듈이 서버를 거쳐 회사 드라이브로 돌린다 — 이 파일의 요청 코드는 그대로 */
+  function orgMem(){try{var o=window.ccStorage&&window.ccStorage.orgNow&&window.ccStorage.orgNow();return o&&o.member?o:null;}catch(e){return null;}}
+  function isExcel(){if(orgMem())return false;var o=orgInfo();if(!o)return true;return o.pol==='excel'||/엑셀/.test(o.std||'')||/엑셀/.test(o.co||'');}
   function allowed(){return isOwner()&&pilotOk()&&!isExcel();}
   function soon(){var o=orgInfo();return isOwner()&&pilotOk()&&!!o&&isExcel();}
   var SOON_TXT='1월 초 오픈 예정';
-  function lsGet(k,d){try{var v=localStorage.getItem('mjd_'+k+'_'+vault());return v==null?d:JSON.parse(v);}catch(e){return d;}}
-  function lsSet(k,v){try{localStorage.setItem('mjd_'+k+'_'+vault(),JSON.stringify(v));}catch(e){}}
+  function lsKey(k){var o=orgMem();return 'mjd_'+k+'_'+(o?'org'+String(o.fid||'')+'_':'')+vault();}   /* ★ [2026-12-24] 개인 드라이브 때의 폴더 번호를 회사 드라이브에서 쓰지 않게 칸을 따로 */
+  function lsGet(k,d){try{var v=localStorage.getItem(lsKey(k));return v==null?d:JSON.parse(v);}catch(e){return d;}}
+  function lsSet(k,v){try{localStorage.setItem(lsKey(k),JSON.stringify(v));}catch(e){}}
   function isOn(){return allowed()&&lsGet('on',false)===true;}
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function $(id){return document.getElementById(id);}
@@ -342,7 +346,7 @@
       if(f&&f.driveId&&!done[f.driveId]&&!SKIP_COPY.test(String(f.name||'')+' '+String(f.desc||'')))items.push({c:c,f:f});});});
     var n=0;
     var errs=await pool(items,2,async function(it){
-      var bytes=await window.ccStorage.download(it.f.driveId);
+      var bytes;try{bytes=await window.ccStorage.download(it.f.driveId);}catch(e){if(orgMem()&&/404/.test(String(e&&e.message))){done[it.f.driveId]=1;lsSet('fcopy',done);return;}throw e;}   /* ★ [2026-12-24] 개인 드라이브에 있던 옛 첨부 — 회사 드라이브에는 없으므로 건너뜀 */
       var plain=await window.ccStorage.dec(bytes);
       var nm=String(it.f.name||'첨부');var kind=guessKind(nm+' '+String(it.f.desc||''));
       await ensureCustFolder(it.c);var sub=await ensureSub(it.c.id,kind);var conv=convOf(nm);
@@ -539,8 +543,18 @@
       +'<button type="button" class="mjd-btn" id="mjdSoonX" style="margin-top:14px">닫기</button></div>';
     $('mjdSoonX').onclick=close;
   }
+  function renderOrgWait(om){   /* ★ [2026-12-23] 회사 드라이브 구성원 — 회사 전체관리자가 아직 연결 전 */
+    var b=shell();
+    b.innerHTML='<div class="mjd-card" style="text-align:center;padding:28px 18px"><p style="font-size:34px;margin:0">📁</p>'
+      +'<p class="mjd-h" style="margin-top:8px">회사 드라이브 연결을 기다리고 있어요</p>'
+      +'<p class="mjd-p">이 자료실은 <b>회사 구글 드라이브</b>의 본인 폴더에 저장돼요.<br>회사 전체관리자가 회사 드라이브를 연결하면 바로 쓰실 수 있어요. 개인 구글 연결은 필요 없습니다.</p>'
+      +'<button type="button" class="mjd-btn" id="mjdOrgRe" style="margin-top:14px">다시 확인</button> <button type="button" class="mjd-btn" id="mjdSoonX" style="margin-top:14px">닫기</button></div>';
+    $('mjdSoonX').onclick=close;
+    $('mjdOrgRe').onclick=function(){try{window.ccStorage.orgCheck(true).then(function(){mjdOpen();},function(){toast('잠시 뒤 다시 확인해 주세요');});}catch(e){}};
+  }
   function steps(n){
-    var t=['① 구글 연결','② 고객 자료','③ 자비아 AI 쓰기'];
+    var t=[orgMem()?'① 회사 드라이브':'① 구글 연결',   /* ★ [2026-12-23] 회사 드라이브 구성원 표시 */
+      '② 고객 자료','③ 자비아 AI 쓰기'];
     var nav=!!lsGet('first',0)&&n>=1;   /* 처음 준비가 끝난 뒤에만 눌러서 이동 */
     return '<div class="mjd-steps">'+t.map(function(x,i){var c='mjd-step '+(i<n?'ok':(i===n?'on':''));
       return nav?'<button type="button" class="'+c+' nav" data-mjdstep="'+i+'">'+(i<n?'✓ ':'')+x+' ›</button>':'<div class="'+c+'">'+(i<n?'✓ ':'')+x+'</div>';}).join('')+'</div>';
@@ -720,7 +734,7 @@
     sr.oninput=function(){clearTimeout(sr._t);sr._t=setTimeout(upd,200);};   /* 입력칸을 다시 그리지 않으므로 조합 중에도 그대로 검색 */
     sr.addEventListener('compositionend',function(){clearTimeout(sr._t);sr._t=setTimeout(upd,0);});
     wireList(list,map);
-    $('mjdRoot').onclick=function(){ensureRoot().then(function(id){window.open('https://drive.google.com/drive/folders/'+id,'_blank','noopener');}).catch(function(){toast('잠시 뒤 다시 눌러 주세요');});};
+    $('mjdRoot').onclick=function(){if(orgMem()){toast('회사 드라이브 자료는 이 화면에서 보실 수 있어요');return;}ensureRoot().then(function(id){window.open('https://drive.google.com/drive/folders/'+id,'_blank','noopener');}).catch(function(){toast('잠시 뒤 다시 눌러 주세요');});};
     $('mjdOff').onclick=renderOff;
     wireQs();
     if(!S.quota||Date.now()-(S.quotaAt||0)>60000)getQuota().then(function(q){var w=$('mjdQuota');if(w)w.innerHTML=quotaHtml(q);}).catch(function(){});
@@ -1153,7 +1167,18 @@
     if(FB.kind&&(f.appProperties||{}).jvKind!==FB.kind)return false;
     var q=String(FB.q||'').trim().toLowerCase();if(!q)return true;
     var c=fbCust(f)||{},k=KIND[(f.appProperties||{}).jvKind]||{};
+    if(FB.hit&&FB.hitQ===q&&FB.hit[f.id])return true;   /* ★ [2026-12-23] 파일 속 내용에 있는 것 */
     return [f.name,c.name,c.company,k.l].join(' ').toLowerCase().indexOf(q)>=0;
+  }
+  /* ★ [2026-12-23] 파일 속 내용으로 찾기 — 구글 드라이브 내용 검색(fullText). 이름으로 찾은 것을 먼저 보이고 내용 결과를 뒤에 더한다 */
+  async function fbDeep(){
+    var my=FB,q=String(FB.q||'').trim().toLowerCase();if(q.length<2||FB.hitQ===q)return;
+    FB.hitQ=q;FB.hit=null;FB.deep='load';fbBody();
+    try{
+      var fs=await dlist("fullText contains '"+qv(q)+"' and "+prop('jvRole','file')+(FB.mode==='cust'?' and '+prop('jvCid',FB.cid):''),'id');
+      if(FB!==my||FB.hitQ!==q)return;FB.hit={};fs.forEach(function(f){FB.hit[f.id]=1;});FB.deep='';
+    }catch(e){if(FB!==my||FB.hitQ!==q)return;FB.deep='fail';}
+    fbBody();
   }
   function fbList(){
     var L=FB.files.filter(fbMatch);
@@ -1169,13 +1194,13 @@
     var chips='<button type="button" data-fbk="" class="on">전체 '+n+'</button>'+KINDS.filter(function(k){return cnt[k.k];}).map(function(k){return '<button type="button" data-fbk="'+k.k+'">'+k.ic+' '+esc(k.l)+' '+cnt[k.k]+'</button>';}).join('');
     var big=FB.mode==='all'||n>8;
     FB.box.innerHTML=(big?'<div class="mjd-fbchips">'+chips+'</div>'
-        +'<div class="mjd-fbbar"><input class="mjd-srch" id="mjdFbQ" type="search" placeholder="'+(FB.mode==='all'?'고객 이름·회사·파일 이름으로 찾기':'파일 이름으로 찾기')+'">'
+        +'<div class="mjd-fbbar"><input class="mjd-srch" id="mjdFbQ" type="search" placeholder="'+(FB.mode==='all'?'고객 이름·파일 이름·파일 속 내용으로 찾기':'파일 이름·파일 속 내용으로 찾기')+'">'
         +'<select id="mjdFbS" class="mjd-fbsel"><option value="new">최신순</option><option value="old">오래된순</option>'+(FB.mode==='all'?'<option value="cust">고객별로 묶기</option>':'')+'</select></div>':'')
       +'<label class="mjd-fball"><input type="checkbox" id="mjdFbAll"> 보이는 자료 모두 선택</label>'
       +'<div id="mjdFbBody"></div><div id="mjdFbSel" class="mjd-fbsel-bar" hidden></div>';
     Array.prototype.forEach.call(FB.box.querySelectorAll('[data-fbk]'),function(b){b.onclick=function(){FB.kind=b.getAttribute('data-fbk');FB.limit=FB.mode==='all'?50:20;
       Array.prototype.forEach.call(FB.box.querySelectorAll('[data-fbk]'),function(x){x.classList.toggle('on',x===b);});fbBody();};});
-    var q=$('mjdFbQ');if(q){var go=function(){FB.q=q.value;FB.limit=FB.mode==='all'?50:20;fbBody();};
+    var q=$('mjdFbQ');if(q){var go=function(){FB.q=q.value;FB.limit=FB.mode==='all'?50:20;fbBody();clearTimeout(q._d);q._d=setTimeout(fbDeep,600);};
       q.oninput=function(){clearTimeout(q._t);q._t=setTimeout(go,200);};q.addEventListener('compositionend',function(){clearTimeout(q._t);q._t=setTimeout(go,0);});}
     var s=$('mjdFbS');if(s)s.onchange=function(){FB.sort=s.value;fbBody();};
     $('mjdFbAll').onchange=function(){var on=this.checked;fbList().slice(0,FB.limit).forEach(function(f){if(on)FB.sel[f.id]=1;else delete FB.sel[f.id];});fbBody();};
@@ -1183,7 +1208,7 @@
   function fbRow(f){
     var a=f.appProperties||{},k=KIND[a.jvKind]||null,c=fbCust(f);
     var sub=[FB.mode==='all'?(c?'<button type="button" class="mjd-fbc" data-fbc="'+esc(a.jvCid)+'">'+esc(c.name)+(c.company?' · '+esc(c.company):'')+'</button>':'<span>목록에 없는 고객</span>'):'',
-      k?esc(k.l):'',fbDate(f.createdTime),fbSize(f.size)].filter(Boolean).join(' · ');
+      k?esc(k.l):'',fbDate(f.createdTime),fbSize(f.size),FB.q&&FB.hit&&FB.hitQ===String(FB.q).trim().toLowerCase()&&FB.hit[f.id]?'<b style="color:#1F7A45">내용에 있음</b>':''].filter(Boolean).join(' · ');
     return '<div class="mjd-frow" data-id="'+esc(f.id)+'"><input type="checkbox" class="mjd-ck"'+(FB.sel[f.id]?' checked':'')+' aria-label="선택">'
       +'<span class="ic">'+(k?k.ic:'📎')+'</span><div class="mt"><a href="'+esc(f.webViewLink||'#')+'" target="_blank" rel="noopener">'+esc(f.name)+'</a><small>'+sub+'</small></div>'
       +'<button type="button" class="mjd-del">삭제</button></div>';
@@ -1199,7 +1224,9 @@
         h+='<p class="mjd-fbg">'+esc(g)+' <span>'+n+'개</span>'+(FB.mode==='all'&&a.jvCid&&fbCust(f)?' <button type="button" class="mjd-fbc" data-fbc="'+esc(a.jvCid)+'">자료 올리기 ›</button>':'')+'</p>';last=g;}
       h+=fbRow(f);
     });
-    if(!L.length)h='<p class="mjd-acc">찾는 자료가 없어요.</p>';
+    if(!L.length)h=FB.q&&FB.deep==='load'?'':'<p class="mjd-acc">찾는 자료가 없어요.</p>';
+    if(FB.q&&FB.deep==='load')h+='<p class="mjd-acc">파일 속 내용도 찾는 중…</p>';
+    if(FB.q&&FB.deep==='fail')h+='<p class="mjd-acc">파일 속 내용은 찾지 못했어요. 이름으로 찾은 것만 보여 드려요.</p>';
     if(L.length>show.length)h+='<button type="button" class="mjd-btn line" id="mjdFbMore" style="margin-top:10px">더 보기 (남은 '+(L.length-show.length)+'개)</button>';
     h+='<p class="mjd-acc" style="margin-top:8px">'+(FB.q||FB.kind?'찾은 자료 '+L.length+'개 · ':'')+'전체 '+FB.files.length+'개</p>';
     bd.innerHTML=h;
@@ -1318,6 +1345,8 @@
   /* ───────── 열기 ───────── */
   async function mjdOpen(opt){
     opt=opt||{};ui.pullTried=false;ui.pullSt='';   /* ★ [2026-12-23] 열 때마다 드라이브 불러오기 1회 허용 */
+    try{await waitFor(function(){return window.ccStorage&&window.ccStorage.orgCheck;},6000);if(window.ccStorage&&window.ccStorage.orgCheck)await window.ccStorage.orgCheck();}catch(e){}   /* ★ [2026-12-23] 회사 드라이브 구성원인지 먼저 */
+    {var om=orgMem();if(om&&!om.on){renderOrgWait(om);return;}}
     if(!allowed()){
       await waitFor(function(){return window.__ccOwnerView===true&&!!orgInfo();},6000);
       if(soon()){renderSoon();return;}
@@ -1335,6 +1364,52 @@
     if(!S.busy&&Date.now()-lsGet('last',0)>10*60*1000){ensureCustomers().then(function(l){return l.length?syncAll(l):null;}).then(function(){if(ui.open&&!ui.cid)renderMain();}).catch(function(){});}
   }
   window.mjdOpen=mjdOpen;
+
+  /* ═══ ★ [2026-12-23] 회사 드라이브 구성원 — 자료는 구글 화면이 아니라 「화면 안 미리보기」로만 본다(내려받기·인쇄 단추 없음)
+     자료 목록·고객카드의 구글 링크를 누르면 가로채서 서버(orgDrive)를 거쳐 받은 내용을 이 창 안에 그린다.
+     PDF 는 pdf.js(cdnjs) 로 쪽마다 그림 — 휴대폰에서도 내려받기 없이 보임 · 구글 문서·시트·슬라이드는 PDF 로 바꿔 받음 ═══ */
+  function pvIdOf(href){var m=String(href||'').match(/^https:\/\/(?:drive|docs)\.google\.com\/(?:file|document|spreadsheets|presentation)\/d\/([A-Za-z0-9_-]{10,})/);return m?m[1]:'';}
+  document.addEventListener('click',function(ev){
+    try{if(!orgMem())return;var a=ev.target&&ev.target.closest&&ev.target.closest('a[href]');if(!a)return;
+      var id=pvIdOf(a.getAttribute('href'));if(!id)return;ev.preventDefault();ev.stopPropagation();orgPreview(id);}catch(e){}
+  },true);
+  var _pdfjs=null;
+  function pdfjs(){if(_pdfjs)return _pdfjs;_pdfjs=new Promise(function(res,rej){if(window.pdfjsLib)return res(window.pdfjsLib);
+    var sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    sc.onload=function(){try{window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';res(window.pdfjsLib);}catch(e){rej(e);}};
+    sc.onerror=function(){_pdfjs=null;rej(new Error('pdfjs'));};document.head.appendChild(sc);});return _pdfjs;}
+  async function orgPreview(id){
+    var ov=document.createElement('div');ov.id='mjdPv';
+    ov.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.82);display:flex;flex-direction:column';
+    ov.innerHTML='<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#0F1B33;color:#fff"><b id="mjdPvT" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px">불러오는 중…</b>'
+      +'<button type="button" id="mjdPvX" style="border:none;background:#fff;color:#0F1B33;border-radius:8px;padding:7px 14px;font-weight:800;font-family:inherit;cursor:pointer">닫기</button></div>'
+      +'<div id="mjdPvB" style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px;text-align:center" oncontextmenu="return false"></div>';
+    document.body.appendChild(ov);
+    var urls=[];var done=function(){urls.forEach(function(u){try{URL.revokeObjectURL(u);}catch(e){}});try{ov.remove();}catch(e){}};
+    $('mjdPvX').onclick=done;
+    var B=$('mjdPvB'),T=$('mjdPvT');var msg=function(t){B.innerHTML='<p style="color:#fff;font-size:14px;line-height:1.7;margin-top:40px">'+t+'</p>';};
+    try{
+      var m=await (await dfetch('/drive/v3/files/'+id+'?fields=id,name,mimeType,size')).json();T.textContent=m.name||'자료';
+      var mt=String(m.mimeType||''),gapp=/^application\/vnd\.google-apps\./.test(mt);
+      if(gapp&&/folder/.test(mt)){msg('폴더는 미리 볼 수 없어요.');return;}
+      var r=await dfetch('/drive/v3/files/'+id+(gapp?'/export?mimeType='+encodeURIComponent('application/pdf'):'?alt=media'));
+      var blob=await r.blob();var type=gapp?'application/pdf':(mt||blob.type||'');
+      if(/^image\//.test(type)){var u=URL.createObjectURL(blob);urls.push(u);B.innerHTML='<img src="'+u+'" alt="" draggable="false" style="max-width:100%;height:auto;background:#fff;border-radius:6px">';return;}
+      if(/pdf/.test(type)||/\.pdf$/i.test(m.name||'')){
+        var lib=await pdfjs();var doc=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;B.innerHTML='';
+        var W=Math.min(B.clientWidth-24,900);
+        for(var i=1;i<=Math.min(doc.numPages,60);i++){
+          var pg=await doc.getPage(i);var v1=pg.getViewport({scale:1});var sc=W/v1.width;var v=pg.getViewport({scale:sc*(window.devicePixelRatio||1)});
+          var cv=document.createElement('canvas');cv.width=v.width;cv.height=v.height;cv.style.cssText='width:'+Math.round(v1.width*sc)+'px;max-width:100%;height:auto;display:block;margin:0 auto 10px;background:#fff;border-radius:4px';
+          B.appendChild(cv);await pg.render({canvasContext:cv.getContext('2d'),viewport:v}).promise;if(!document.getElementById('mjdPv'))return;
+        }
+        if(doc.numPages>60)B.insertAdjacentHTML('beforeend','<p style="color:#fff;font-size:13px">앞 60쪽까지 보여 드려요 (전체 '+doc.numPages+'쪽)</p>');
+        return;
+      }
+      if(/^text\//.test(type)&&blob.size<2e6){var t=await blob.text();B.innerHTML='<pre style="text-align:left;white-space:pre-wrap;word-break:break-all;background:#fff;color:#111;padding:14px;border-radius:6px;font-size:13px;line-height:1.6">'+esc(t)+'</pre>';return;}
+      msg('이 형식('+esc((m.name||'').split('.').pop()||'파일')+')은 화면에서 미리 볼 수 없어요.<br>자비아 AI에게 「이 자료 내용 알려 줘」라고 물어보시면 읽어 드려요.');
+    }catch(e){msg('자료를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.'+(e&&e.userMsg?'<br>'+esc(e.userMsg):''));}
+  }
 
   /* 기존 고객입력 화면의 안내 띠 */
   window.mjdBannerHtml=function(){

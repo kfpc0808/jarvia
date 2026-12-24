@@ -14335,8 +14335,26 @@ function _jvMcNoteOk(extra,silent){   /* ★ [2026-09-12] silent: 다른 화면�
   el.style.display='block';el.style.color='#0F6E56';
   el.innerHTML='☁ '+(extra||'최신 상태')+' · 확인 '+hm+' <button type="button" id="fcc-syncbtn" onclick="jvMcSyncNow()" style="margin-left:6px;padding:3px 10px;font-size:11px;font-weight:700;color:#1B3A5C;background:#fff;border:1px solid #C9D8EE;border-radius:7px;cursor:pointer">지금 동기화</button>';
 }
+/* ═══ ★ [2026-12-23] 회사 드라이브 — 단체(엑셀 등) 구성원은 개인 구글 대신 회사 드라이브 본인 폴더(평문 내고객.json)를 읽는다.
+   판단은 서버(orgDrive me) · 판단 결과는 고객입력(fc.html)과 같은 칸(jv_orgdrv_fc:아이디)에 함께 보관 */
+const JV_ORGTOK='JV_ORG_DRIVE';
+window.jvOrgMember=()=>!!(meData&&meData.orgId&&(!meData.orgStatus||meData.orgStatus==='active'));   /* ★ [2026-12-24] jv-org-words.js 용 */
+async function _jvOrgDrv(lid){
+  const K='jv_orgdrv_fc:'+lid;let c=null;try{c=JSON.parse(localStorage.getItem(K)||'null');}catch(_e){}
+  if(c&&c.member===false&&Date.now()-(c.at||0)<6*3600e3&&!(meData&&meData.orgId&&(!meData.orgStatus||meData.orgStatus==='active')))return c;   /* 단체 소속 아님 — 6시간은 다시 묻지 않음 */
+  let o=null;
+  try{const d=((await httpsCallable(functions,'orgDrive')({action:'me'}))||{}).data||{};
+    if(d.success)o={member:true,on:true,fid:d.folderId||''};else if(d.driveOff)o={member:true,on:false,broken:!!d.broken,msg:d.error||''};else if(d.notMember||d.needLogin)o={member:false};}
+  catch(_e){}
+  if(!o){if(c)return c;   /* 서버에 묻지 못함 — 이전 판단. 이전 판단도 없고 엑셀 소속으로 보이면 멈춤(개인 드라이브로 새지 않게) */
+    const ex=!!meData&&(!!meData.orgId||meData.orgPolicy==='excel'||/엑셀/.test(String(meData.companyStd||'')+String(meData.company||'')));
+    if(ex)throw new Error('org-check');return {member:false,at:0};}
+  o.at=Date.now();try{localStorage.setItem(K,JSON.stringify(o));}catch(_e){}
+  return o;
+}
 async function _jvMcToken(){
   const lid=(meData&&meData.loginId)||'';
+  {const og=await _jvOrgDrv(lid);if(og.member){if(og.on)return JV_ORGTOK;const e=new Error('org-drive-off');e.userMsg=og.msg;throw e;}}   /* ★ [2026-12-23] 회사 드라이브 구성원 */
   if(_jvMcTok&&_jvMcTokLid===lid&&(Date.now()-_jvMcTokAt)<50*60000)return _jvMcTok;
   /* ★ [2026-12-10] 다른 페이지(고객입력 등)에서 받은 접근 토큰이 아직 유효하면 서버를 다시 부르지 않는다 */
   try{const c=JSON.parse(localStorage.getItem('jv_gdtok_fc:'+lid)||'null');if(c&&c.t&&Date.now()<c.e-60000){_jvMcTok=c.t;_jvMcTokLid=lid;_jvMcTokAt=Date.now()-Math.max(0,50*60000-(c.e-60000-Date.now()));return _jvMcTok;}}catch(_e){}
@@ -14366,6 +14384,7 @@ window.jvDriveGate=async function(){
   catch(e){
     const m=String((e&&(e.message||e.code))||'');
     if(m==='no-token')return 'connect';
+    if(m==='org-drive-off')return 'orgoff';   /* ★ [2026-12-23] 회사 드라이브 미연결 — 구글 연결 화면 대신 안내 */
     if(!navigator.onLine||/network|fetch|timeout|deadline|unavailable|internal|aborted/i.test(m))return 'net';
     return 'connect';
   }
@@ -14383,6 +14402,14 @@ window.jvDriveGateModal=function(kind,feature,retry){
       +'<button type="button" id="jvGateRetry" style="width:100%;margin-top:16px;border:1px solid #1B3A5C;background:#fff;color:#1B3A5C;border-radius:11px;padding:12px 0;font-size:13px;font-weight:800;font-family:inherit;cursor:pointer">다시 시도</button>'
       +'<button type="button" id="jvGateClose" style="width:100%;margin-top:8px;border:none;background:transparent;color:#8A93A8;padding:8px 0;font-size:12px;font-family:inherit;cursor:pointer">닫기</button>'
       +'</div>';
+  }else if(kind==='orgoff'){   /* ★ [2026-12-23] 회사 드라이브 구성원 — 회사 전체관리자가 연결해야 함 */
+    ov.innerHTML='<div style="'+card+'">'
+      +'<div style="font-size:15px;font-weight:800;color:#15294A;display:flex;align-items:center;gap:8px">☁ 회사 드라이브 연결을 기다리고 있어요</div>'
+      +'<div style="font-size:13px;color:#5C6678;line-height:1.65;margin-top:10px">고객 정보는 <b>회사 구글 드라이브</b>의 본인 폴더에 저장됩니다.<br>회사 전체관리자가 회사 드라이브를 연결하면 바로 이용할 수 있어요. 개인 구글 연결은 필요하지 않습니다.</div>'
+      +'<button type="button" id="jvGateRetry" style="width:100%;margin-top:16px;border:1px solid #1B3A5C;background:#fff;color:#1B3A5C;border-radius:11px;padding:12px 0;font-size:13px;font-weight:800;font-family:inherit;cursor:pointer">다시 확인</button>'
+      +'<button type="button" id="jvGateClose" style="width:100%;margin-top:8px;border:none;background:transparent;color:#8A93A8;padding:8px 0;font-size:12px;font-family:inherit;cursor:pointer">닫기</button>'
+      +'</div>';
+    try{localStorage.removeItem('jv_orgdrv_fc:'+lid);}catch(_e){}   /* 다시 확인 때 서버에 새로 묻게 */
   }else{
     ov.innerHTML='<div style="'+card+'">'
       +'<div style="font-size:15px;font-weight:800;color:#15294A;display:flex;align-items:center;gap:8px">☁ 먼저 구글드라이브를 연결해 주세요</div>'
@@ -14428,15 +14455,21 @@ async function jvMcDriveSync(force,silent){   /* ★ [2026-09-12] silent: 화면
     /* ★ [2026-09-12] 지연 사유 안내 — 회원 개인 드라이브에서 직접 읽어오기 때문임을 검정 굵게로 또렷하게 */
     if(jvMcState!=='ok')note('<b style="font-size:12.5px">🔒 회원님 <b>구글 드라이브</b>에서 고객 상세를 불러오는 중…</b><div style="margin-top:4px;font-size:11.5px;font-weight:700;line-height:1.6">연락처·주소·메모는 <b>회사 서버에 저장하지 않습니다</b><div style="margin-top:2px;font-weight:400;color:#6B7280">매번 회원님 드라이브에서 직접 읽어오므로 고객 수가 많을수록 몇 초 더 걸릴 수 있습니다.</div></div>','#1B2430');
     const T=await _jvMcToken();
-    const gapi=async p=>{const r=await fetch('https://www.googleapis.com'+p,{headers:{Authorization:'Bearer '+T}});if(r.status===401){_jvMcTok=null;try{localStorage.removeItem('jv_gdtok_fc:'+lid);}catch(_e){}}if(!r.ok)throw new Error('drive-'+r.status);return r;};
+    const ORG=T===JV_ORGTOK;   /* ★ [2026-12-23] 회사 드라이브 — 서버(orgDrive)를 거쳐 본인 폴더만 읽음 */
+    const gapi=ORG?async p=>{const u=new URL('https://www.googleapis.com'+p);const q={};u.searchParams.forEach((v,k)=>{q[k]=v;});
+      const d=((await httpsCallable(functions,'orgDrive')({action:'api',method:'GET',path:u.pathname,query:q}))||{}).data||{};
+      if(!d.success){const e=new Error(d.driveOff?'org-drive-off':'drive-org');e.userMsg=d.error||'';throw e;}
+      const r=d.res||{};if(r.status>=400)throw new Error('drive-'+r.status);
+      return r.b64!=null?new Response(Uint8Array.from(atob(r.b64),c=>c.charCodeAt(0))):new Response(JSON.stringify(r.json||{}));}
+    :async p=>{const r=await fetch('https://www.googleapis.com'+p,{headers:{Authorization:'Bearer '+T}});if(r.status===401){_jvMcTok=null;try{localStorage.removeItem('jv_gdtok_fc:'+lid);}catch(_e){}}if(!r.ok)throw new Error('drive-'+r.status);return r;};
     /* 1) 메타만 조회 — 마지막 동기화와 같으면 여기서 종료 (파일 다운로드 0) */
-    const fr=await(await gapi('/drive/v3/files?q='+encodeURIComponent("name='내고객.safe' and trashed=false")+'&fields=files(id,modifiedTime)&orderBy=modifiedTime desc&pageSize=1')).json();
+    const fr=await(await gapi('/drive/v3/files?q='+encodeURIComponent("name='"+(ORG?'내고객.json':'내고객.safe')+"' and trashed=false")+'&fields=files(id,modifiedTime)&orderBy=modifiedTime desc&pageSize=1')).json();
     const ff=(fr.files||[])[0];
     if(!ff){_jvMcLast='nofile';note('☁ 드라이브에 고객 백업이 아직 없습니다 — <b>고객입력</b>에서 저장하면 자동 생성됩니다.','#8B6914');return false;}
     let lastMt='';try{lastMt=localStorage.getItem(_jvMcMtKey())||'';}catch(_e){}
     if(!force&&lastMt&&ff.modifiedTime===lastMt&&(jvMcState==='ok'||await _jvMcHasRows())){_jvMcLastErr='';_jvMcNoteOk('최신 상태',silent);return false;}   /* ★ [2026-12-10] 페이지를 새로 열어도 드라이브가 그대로면 다시 받지 않음(같은 수정 시각 = 같은 내용) */
     /* 2) 복호화 열쇠 (세션 캐시) */
-    if(!_jvMcKeys||!_jvMcKeys.length){
+    if(!ORG&&(!_jvMcKeys||!_jvMcKeys.length)){   /* 회사 드라이브는 평문 — 열쇠 없음 */
       const kr=await(await gapi('/drive/v3/files?q='+encodeURIComponent("name='vault_key.v1' and trashed=false")+'&spaces=appDataFolder&orderBy=createdTime&fields=files(id)&pageSize=25')).json();
       const keys=[];for(const f of (kr.files||[])){try{const kd=await(await gapi('/drive/v3/files/'+f.id+'?alt=media')).json();const raw=Uint8Array.from(atob(kd.k),c=>c.charCodeAt(0));keys.push(await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']));}catch(_e){}}
       if(!keys.length)throw new Error('no-key');
@@ -14444,13 +14477,14 @@ async function jvMcDriveSync(force,silent){   /* ★ [2026-09-12] silent: 화면
     }
     /* 3) 내려받아 복호화 */
     const bytes=new Uint8Array(await(await gapi('/drive/v3/files/'+ff.id+'?alt=media')).arrayBuffer());
-    let plain=null;const iv=bytes.slice(0,12),ct=bytes.slice(12);
-    for(const k of _jvMcKeys){try{plain=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:iv},k,ct));break;}catch(_e){}}
+    let plain=ORG?bytes:null;const iv=bytes.slice(0,12),ct=bytes.slice(12);
+    if(!ORG)for(const k of _jvMcKeys){try{plain=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:iv},k,ct));break;}catch(_e){}}
     if(!plain)throw new Error('decrypt');
     const obj=JSON.parse(new TextDecoder().decode(plain));const list=(obj&&obj.customers)||[];
     if(!list.length){note('☁ 드라이브 백업이 비어 있습니다.','#8B93AE');return false;}
     /* 4) 반영 — 평시: clear 후 재적재(삭제까지 반영) / mpc_dirty 잔존: 병합만(유실 방지) */
-    let dirty=false;try{dirty=localStorage.getItem('mpc_dirty')==='1';}catch(_e){}
+    if(ORG)try{if(!localStorage.getItem('jv_mc_orgok:fc:'+lid)&&!(await _jvMcHasRows()))localStorage.setItem('jv_mc_orgok:fc:'+lid,'1');}catch(_e){}
+    let dirty=false;try{dirty=localStorage.getItem('mpc_dirty')==='1'||(ORG&&!localStorage.getItem('jv_mc_orgok:fc:'+lid));}catch(_e){}   /* ★ [2026-12-24] 회사 드라이브로 처음 맞추는 기기 — 기기 고객을 비우지 않고 합치기만(고객입력에서 합쳐 올린 뒤 평시로) */
     await new Promise((res,rej)=>{const rq=indexedDB.open('mycustomers_db',1);
       rq.onupgradeneeded=e=>{const d=e.target.result;if(!d.objectStoreNames.contains('customers'))d.createObjectStore('customers',{keyPath:'id'});};
       rq.onerror=()=>rej(rq.error);
@@ -14463,7 +14497,9 @@ async function jvMcDriveSync(force,silent){   /* ★ [2026-09-12] silent: 화면
     console.warn('[mypage] drive sync:',e&&e.message);_jvMcLast='fail';   /* ★ [2026-09-03] */
     _jvMcLastErr=String((e&&e.message)||'');   /* ★ [2026-09-12] 사유별 안내 분기용 */
     jvMcIdx=null;jvMcState='fail';   /* ★ [2026-09-03] 확인 실패 = 기기 상세를 보여주지 않는다 (종전: 옛 상세 유지 + 경고) */
-    if(String((e&&e.message)||'')==='no-token'){
+    if(String((e&&e.message)||'')==='org-drive-off'){   /* ★ [2026-12-23] 회사 드라이브 미연결 */
+      note('☁ 회사 드라이브가 아직 연결되지 않아 연락처·주소 등 상세를 표시하지 않습니다 — 회사 전체관리자가 연결하면 자동으로 보입니다.','#8B6914');
+    }else if(String((e&&e.message)||'')==='no-token'){
       note('☁ 구글드라이브가 연결되어 있지 않아 연락처·주소 등 상세를 표시하지 않습니다. <button type="button" onclick="jvDriveGateModal(\'connect\',\'\')" style="margin-left:6px;padding:3px 10px;font-size:11px;font-weight:700;color:#fff;background:#1B3A5C;border:none;border-radius:7px;cursor:pointer">드라이브 연결하기</button>','#8A4B00');
     }else{
       note('☁ 드라이브 확인에 실패해 상세 정보를 표시하지 않습니다 — 정확한 정보만 보여드리기 위해서예요. <button type="button" onclick="jvMcSyncNow()" style="margin-left:6px;padding:3px 10px;font-size:11px;font-weight:700;color:#1B3A5C;background:#fff;border:1px solid #C9D8EE;border-radius:7px;cursor:pointer">다시 시도</button>','#B42318');
@@ -32079,5 +32115,6 @@ body.fg-on .jm-progs .jm-prog,body.fg-on .jm-quick .jm-qbtn{position:relative}
 <script src="myjai-nudge.js?v=20261219" defer></script>   <!-- ★ [2026-12-08] MyJai 추천 질문 줄 -->
 <script src="myjai-conn-guard.js?v=20261212"></script>   <!-- ★ [2026-12-12] Claude 열기 전 MyJai 연결 확인 -->
 <script src="myjai-connect-btn.js?v=20261216" defer></script>   <!-- ★ [2026-12-16] 「Claude 연결 안내」 버튼 -->
+<script src="jv-org-words.js?v=20261224b" defer></script>   <!-- ★ [2026-12-24] 단체 구성원에게만 저장 위치 문구를 회사 드라이브로 -->
 </body>
 </html>
