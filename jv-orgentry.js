@@ -13,7 +13,7 @@
    · 로그인한 구성원: 상단 「우리 회사」(공지·질문·메시지·내 소속·소속 해제 신청) + 접속 팝업(안 읽은 공지·새 메시지) — 2026-12-14 묶음1 D-19
    · 2번째 단체를 열 때: 아래 ORGS 에 단체 코드를 넣고 _redirects 에 「/코드  /index.html  200」 두 줄을 더함
    ═══════════════════════════════════════════════════════════════ */
-const ORGS = ["excel"];
+const ORGS = ["excel", "jvtest"];   /* ★ [2026-12-24] jvtest = 자비아 시험단체(회사 드라이브 시험용) */
 const FB = "https://www.gstatic.com/firebasejs/10.12.0/";
 const seg = (location.pathname.split("/")[1] || "").toLowerCase();
 const ORG = ORGS.includes(seg) ? seg : "";

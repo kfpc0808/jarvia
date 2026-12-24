@@ -118,6 +118,8 @@ header{padding:40px 0 28px;text-align:center;border-bottom:1px solid var(--line)
 .answer-body p{margin-bottom:12px}
 .answer-body p:last-child{margin-bottom:0}
 .answer-body b{color:var(--navy);font-weight:700}
+.answer-body .ah{display:block;font-size:15.5px;margin:4px 0 2px}   /* ★ 2026-12-24 답변 소제목 */
+.answer-body .ahr{border:0;border-top:1px dashed var(--line2);margin:14px 0}   /* ★ 2026-12-24 답변 구분선 */
 .answer-body .ev{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line2);font-size:12.5px;color:var(--ink3)}
 .spin{display:inline-block;width:15px;height:15px;border:2px solid var(--line2);border-top-color:var(--navy);border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -231,7 +233,7 @@ header{padding:40px 0 28px;text-align:center;border-bottom:1px solid var(--line)
         <select class="model-select" id="model">
           <option value="gemini-3.5-flash-lite">기본 (빠르고 저렴)</option>
           <option value="gemini-3.6-flash">고성능 (긴 약관에 강함)</option>
-          <option value="gemini-3.8-flash">안정 (호환성 우선)</option>
+          <option value="gemini-3.5-flash-lite" data-alt="stable">안정 (호환성 우선)</option>
         </select>
         <button class="key-btn" id="keySave">연결</button>
       </div>
@@ -456,8 +458,12 @@ async function runQuery(){
 
   try{
     const ans=await askGemini(q,policyText,updateProgress);
-    const html=esc(ans).replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\n\n+/g,'</p><p>').replace(/\n/g,'<br>');
-    $('answerBody').innerHTML='<p>'+html+'</p>';
+    const html=esc(ans)
+      .replace(/^[ \t]*#{1,6}[ \t]+(.+?)[ \t#]*$/gm,'<b class="ah">$1</b>')   // ★ 2026-12-24 ### 소제목
+      .replace(/^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*$/gm,'<hr class="ahr">')   // ★ 2026-12-24 --- 구분선
+      .replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\n\n+/g,'</p><p>').replace(/\n/g,'<br>')
+      .replace(/(<hr class="ahr">)<br>/g,'$1').replace(/<br>(<hr class="ahr">)/g,'$1');
+    $('answerBody').innerHTML=('<p>'+html+'</p>').replace(/<p>\s*(<hr class="ahr">)\s*<\/p>/g,'$1').replace(/<p>\s*<\/p>/g,'');
   }catch(err){
     renderError(err);
   }finally{
@@ -469,6 +475,7 @@ function updateProgress(msg){
 }
 
 function modelLabel(){
+  if(QUOTA_SWITCH) return 'Gemini 3.5 Flash-Lite (무료 한도로 자동 전환)';   // ★ 2026-12-24
   return {'gemini-3.5-flash-lite':'Gemini 3.5 Flash-Lite','gemini-3.6-flash':'Gemini 3.6 Flash','gemini-3.8-flash':'Gemini 3.8 Flash'}[$('model').value]||$('model').value;
 }
 
@@ -552,8 +559,15 @@ async function askOnce(question,text,extraNote){
 async function askRaw(prompt,maxTokens){
   const model=$('model').value;
   const FALLBACK='gemini-3.6-flash';   // ★ 2026-12-22 2.5 Flash 종료(12/1) → 3.6 Flash
-  let result=await callModel(model,prompt,maxTokens);
-  if(result.notFound && model!==FALLBACK){
+  const LITE='gemini-3.5-flash-lite';   // ★ 2026-12-24 무료 한도가 가장 넉넉한 모델
+  const useModel=QUOTA_SWITCH||model;
+  let result=await callModel(useModel,prompt,maxTokens);
+  /* ★ 2026-12-24 무료 한도 초과(429)면 멈추지 않고 3.5 Flash-Lite 로 이어서 분석 — 한도는 모델마다 따로라 이어서 쓸 수 있다. 이 화면을 쓰는 동안 계속 Lite 로 */
+  if(result.err && isQuotaErr(result.err) && useModel!==LITE){
+    result=await callModel(LITE,prompt,maxTokens);
+    if(!result.err){ QUOTA_SWITCH=LITE; $('answerModel').textContent='Gemini 3.5 Flash-Lite (무료 한도로 자동 전환)'; }
+  }
+  if(result.notFound && useModel!==FALLBACK){
     result=await callModel(FALLBACK,prompt,maxTokens);
     if(!result.notFound && result.text)$('answerModel').textContent='Gemini 3.6 Flash (자동 전환)';
   }
@@ -561,6 +575,9 @@ async function askRaw(prompt,maxTokens){
   return result.text||'';
 }
 
+let QUOTA_SWITCH=null;   // ★ 2026-12-24 한도 초과로 Lite 로 넘어간 뒤에는 같은 화면에서 계속 Lite (모델을 다시 고르면 처음부터)
+try{ $('model').addEventListener('change',()=>{ QUOTA_SWITCH=null; }); }catch(_){}
+function isQuotaErr(e){ return !!e && (e.status===429 || /quota|RESOURCE_EXHAUSTED/i.test((e.detail||'')+'')); }
 async function callModel(model,prompt,maxTokens){
   const url='https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent?key='+encodeURIComponent(GEMINI_KEY);
   try{
@@ -595,7 +612,7 @@ function renderError(err){
     body='키를 다시 확인해 붙여넣어 주세요. 발급 방법은 <b>📖 이용 가이드</b>를 참고하세요.';
   }else if(err.status===400&&/token|exceeds|too large|maximum/i.test(d)){
     title='이 부분이 아직 커서 못 읽었어요';
-    body='드물게 한 부분이 여전히 클 수 있어요. 위 <b>모델 선택</b>에서 <b>안정(호환성 우선)</b>으로 바꿔 다시 시도해보세요.';
+    body='드물게 한 부분이 여전히 클 수 있어요. 위 <b>모델 선택</b>에서 <b>고성능(긴 약관에 강함)</b>으로 바꿔 다시 시도해보세요.';
   }else{
     title='답변 생성 실패';
     body='잠시 후 다시 시도해주세요.<br><span style="font-size:12px;color:var(--ink3)">'+esc(d.slice(0,160))+'</span>';

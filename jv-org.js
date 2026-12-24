@@ -7,7 +7,7 @@
 const O = { ready: false, view: "list", orgId: "", tab: "info", d: null, pv: null, rows: null };
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = (n) => Number(n || 0).toLocaleString("ko-KR");
-const fd = (s) => (s ? String(s).slice(0, 16).replace("T", " ") : "-");
+const fd = (s) => { if (!s) return "-"; const t = String(s), ms = /T.*Z$/.test(t) ? Date.parse(t) : NaN; return (ms ? new Date(ms + 9 * 3600e3).toISOString() : t).slice(0, 16).replace("T", " "); };   /* ★ [2026-12-24] 서버 시각(UTC)을 한국 시각으로 */
 const RK = { company: "회사 전체관리자" };
 const ACT = { demo_until: "체험 기간 변경", demo_end: "체험 끝내기", demo_account: "체험 계정 변경", drive_connect: "회사 드라이브 연결", drive_disconnect: "회사 드라이브 연결 끊기", org_create: "단체 생성", org_update: "정보 수정", titles_save: "직함 목록 저장", roster_commit: "명단 확정", admin_create: "계정 발급", admin_reset: "비밀번호 재발급", admin_status: "계정 상태 변경", admin_rename: "발급 이름 수정", leader_set: "리더 자리 지정", stats_run: "이용 집계 실행", pw_change: "비밀번호 변경(회사)", admin_profile: "관리자 정보 등록·휴대폰 인증", consent_company_terms: "운영 규정 동의", consent_privacy_ack: "열람 책임 확인" };
 const ACC = { view_member: "구성원 상세", report_member: "활용 리포트", hq_open: "본사 단체 열기", hq_open_leaders: "본사 리더스 열람" };
@@ -148,12 +148,13 @@ function openNew() {
    <label>단체 코드 *<input id="on-id" maxlength="30" placeholder="예) excel"><small>영문 소문자·숫자·하이픈. 나중에 바꿀 수 없습니다.</small></label>
    <label>단체 이름 *<input id="on-name" maxlength="60" placeholder="예) 엑셀금융서비스"></label>
    <label>서비스명<input id="on-svc" maxlength="60" placeholder="예) 엑셀세일즈파트너"></label>
+   <label>시작 포인트(알림톡)<input id="on-pt" type="number" min="0" step="1000" value="10000"><small>등록할 때 한 번 무상 지급 · 회사 관리자가 처음 로그인하면 환영 창이 뜹니다 · 0이면 지급하지 않음</small></label>
   </div><div class="og-act"><button class="og-btn" id="on-save">등록</button></div></div></div>`;
   $o("og-back").onclick = renderList;
   $o("on-save").onclick = async (ev) => {
     const id = $o("on-id").value.trim().toLowerCase(), name = $o("on-name").value.trim();
     busy(ev.target, true);
-    try { await api({ action: "save", isNew: true, orgId: id, org: { name, svcName: $o("on-svc").value.trim() } }); O.toast("단체를 등록했습니다.", "success"); openOrg(id, "info"); }
+    try { await api({ action: "save", isNew: true, openPoint: $o("on-pt").value.trim(), orgId: id, org: { name, svcName: $o("on-svc").value.trim() } }); O.toast("단체를 등록했습니다.", "success"); openOrg(id, "info"); }
     catch (e) { O.toast(e.message, "error"); busy(ev.target, false); }
   };
 }
