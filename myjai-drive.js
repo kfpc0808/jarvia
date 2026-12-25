@@ -56,7 +56,8 @@
   function lsKey(k){var o=orgMem();return 'mjd_'+k+'_'+(o?'org'+String(o.fid||'')+'_':'')+vault();}   /* ★ [2026-12-24] 개인 드라이브 때의 폴더 번호를 회사 드라이브에서 쓰지 않게 칸을 따로 */
   function lsGet(k,d){try{var v=localStorage.getItem(lsKey(k));return v==null?d:JSON.parse(v);}catch(e){return d;}}
   function lsSet(k,v){try{localStorage.setItem(lsKey(k),JSON.stringify(v));}catch(e){}}
-  function isOn(){return allowed()&&lsGet('on',false)===true;}
+  function onK(){return orgMem()?'on4':'on';}   /* ★ [2026-12-26] 회사 구성원은 회사 저장(약관 제29조의4) 동의를 따로 — 예전 문구(본인 드라이브)로 받은 동의를 쓰지 않음 */
+  function isOn(){return allowed()&&lsGet(onK(),false)===true;}
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function $(id){return document.getElementById(id);}
   function today(){var d=new Date(Date.now()+9*3600000);return d.toISOString().slice(0,10);}
@@ -431,6 +432,7 @@
     +'#mjdOv .mjd-fbsel-bar button{border:0;border-radius:8px;padding:7px 12px;font-size:12.5px;font-weight:700;font-family:inherit;cursor:pointer}'
     +'#mjdOv .mjd-fbsel-bar .no{background:#fff;color:#15294A}#mjdOv .mjd-fbsel-bar .yes{background:#D93A2E;color:#fff}'
     +'#mjdOv .mjd-wmini p{margin:0;padding:6px 0;border-top:1px solid #F1E6CF;font-size:13px;line-height:1.55;color:#4B5563;word-break:keep-all}#mjdOv .mjd-wmini b{color:#15294A}'
+    +'#mjdOv .mjd-og .mjd-h{font-size:19px;line-height:1.4;margin-bottom:8px}#mjdOv .mjd-og .mjd-wmini p{font-size:14.5px;line-height:1.6;padding:10px 0}#mjdOv .mjd-og .mjd-wmini b{font-size:15.5px}'   /* ★ [2026-12-26] 회사 구성원 첫 화면 */
     +'#mjdOv .mjd-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;background:#EEF1F6;border-radius:12px;padding:4px;margin:-2px 0 14px}'
     +'#mjdOv .mjd-tabs button{border:0;background:transparent;border-radius:9px;padding:10px 4px;font-size:13.5px;font-weight:800;color:#5B6475;font-family:inherit;cursor:pointer;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     +'#mjdOv .mjd-tabs button.on{background:#15294A;color:#fff;box-shadow:0 2px 6px rgba(21,41,74,.25)}'
@@ -532,6 +534,7 @@
     if(!$('mjdListWrap'))await renderMain();
     var el=id?$(id):$('mjdIn');if(!el)return;
     try{el.scrollIntoView({behavior:'smooth',block:i===1?'start':'center'});}catch(e){el.scrollIntoView();}
+    if(i===0&&orgMem()){toast('회사 드라이브에 저장되고 있어요');return;}   /* ★ [2026-12-26] */
     if(i===0)toast(S.email?('구글 드라이브가 연결돼 있어요 ('+S.email+')'):'구글 드라이브가 연결돼 있어요');
   }
   function close(){var ov=$('mjdOv');if(ov)ov.style.display='none';ui.open=false;}
@@ -562,6 +565,7 @@
 
   /* ① 동의 */
   function renderConsent(){
+    if(orgMem()){renderConsentOrg();return;}   /* ★ [2026-12-26] 회사 구성원 — 저장 위치·약관 조항이 달라 화면을 따로 */
     var b=shell();
     b.innerHTML=steps(0)
       +'<div class="mjd-card"><p class="mjd-h">고객 자료 저장 안내</p>'
@@ -578,21 +582,46 @@
     $('mjdAgree').onchange=function(){$('mjdStart').disabled=!this.checked;};
     $('mjdStart').onclick=startConnect;
   }
+  /* ★ [2026-12-26] 회사 구성원 — 위에는 영업에 도움이 되는 점, 저장 위치는 한 줄, 나머지는 이용약관 제29조의4 */
+  function renderConsentOrg(){
+    var b=shell();
+    b.innerHTML=steps(0)
+      +'<div class="mjd-card mjd-why mjd-og"><p class="mjd-h">💡 고객 자료를 올려 두면<br>영업이 이렇게 달라져요</p>'
+      +'<div class="mjd-wmini"><p>📅 <b>미팅 준비가 빨라져요</b><br>「내일 미팅 준비해 줘」 → 지난 상담과 고객의 관심사, 이번에 꺼낼 이야기를 정리해 드려요.</p>'
+      +'<p>📄 <b>제안할 거리가 보여요</b><br>증권을 올리면 겹치거나 비어 있는 보장, 보험료가 오르는 시점을 찾아 드려요.</p>'
+      +'<p>📊 <b>법인 대표와 할 이야기가 생겨요</b><br>재무자료를 올리면 가지급금·이익잉여금·퇴직금 준비 같은 상담 포인트를 뽑아 드려요.</p>'
+      +'<p>📲 <b>고객에게 보낼 자료까지 이어져요</b><br>분석한 내용으로 카톡 문구와 제안서를 바로 만들어 드려요.</p></div></div>'
+      +'<div class="mjd-card"><p class="mjd-p" style="margin:0;font-size:15px;color:#15294A;word-break:keep-all">🏢 올린 자료는 <b>회사 구글 드라이브의 내 폴더</b>에 저장됩니다.</p>'
+      +'<label class="mjd-ck"><input type="checkbox" id="mjdAgree"><span>이용약관 제29조의4(단체회원의 고객 자료 저장)에 동의합니다</span></label>'
+      +'<button type="button" class="mjd-link" id="mjdTerm" style="margin:-4px 0 12px 26px">약관 내용 보기 ›</button><div id="mjdTermX"></div>'
+      +'<button type="button" class="mjd-btn gold" id="mjdStart" disabled>동의하고 시작하기</button>'
+      +'<div class="mjd-err" id="mjdErr"></div></div>';
+    $('mjdAgree').onchange=function(){$('mjdStart').disabled=!this.checked;};
+    $('mjdStart').onclick=startConnect;
+    $('mjdTerm').onclick=async function(){
+      var x=$('mjdTermX');if(x.innerHTML){x.innerHTML='';this.textContent='약관 내용 보기 ›';return;}
+      this.textContent='약관 접기';x.innerHTML='<p class="mjd-acc">불러오는 중…</p>';
+      var t='';try{t=await window.__mjdConsent.term();}catch(e){}
+      x.innerHTML=t?'<div style="max-height:240px;overflow:auto;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;background:#F7F8FB;border:1px solid #DDE3EC;border-radius:10px;padding:12px;margin:0 0 12px;font-size:12.5px;line-height:1.7;color:#475569">'+esc(t)+'</div>'
+        :'<p class="mjd-acc">약관을 불러오지 못했어요. 메인 화면 맨 아래 「이용약관」에서 보실 수 있어요.</p>';
+    };
+  }
   function startConnect(){
-    var bt=$('mjdStart');if(bt){bt.disabled=true;bt.textContent='구글 연결 확인 중…';}
+    var bt=$('mjdStart');if(bt){bt.disabled=true;bt.textContent=orgMem()?'회사 드라이브 확인 중…':'구글 연결 확인 중…';}
     var go=function(){agreeAndSync();};
     if(!window.mpcDriveGate){go();return;}
     window.mpcDriveGate(true).then(function(r){
       if(r==='ok'){go();return;}
       if(bt){bt.disabled=false;bt.textContent='동의하고 시작하기';}
       if(window.mpcGateOpen)window.mpcGateOpen(r,go,startConnect);
-      else{var er=$('mjdErr');if(er)er.textContent='구글 드라이브 연결이 필요해요. 잠시 뒤 다시 눌러 주세요.';}
+      else{var er=$('mjdErr');if(er)er.textContent=orgMem()?'회사 드라이브에 연결하지 못했어요. 잠시 뒤 다시 눌러 주세요.':'구글 드라이브 연결이 필요해요. 잠시 뒤 다시 눌러 주세요.';}
     },function(){if(bt){bt.disabled=false;bt.textContent='동의하고 시작하기';}});
   }
   async function agreeAndSync(){
-    try{if(window.__mjdConsent&&window.__mjdConsent.set)await window.__mjdConsent.set({on:true,ver:VER,agree:true});}
+    try{if(orgMem())await window.__mjdConsent.orgSet();   /* ★ [2026-12-26] 회사 저장 동의는 서버(org_consents)에 기록 */
+      else if(window.__mjdConsent&&window.__mjdConsent.set)await window.__mjdConsent.set({on:true,ver:VER,agree:true});}
     catch(e){var er=$('mjdErr');if(er)er.textContent='동의 기록을 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.';var bt=$('mjdStart');if(bt){bt.disabled=false;bt.textContent='동의하고 시작하기';}return;}
-    lsSet('on',true);
+    lsSet(onK(),true);if(orgMem())lsSet('whyOff',true);   /* 방금 본 「좋은 점」을 바로 또 펼치지 않음 */
     firstSync();
   }
   /* 처음 한 번 — 기존 고객 복사 */
@@ -638,7 +667,7 @@
     if(ex){var m=String(ex.addr).match(/([가-힣0-9]+(동|읍|면))(\s|$)/);if(m)dong=m[1];}
     var qs=['자비아, 오늘 미팅 준비해 줘','자비아, '+n+' 고객 보장 분석해 줘',dong?('자비아, 오늘 '+dong+' 가는데 그쪽 고객 알려 줘'):'자비아, 연락한 지 오래된 고객 알려 줘'];
     return '<div class="mjd-card" id="mjdClaude" style="border-color:#C9A96E;background:#FFFCF5"><p class="mjd-h">③ 이제 Claude에서 이렇게 말해 보세요</p>'
-      +'<p class="mjd-p">Claude에 자비아 AI와 구글 드라이브를 연결해 두면, 말 한마디로 고객 정보와 자료를 찾아 드려요.</p>'
+      +'<p class="mjd-p">Claude에 자비아 AI'+(orgMem()?'만':'와 구글 드라이브를')+' 연결해 두면, 말 한마디로 고객 정보와 자료를 찾아 드려요.</p>'
       +qs.map(function(q,i){return '<div class="mjd-q"><span>“'+esc(q)+'”</span><button type="button" data-mjdq="'+i+'">복사</button></div>';}).join('')
       +(function(){var ok=false;try{var v=+(localStorage.getItem('myjai_conn_ok')||0);ok=v>0&&Date.now()-v<2592000000;}catch(e){}   /* ★ [2026-12-14] 미연결이면 연결 도우미로 */
         return ok?'<a href="myjai-connect.html" target="_blank" rel="noopener" class="mjd-btn line" style="text-align:center;text-decoration:none;margin-top:12px">메일·일정 연결 보기 ›</a>'
@@ -724,7 +753,7 @@
       +(list.length?claudeCard(list):'')
       +'<p class="mjd-acc" id="mjdAcc">'+(S.email?('연결된 구글 계정: '+esc(S.email)+' — Claude에도 같은 계정으로 드라이브를 연결해 주세요'):'')+'</p>'
       +'<div id="mjdQuota">'+quotaHtml(S.quota)+'</div>'
-      +'<p style="text-align:center;margin:8px 0 0"><button type="button" class="mjd-link" id="mjdRoot">내 드라이브에서 「자비아 고객자료」 열기</button> · <button type="button" class="mjd-link" id="mjdOff">드라이브 자동 정리 끄기</button></p>';
+      +(orgMem()?'':'<p style="text-align:center;margin:8px 0 0"><button type="button" class="mjd-link" id="mjdRoot">내 드라이브에서 「자비아 고객자료」 열기</button> · <button type="button" class="mjd-link" id="mjdOff">드라이브 자동 정리 끄기</button></p>');
     $('mjdAddT').onclick=openAddSheet;$('mjdXlsT').onclick=openExcel;
     wireWhy();
     wireTabs();
@@ -734,8 +763,8 @@
     sr.oninput=function(){clearTimeout(sr._t);sr._t=setTimeout(upd,200);};   /* 입력칸을 다시 그리지 않으므로 조합 중에도 그대로 검색 */
     sr.addEventListener('compositionend',function(){clearTimeout(sr._t);sr._t=setTimeout(upd,0);});
     wireList(list,map);
-    $('mjdRoot').onclick=function(){if(orgMem()){toast('회사 드라이브 자료는 이 화면에서 보실 수 있어요');return;}ensureRoot().then(function(id){window.open('https://drive.google.com/drive/folders/'+id,'_blank','noopener');}).catch(function(){toast('잠시 뒤 다시 눌러 주세요');});};
-    $('mjdOff').onclick=renderOff;
+    if($('mjdRoot'))$('mjdRoot').onclick=function(){if(orgMem()){toast('회사 드라이브 자료는 이 화면에서 보실 수 있어요');return;}ensureRoot().then(function(id){window.open('https://drive.google.com/drive/folders/'+id,'_blank','noopener');}).catch(function(){toast('잠시 뒤 다시 눌러 주세요');});};
+    if($('mjdOff'))$('mjdOff').onclick=renderOff;
     wireQs();
     if(!S.quota||Date.now()-(S.quotaAt||0)>60000)getQuota().then(function(q){var w=$('mjdQuota');if(w)w.innerHTML=quotaHtml(q);}).catch(function(){});
     if(!S.email){dfetch('/drive/v3/about?fields=user(emailAddress)').then(function(r){return r.json();}).then(function(j){S.email=(j.user&&j.user.emailAddress)||'';var a=$('mjdAcc');if(a&&S.email)a.textContent='연결된 구글 계정: '+S.email+' — Claude에도 같은 계정으로 드라이브를 연결해 주세요';}).catch(function(){});}
@@ -779,7 +808,7 @@
   function gb(n){var g=n/1073741824;return g>=100?Math.round(g)+'GB':g>=1?(Math.round(g*10)/10)+'GB':n>=1048576?Math.round(n/1048576)+'MB':'1MB 미만';}
   function quotaLeft(){var q=S.quota;return (q&&q.limit)?Math.max(0,q.limit-q.usage):Infinity;}
   function quotaHtml(q){
-    if(!q)return '';
+    if(!q||orgMem())return '';   /* ★ [2026-12-26] 회사 용량은 회사 전체관리자 화면에만 */
     if(!q.limit)return '<p class="mjd-acc" style="margin-top:4px">💾 구글 저장공간 넉넉함 (용량 제한 없는 계정)</p>';
     var pc=Math.min(100,Math.round(q.usage/q.limit*100)),hi=pc>=90;
     return '<div class="mjd-st"><div class="mjd-stt"><span>💾 구글 저장공간 '+gb(q.limit)+' 중 '+gb(q.usage)+' 사용 · <b>'+gb(Math.max(0,q.limit-q.usage))+' 남음</b></span>'
@@ -794,8 +823,8 @@
     b.innerHTML=steps(1)+'<div class="mjd-card"><p class="mjd-h">+ 고객 추가</p><p class="mjd-p">이름만 넣어도 돼요. 생일을 넣으면 상령일·생일 알림도 챙겨 드려요.</p>'
       +'<label class="mjd-lab">이름 *</label><input class="mjd-inp" id="mjdNm" maxlength="30" value="'+esc(dupName||'')+'">'
       +'<label class="mjd-lab">생년월일</label><input class="mjd-inp" id="mjdBd" inputmode="numeric" placeholder="예: 19750312">'
-      +'<p class="mjd-acc" style="margin:5px 0 0">🔒 자비아 서버에는 <b>월·일만</b> 저장돼요 (생일·상령일 알림용). 출생연도는 회원님 구글 드라이브에만 저장됩니다.</p>'
-      +'<div style="background:#F4F7FB;border:1px solid #DDE3EC;border-radius:10px;padding:10px 12px;margin:12px 0 2px;font-size:12.5px;line-height:1.6;color:#475569">🔒 아래 연락처·주소 등은 <b>자비아 서버에 저장되지 않습니다.</b> 회원님 개인 구글 드라이브에 저장됩니다. (단체회원은 회사 계정 구글 드라이브에 저장)</div>'
+      +'<p class="mjd-acc" style="margin:5px 0 0">🔒 자비아 서버에는 <b>월·일만</b> 저장돼요 (생일·상령일 알림용). 출생연도는 '+(orgMem()?'회사':'회원님')+' 구글 드라이브에만 저장됩니다.</p>'
+      +'<div style="background:#F4F7FB;border:1px solid #DDE3EC;border-radius:10px;padding:10px 12px;margin:12px 0 2px;font-size:12.5px;line-height:1.6;color:#475569">🔒 아래 연락처·주소 등은 <b>자비아 서버에 저장되지 않습니다.</b> '+(orgMem()?'회사 구글 드라이브에 저장됩니다.':'회원님 개인 구글 드라이브에 저장됩니다. (단체회원은 회사 계정 구글 드라이브에 저장)')+'</div>'
       +'<label class="mjd-lab">연락처</label><input class="mjd-inp" id="mjdPh" inputmode="tel" placeholder="010-0000-0000">'
       +'<label class="mjd-lab">주소 (동 이름까지)</label><input class="mjd-inp" id="mjdAd" placeholder="예: 서울 서초구 방배동">'
       +'<div class="mjd-row2"><div><label class="mjd-lab">직업</label><input class="mjd-inp" id="mjdJb" maxlength="40"></div>'
@@ -1354,10 +1383,12 @@
     }
     shell().innerHTML='<p class="mjd-acc" style="text-align:center;padding:40px 0">불러오는 중…</p>';
     await waitFor(function(){return window.ccStorage&&window.__mpcEnsureCustomers;},10000);
-    if(!lsGet('on',false)){
+    if(orgMem()){   /* ★ [2026-12-26] */
+      if(!lsGet('on4',false)){try{if(await window.__mjdConsent.orgGet())lsSet('on4',true);}catch(e){}}
+    }else if(!lsGet('on',false)){
       try{var c=window.__mjdConsent&&window.__mjdConsent.get?await window.__mjdConsent.get():null;if(c&&c.on===true&&(c.ver||0)>=VER)lsSet('on',true);}catch(e){}
     }
-    if(!lsGet('on',false)){renderConsent();return;}
+    if(!lsGet(onK(),false)){renderConsent();return;}
     if(!lsGet('first',0)){if(await alreadyReady())return;firstSync();return;}
     if(opt.cid){openCust(opt.cid);return;}
     renderMain();
