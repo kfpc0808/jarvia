@@ -640,7 +640,7 @@ async function mcLoadRole(uid){
 }
 /* ★ [2026-09-10] 인라인 스크립트(알림톡 안내)에서 참조할 수 있게 노출 */
 function mcSyncLoginId(){try{window.mcLoginId=mcLoginId;}catch(_e){}}
-const mcIsMember=()=>(typeof MCV!=='undefined'&&MCV)||MC_MEMBER_ROLES.includes(mcRole);   /* ★ [2026-08-15] 고객 열람 모드는 결제 게이트 없이 무료 열람 */
+const mcIsMember=()=>(typeof MCP!=='undefined'&&MCP)||(typeof MCV!=='undefined'&&MCV)||MC_MEMBER_ROLES.includes(mcRole);   /* ★ [2026-08-15] 고객 열람 모드는 결제 게이트 없이 무료 열람 */
 async function mcCheckPaid(dateId){
   if(mcPaid[dateId])return true;
   try{
@@ -794,7 +794,7 @@ function fmtDate(r){
 const _mcKeys={};
 async function prefetchShareKey(fileDate){
   const fd=String(fileDate||'').replace(/\D/g,'');
-  if(!fd||_mcKeys[fd]||MCV)return;            /* 고객 뷰어는 링크를 만들지 않는다 */
+  if(!fd||_mcKeys[fd]||MCV||MCP)return;   /* ★ [2026-12-25] 관리자 미리보기도 링크를 만들지 않는다 */            /* 고객 뷰어는 링크를 만들지 않는다 */
   if(!auth.currentUser)return;
   try{
     const kr=await httpsCallable(fns,'mcShareKey')({mode:'make',fileDate:fd});
@@ -828,7 +828,7 @@ function show(){
       : `<div class="report-card" id="capArea">${renderConsensus(r)}</div>`;
     const _dl=!(r.status==='done'&&r.ko);
     _setShareDisabled(_dl);
-    try{ mcTtsInit(r.id,r.ttsUrls); }catch(_e){ console.warn('[MC-TTS] 주입 실패',_e); }   /* ★ [2026-09-02] 섹션 낭독 바 주입 */
+    if(!MCP) try{ mcTtsInit(r.id,r.ttsUrls); }catch(_e){ console.warn('[MC-TTS] 주입 실패',_e); }   /* ★ [2026-09-02] 섹션 낭독 바 주입 */
   }else{
     const _f=fmtDate(r),_ck=r.id;
     _setShareDisabled(true);   /* 미결제 상태 — 아래 _setShareDisabled 정책 스위치 참조 */
@@ -1089,10 +1089,36 @@ function _setShareDisabled(v){
 /* ★ [2026-08-15] 고객 열람 모드 — ?v=1&fc={loginId}
    컨설턴트가 복사한 링크로 고객이 들어온 경우. 로그인·결제 없이 열람만 가능하며,
    상담 Tip·저장 버튼 등 컨설턴트 전용 요소는 감춘다. */
+/* ★ [2026-12-25] 관리자 미리보기 — ?preview=admin
+   관리자 화면(admin.html 「모닝 컨센서스 관리」)이 보낸 원고(발행본·시험본·이전본·고친 파일)를 회원 화면과 똑같이 그린다.
+   같은 사이트에서 이 창을 연 창(opener)이 보낸 원고만 받고, 데이터베이스에는 아무것도 쓰지 않는다(로그인·결제·공유·낭독 건너뜀). */
+const MCP=(function(){try{return new URLSearchParams(location.search).get('preview')==='admin';}catch(_e){return false;}})();
+function mcPreviewInit(){
+  document.body.classList.add('mcpreview');
+  ['btnShare','btnAlim','btnAlimGuide','btnPrev','btnNext'].forEach(function(id){var el=document.getElementById(id);if(el)el.style.display='none';});
+  const bar=document.createElement('div');bar.id='mcpBar';
+  bar.style.cssText='position:sticky;top:0;z-index:999;background:#B71C1C;color:#fff;font-size:13px;font-weight:700;padding:8px 14px;text-align:center;line-height:1.5;word-break:keep-all';
+  bar.textContent='관리자 미리보기 — 회원에게 보이지 않습니다 (원고를 기다리는 중…)';
+  document.body.insertBefore(bar,document.body.firstChild);
+  const esc2=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  window.addEventListener('message',async function(ev){
+    if(ev.origin!==location.origin||ev.source!==window.opener)return;
+    const p=ev.data||{};if(p.type!=='mc-preview-data'||!p.ko)return;
+    const fd=String(p.fileDate||'').replace(/\D/g,'');if(!/^\d{8}$/.test(fd))return;
+    let base={};try{const sn=await getDoc(doc(db,'morning_consensus',fd));if(sn.exists())base=sn.data();}catch(_e){}
+    const r=Object.assign({},base,{id:fd,fileDate:fd,date:base.date||(fd.slice(0,4)+'-'+fd.slice(4,6)+'-'+fd.slice(6,8)),status:'done',
+      ko:p.ko,firmList:p.firmList||base.firmList||[],totalFirms:p.totalFirms||base.totalFirms||0,collectedAt:p.collectedAt||base.collectedAt||'',ttsUrls:null});
+    archive=[r];curIdx=0;renderDateList();show();
+    const ds=document.getElementById('dateSub');if(ds)ds.textContent=p.label||'관리자 미리보기';
+    bar.innerHTML='관리자 미리보기 · '+esc2(p.label||'')+' — 회원에게 보이지 않습니다';
+  });
+  if(window.opener){try{window.opener.postMessage({type:'mc-preview-ready'},location.origin);}catch(_e){}}
+  else{document.getElementById('dateMain').innerHTML='&nbsp;';document.getElementById('main').innerHTML='<div class="empty"><div class="empty-icon">🔍</div><p>관리자 화면의 「모닝 컨센서스 관리」에서 「보기」로 여는 화면입니다.</p></div>';bar.textContent='관리자 미리보기';}
+}
 const MCV = (function(){
   try{
     const q=new URLSearchParams(location.search);
-    if(q.get('v')!=='1')return null;
+    if(q.get('v')!=='1'||q.get('preview')==='admin')return null;
     const fc=(q.get('fc')||'').trim();
     if(!/^[A-Za-z0-9_.@가-힣-]{1,50}$/.test(fc))return null;
     /* ★ [2026-09-10] c(고객 ID) — 알림톡 고객별 링크. 서명 검증·열람 기록에 함께 쓴다 */
@@ -2143,7 +2169,8 @@ window.editFcCard=editFcCard;
 
 /* ── 인증 확인 후 로드 (daily-report.html과 동일 정책: 로그인 회원 전 등급 열람) ── */
 /* ★ [2026-08-15] 고객 열람 모드는 로그인 없이 바로 렌더 */
-if(MCV){
+if(MCP){ mcPreviewInit(); }   /* ★ [2026-12-25] 관리자 미리보기 — 로그인 흐름·자료 목록 불러오기 건너뜀 */
+else if(MCV){
   (async()=>{
     document.body.classList.add('mcview');
     await loadFcProfileByLoginId(MCV.fc);

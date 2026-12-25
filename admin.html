@@ -31282,6 +31282,8 @@ async function ttpOgMake(tid,silent){
 window.ttpFix=ttpFix;window.ttpDel=ttpDel;window.ttpPool=ttpPool;window.ttpBatch=ttpBatch;window.ttpBatchCancel=ttpBatchCancel;window.ttpLoad=ttpLoad;window.ttpRender=ttpRender;window.ttpFilter=ttpFilter;window.ttpToggle=ttpToggle;window.ttpTab=ttpTab;window.ttpGen=ttpGen;window.ttpSkip=ttpSkip;window.ttpApprove=ttpApprove;window.ttpUnpub=ttpUnpub;window.ttpRestore=ttpRestore;
 /* ═══ ★ [2026-12-24] 모닝 컨센서스 관리 (functions/consensusReport.js mcAdmin) ═══ */
 const MCA_EDIT=new Set(['text','headline','detail','explain','full','oneLiner','lead','closing','caution','label','outlook','strategy','midTerm','consultTip','overallTemp','overallDirection']);
+const MCA_LB={text:'본문',headline:'제목',detail:'설명',explain:'풀이',full:'전체',oneLiner:'한 줄 요약',lead:'도입',closing:'마무리',caution:'주의',label:'대상',outlook:'전망',strategy:'전략',midTerm:'중기',consultTip:'상담 팁',overallTemp:'시장 온도',overallDirection:'지수 방향',items:'항목',grid:'항목',easyGuide:'쉬운 풀이',picks:'고른 항목',firmList:'증권사',agreeFirms:'같은 의견 증권사',disagreeFirms:'다른 의견 증권사',notCoveredFirms:'다루지 않은 증권사',firm:'증권사',term:'용어',direction:'방향'};
+const MCA_HIDE=new Set(['id','icon','key','tier','tag','tagType','agreeCount','chars','blockFallback','dropped','date','totalFirms']);
 const MCA_SEC={meta:'기본 정보',prevDayRecap:'전일 리뷰',outlook:'시장 전망',strategy:'투자 전략',midTerm:'중기 전망',firmBriefs:'증권사별 요약',todayGuide:'오늘의 가이드',consultTip:'상담 팁'};
 const MCA_SZ=[['total','전체'],['prevDayRecap','전일 리뷰'],['outlook','시장 전망'],['strategy','투자 전략'],['midTerm','중기 전망'],['firmBriefs','증권사별 요약'],['todayGuide','오늘의 가이드'],['consultTip','상담 팁'],['perFirm','1개사당 요약']];
 let _mcaInfo=null,_mcaTimer=null;
@@ -31323,13 +31325,19 @@ function mcaRender(){
 }
 /* 원고 → 사람이 읽고 고칠 수 있는 HTML (글자마다 data-mc="위치") */
 function mcaBuildHtml(d,fd,which){
+  const lb=k=>MCA_LB[k]||k;
   const sub=(o,path,depth)=>{
-    if(Array.isArray(o))return o.map((it,i)=>{const nm=it&&typeof it==='object'?(it.firm||it.term||it.label||it.id||''):'';
-      return `<div class="it"><div class="ih">${i+1}${nm?' · '+mcaEsc(nm):''}</div>${sub(it,path+'.'+i,depth+1)}</div>`;}).join('');
+    if(Array.isArray(o)){
+      if(o.every(v=>v==null||typeof v!=='object'))return o.length?`<div class="ro">${o.map(mcaEsc).join(' · ')}</div>`:'';   // 글자·숫자 목록은 한 줄로
+      return o.map((it,i)=>{const nm=it&&typeof it==='object'?(it.firm||it.term||it.label||''):'';
+        return `<div class="it"><div class="ih">${i+1}${nm?' · '+mcaEsc(nm):''}</div>${sub(it,path+'.'+i,depth+1)}</div>`;}).join('');
+    }
     if(o&&typeof o==='object')return Object.keys(o).map(k=>{const v=o[k],p=path?path+'.'+k:k;
-      if(typeof v==='string'){if(!MCA_EDIT.has(k))return v.length<40?`<div class="ro">${mcaEsc(k)}: ${mcaEsc(v)}</div>`:'';
-        return `<div class="f"><div class="lb">${mcaEsc(k)}</div><div class="tx" contenteditable="true" data-mc="${mcaEsc(p)}">${mcaEsc(v)}</div></div>`;}
-      if(v&&typeof v==='object'){const inner=sub(v,p,depth+1);return inner?`<div class="g"><div class="gh">${mcaEsc(k)}</div>${inner}</div>`:'';}
+      if(MCA_HIDE.has(k))return '';
+      if(typeof v==='string'){if(!MCA_EDIT.has(k))return (k==='firm'||k==='term'||k==='label')?'':(v.length<60?`<div class="ro">${mcaEsc(lb(k))}: ${mcaEsc(v)}</div>`:'');
+        return `<div class="f"><div class="lb">${mcaEsc(lb(k))}</div><div class="tx" contenteditable="true" data-mc="${mcaEsc(p)}">${mcaEsc(v)}</div></div>`;}
+      if(typeof v==='number'||typeof v==='boolean')return '';
+      if(v&&typeof v==='object'){const inner=sub(v,p,depth+1);return inner?`<div class="g"><div class="gh">${mcaEsc(lb(k))}</div>${inner}</div>`:'';}
       return '';}).join('');
     return '';
   };
@@ -31357,10 +31365,21 @@ var h='<!DOCTYPE html>\\n'+document.documentElement.outerHTML,b=new Blob([h],{ty
 a.download=document.title.replace(/\\s+/g,'_')+'_수정.html';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1000);}<\/script></body></html>`;
 }
 async function mcaFetch(which,vid){const fd=mcaFd();const d=await mcaApi({action:'get',fileDate:fd,which,vid});return {d,fd};}
-async function mcaView(which,vid){
-  try{const {d,fd}=await mcaFetch(which,vid);const w=window.open('','_blank');if(!w)return alert('팝업이 막혔습니다');w.document.open();w.document.write(mcaBuildHtml(d,fd,which==='pub'?'view':which));w.document.close();}
-  catch(e){alert('불러오기 실패: '+e.message);}
+/* ★ [2026-12-25] 실제 회원 화면(consensus.html?preview=admin)으로 미리보기
+   창은 누른 즉시 연다(원고를 받은 뒤 열면 브라우저가 팝업으로 막을 수 있음). 창의 「준비」 신호와 원고가 둘 다 오면 보낸다. */
+function mcaPreview(getData,label){
+  const w=window.open('consensus.html?preview=admin','_blank');if(!w){alert('팝업이 막혔습니다. 이 사이트의 팝업을 허용해 주세요');return;}
+  let ready=false,pack=null,sent=false;
+  const send=()=>{if(sent||!ready||!pack)return;sent=true;window.removeEventListener('message',on);
+    try{w.postMessage({type:'mc-preview-data',fileDate:pack.fd,label,ko:pack.d.ko,firmList:pack.d.firmList,totalFirms:pack.d.totalFirms,collectedAt:pack.d.collectedAt},location.origin);}catch(_e){}};
+  const on=ev=>{if(ev.source===w&&ev.origin===location.origin&&ev.data&&ev.data.type==='mc-preview-ready'){ready=true;send();}};
+  window.addEventListener('message',on);
+  setTimeout(()=>window.removeEventListener('message',on),120000);
+  Promise.resolve().then(getData).then(x=>{pack=x;send();}).catch(e=>{try{w.close();}catch(_e){}alert('불러오기 실패: '+e.message);});
 }
+const MCA_WN={pub:'발행본',test:'시험본',version:'이전본'};
+const mcaDl=fd=>`${fd.slice(0,4)}-${fd.slice(4,6)}-${fd.slice(6,8)}`;
+function mcaView(which,vid){const fd=mcaFd();mcaPreview(()=>mcaFetch(which,vid),`${mcaDl(fd)} ${MCA_WN[which]||''}`);}
 async function mcaDown(which,vid){
   try{const {d,fd}=await mcaFetch(which,vid);const h=mcaBuildHtml(d,fd,which);const b=new Blob([h],{type:'text/html'});const a=document.createElement('a');
     a.href=URL.createObjectURL(b);a.download=`모닝컨센서스_${fd}_${which==='test'?'시험본':which==='version'?'이전본':'발행본'}.html`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);}
@@ -31387,9 +31406,11 @@ async function mcaFilePicked(inp){
     const m=document.createElement('div');m.className='mca-mdl';
     m.innerHTML=`<div class="bx"><h3>바뀐 곳 ${rows.length}군데</h3><div style="font-size:12.5px;color:#6b7590;margin-bottom:10px">빨간 글이 지금 발행본, 초록 글이 올린 파일입니다. 반영하면 낭독 음성과 고객 배너도 새로 만듭니다.</div>
       ${rows.map(([p,o,n])=>`<div class="df"><div class="p">${mcaEsc(p)}</div><del>${mcaEsc(o)}</del><ins>${mcaEsc(n)}</ins></div>`).join('')}
-      <div class="acts"><button class="btn btn-sec" id="mca-x">취소</button><button class="btn" id="mca-ok">발행본에 반영</button></div></div>`;
+      <div class="acts"><button class="btn btn-sec" id="mca-x">취소</button><button class="btn btn-sec" id="mca-pv">반영 후 모습 보기</button><button class="btn" id="mca-ok">발행본에 반영</button></div></div>`;
     document.body.appendChild(m);
     m.querySelector('#mca-x').onclick=()=>m.remove();
+    m.querySelector('#mca-pv').onclick=()=>{const ko=JSON.parse(JSON.stringify(d.ko));rows.forEach(([p,,n])=>{const ks=p.split('.');let a=ko;for(let i=0;i<ks.length-1;i++)a=a[ks[i]];a[ks[ks.length-1]]=n;});
+      const fd=mcaFd();mcaPreview(()=>({d:{...d,ko},fd}),`${mcaDl(fd)} 고친 파일 (아직 반영 안 됨)`);};
     m.querySelector('#mca-ok').onclick=async ev=>{ev.target.disabled=true;ev.target.textContent='반영 중… (음성 다시 만드는 데 1~2분)';
       try{const r=await mcaApi({action:'applyEdits',fileDate:mcaFd(),edits,baseUpdatedAt:base?Number(base):null});m.remove();alert(`반영했습니다 (${r.changed}곳)`);mcaLoad();}
       catch(e){ev.target.disabled=false;ev.target.textContent='발행본에 반영';alert('반영 실패: '+e.message);}};
