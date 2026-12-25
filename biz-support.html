@@ -687,18 +687,25 @@ async function init(){
     if(_qf&&/^\d{1,2}$/.test(_qf))window._bannerFresh=_qf;
     const qp=_sp.get('company');
     if(qp){ const i=SAVED.findIndex(x=>x.name===qp); if(i>=0) applyCompany(i); }
-    /* ★ [2026-12-24] 회사 한 장 보고서에서 진입: ?cbRegion=·cbDist=·cbYear=·cbEmp= → 고객기업 조건 칸만 채운다(저장하지 않음) */
+    /* ★ [2026-12-24] 회사 한 장 보고서에서 진입: ?cbRegion=·cbDist=·cbYear=·cbEmp= → 고객기업 조건 칸만 채운다(저장하지 않음)
+       ★ [2026-12-25] cbKsic=(표준산업분류 11차, 2~5자리)·cbSec=(대분류 영문 한 글자)도 받는다 — 코드표에 있는 코드만 채운다 */
     const _cbR=_sp.get('cbRegion')||'', _cbY=(_sp.get('cbYear')||'').replace(/\D/g,'').slice(0,4), _cbE=(_sp.get('cbEmp')||'').replace(/\D/g,'').slice(0,6);
-    if(!qp&&(_cbR||_cbY||_cbE)){
+    const _cbK0=(_sp.get('cbKsic')||'').replace(/\D/g,'').slice(0,5);
+    const _cbK=(_cbK0.length>=2&&(KSIC||[]).some(k=>k.code===_cbK0))?_cbK0:'';
+    const _cbI=({A:'agri',C:'manu',F:'const',G:'whole',H:'logis',I:'food',J:'it',M:'sci',P:'edu',Q:'health'})[(_sp.get('cbSec')||'').slice(0,1)]||'';
+    if(!qp&&(_cbR||_cbY||_cbE||_cbK)){
       const _rg=REGIONS.includes(_cbR)?_cbR:'';
-      state={...state,region:_rg,dist:'',year:_cbY,emp:_cbE};
+      state={...state,region:_rg,dist:'',year:_cbY,emp:_cbE,ind:_cbI,ksic:_cbK};
+      $('f-ind').value=_cbI; setKsicCascade(_cbK);
       $('f-region').value=_rg; fillDist(_rg,_sp.get('cbDist')||''); state.dist=$('f-dist').value;
       $('f-year').value=_cbY; $('f-emp').value=_cbE; shown=PAGE_SIZE;
       /* 가져온 조건과 비어 있는 조건을 한 번 알려 준다 */
       try{
         const _nm=(_sp.get('cbName')||'').slice(0,40), _E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-        const _got=[['지역',state.region],['시·군·구',state.dist],['설립연도',state.year],['직원수',state.emp?state.emp+'명':'']].filter(x=>x[1]);
-        const _miss=[['f-region','지역',!state.region],['f-dist','시·군·구',!!state.region&&!state.dist],['f-size','기업규모',true],['f-ind','업종(대분류)',true],['k2','표준산업분류',true],['f-year','설립연도',!state.year],['f-emp','직원수',!state.emp],['certs','보유 인증',true]].filter(x=>x[2]);
+        const _indL=(IND_GROUPS.find(g=>g.v===state.ind)||{}).label||'';
+        const _ksL=state.ksic?(state.ksic+' '+getKsicName(state.ksic)+(state.ksic.length<5?' (세부 업종은 직접 선택)':'')):'';
+        const _got=[['지역',state.region],['시·군·구',state.dist],['업종(대분류)',_indL],['표준산업분류',_ksL],['설립연도',state.year],['직원수',state.emp?state.emp+'명':'']].filter(x=>x[1]);
+        const _miss=[['f-region','지역',!state.region],['f-dist','시·군·구',!!state.region&&!state.dist],['f-size','기업규모',true],['f-ind','업종(대분류)',!state.ind],[({0:'k2',2:'k3',3:'k4',4:'k5'})[state.ksic.length]||'k2',state.ksic?'표준산업분류 세부':'표준산업분류',state.ksic.length<5],['f-year','설립연도',!state.year],['f-emp','직원수',!state.emp],['certs','보유 인증',true]].filter(x=>x[2]);
         const _ov=document.createElement('div');
         _ov.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(9,18,36,.6);display:flex;align-items:center;justify-content:center;padding:14px';
         _ov.innerHTML='<div style="background:#fff;border-radius:16px;max-width:480px;width:100%;max-height:88vh;overflow:auto;box-shadow:0 20px 50px rgba(8,18,40,.35)">'
@@ -708,7 +715,7 @@ async function init(){
           +(_got.length?_got.map(x=>'<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 12px;background:#F1F8F4;border-radius:8px;margin-bottom:5px;font-size:15px"><span style="color:#4A586B">'+x[0]+'</span><b style="color:#12294A">'+_E(x[1])+'</b></div>').join(''):'<div style="font-size:14.5px;color:#6B7889">없음</div>')
           +'<div style="font-size:14px;font-weight:800;color:#9A6B00;margin:14px 0 6px">아직 비어 있는 항목 — 누르면 그 칸으로 갑니다</div>'
           +'<div style="display:flex;flex-wrap:wrap;gap:6px">'+_miss.map(x=>'<button type="button" data-cbgo="'+x[0]+'" style="font-family:inherit;font-size:14.5px;font-weight:700;color:#7A5200;background:#FFF6DF;border:1px solid #ECD28A;border-radius:20px;padding:7px 13px;cursor:pointer">'+x[1]+'</button>').join('')+'</div>'
-          +'<p style="font-size:13.5px;color:#5C6B80;line-height:1.6;margin-top:12px">비어 있는 항목은 공개 자료에 없어 채우지 못했습니다. 아는 만큼 넣으면 공고가 더 정확하게 좁혀집니다. 가져온 값도 실제와 다르면 고쳐 주세요.</p>'
+          +'<p style="font-size:13.5px;color:#5C6B80;line-height:1.6;margin-top:12px">비어 있는 항목은 공개 자료에 없어 채우지 못했습니다. 아는 만큼 넣으면 공고가 더 정확하게 좁혀집니다. 가져온 값도 실제와 다르면 고쳐 주세요.'+(state.ksic||state.ind?' 업종은 국민연금에 등록된 업종 기준이라 실제 주된 사업과 다를 수 있습니다.':'')+'</p>'
           +'<button type="button" data-cbgo="" style="font-family:inherit;width:100%;margin-top:14px;font-size:16px;font-weight:800;padding:12px;border:0;border-radius:10px;background:linear-gradient(135deg,#D4B05A,#C29A3E);color:#12294A;cursor:pointer">확인</button>'
           +'</div></div>';
         _ov.addEventListener('click',e=>{ const b=e.target.closest('[data-cbgo]'); if(!b&&e.target!==_ov) return; _ov.remove(); const id=b&&b.dataset.cbgo; if(id){ const el=document.getElementById(id); if(el){ el.scrollIntoView({behavior:'smooth',block:'center'}); try{ if(!el.disabled&&el.focus) el.focus({preventScroll:true}); }catch(_){} } } });
