@@ -10,7 +10,7 @@
  */
 const BRAND_URL = "https://asia-northeast3-jarvia-platform.cloudfunctions.net/orgBrand";
 const SITE = "https://jarvia.co.kr";
-const VER = "20261225";
+const VER = "20261225e";
 /* 이름을 미리 적어 둔 단체 — 서버가 잠들어 있어 대답이 늦어도 이름이 빠지지 않게 바로 쓴다(서비스명을 바꾸면 여기도 고칠 것). 그림도 이 단체만 전용 그림 */
 const NAMES = { excel: "엑셀세일즈파트너", jvtest: "자비아 시험" };
 const BOT_RE = /kakaotalk-scrap|kakaostory|facebookexternalhit|facebot|twitterbot|slackbot|discordbot|telegrambot|linkedinbot|whatsapp|line\/|naver|yeti|daum|bot|crawler|spider|scrap|preview/i;
@@ -33,9 +33,9 @@ export default async function handler(request, context) {
 
   const response = await context.next();
   if (!/text\/html/.test(response.headers.get("content-type") || "")) return response;
-  const kind = leader ? "관리자·리더 전용" : "구성원 전용";
-  const title = name ? `${name} — ${kind}` : `${kind} 페이지`;
-  const desc = leader ? "관리자와 리더가 로그인하는 화면입니다." : "회사 구성원이 로그인하고 가입하는 화면입니다.";
+  const kind = leader ? "관리 화면 로그인" : "전용 로그인";
+  const title = name ? `${name} — ${kind}` : `회사 ${kind}`;
+  const desc = leader ? "관리자와 리더가 조직 현황을 보는 화면입니다." : "소속된 모든 분이 로그인하고 가입하는 화면입니다.";
   const img = `${SITE}/${known ? base : "default"}_${leader ? "leader" : "member"}.jpg?v=${VER}`;
   const tags = `<title>${esc(title)}</title>
   <meta name="description" content="${esc(desc)}">
