@@ -6284,7 +6284,7 @@ function ccStoreMake(MY){
       let o;
       try{
         const d=(await httpsCallable(fns,'orgDrive')({action:'me'})).data||{};
-        if(d.success)o={member:true,on:true,fid:d.folderId||''};
+        if(d.success)o={member:true,on:true,fid:d.folderId||'',mv:d.mv||''};   /* ★ [2026-12-26] mv: 기존 회원 고객 자료 옮기기 상태 */
         else if(d.driveOff)o={member:true,on:false,broken:!!d.broken,msg:d.error||''};
         else if(d.notMember||d.needLogin)o={member:false};
         else o=c||null;
@@ -6305,6 +6305,9 @@ function ccStoreMake(MY){
   function cacheKey(name){return 'cc_v_'+(_isOrg()?'org_':'')+slug()+'_'+name;}
   const _gdfKey=()=>'cc_gdf_'+(_isOrg()?'org'+String((orgNow()||{}).fid||'')+'_':'')+slug();
   function orgKnown(){if(MY)return true;try{const s=String(slug()||'');if(!/^fc:/.test(s))return true;if(_org&&_orgS===s)return true;const c=JSON.parse(localStorage.getItem(_okKey())||'null');return !!c&&(c.member===true||!_oid());}catch(_e){return true;}}
+  /* ★ [2026-12-26] 전환된 기존 회원 — 고객 자료를 옮기기 전에는 회사 드라이브의 고객관리 폴더에 읽고 쓰지 않는다(동의 없이 올라가거나 목록이 두 벌이 되지 않게). 안내·옮기기는 jv-org-move.js */
+  function mvStop(folderKey){const o=orgNow();if(o&&o.member&&o.mv==='need'&&/^고객관리(\/|$)/.test(folderKey))throw new Error('org-move');}
+  function orgMoved(){const o=orgNow();if(!o||!o.member)return;_org=Object.assign({},o,{mv:'done'});_orgS=slug();try{localStorage.setItem(_okKey(),JSON.stringify(_org));}catch(_e){}}
   function orgOffErr(o){const e=new Error('org-drive-off');e.org=o;e.userMsg=(o&&o.msg)||'회사 드라이브가 아직 연결되지 않았습니다. 회사 전체관리자가 연결하면 저장할 수 있어요.';return e;}
   /* fetch 대리 — 구글 드라이브 주소 + ORGTOK 인 요청만 서버로. 그 밖의 요청은 손대지 않음 */
   const _upSess=new Set();
@@ -6556,6 +6559,7 @@ function ccStoreMake(MY){
   async function upsert(folderKey,name,bytes,mime){
     if(MY&&ccOrgPrivNow()&&(!CC_ORG_PRIV.test(folderKey)||CDC_ORG_NO.test(folderKey)))throw new Error('org-my-only');   /* ★ [2026-12-24] 회사용·개인용 창구 분리 */
     if(CC_ORG_PRIV.test(folderKey)&&(await orgCheck()).member)throw new Error('org-no-vault');   /* ★ [2026-12-24] 회사 드라이브 구성원 — 본인 개인 자료 제외 */
+    await orgCheck();mvStop(folderKey);   /* ★ [2026-12-26] */
     const parent=await folderId(folderKey);
     const ex=await findOne("name='"+esc(name)+"' and '"+parent+"' in parents");
     const isBlob=bytes&&typeof bytes.arrayBuffer==='function';
@@ -6577,7 +6581,7 @@ function ccStoreMake(MY){
   /* ── VAULT 데이터 저장/불러오기 (암호화 .safe) — 기기 캐시 + 드라이브 백업 ── */
   async function saveJson(folderKey,name,obj,noCache){
     const raw=new TextEncoder().encode(JSON.stringify(obj));
-    const _om=(await orgCheck()).member;
+    const _om=(await orgCheck()).member;mvStop(folderKey);   /* ★ [2026-12-26] */
     if(_om&&CC_ORG_PRIV.test(folderKey))throw new Error('org-no-vault');   /* ★ [2026-12-24] 회사 드라이브는 평문 — 비밀번호는 저장하지 않음 */
     /* ★ noCache (2026-07-19): 비밀번호금고 등 민감 데이터는 기기에 평문 캐시를 남기지 않는다 */
     if(noCache){try{localStorage.removeItem(cacheKey(name));}catch(_e){}}
@@ -6588,6 +6592,7 @@ function ccStoreMake(MY){
   }
   async function loadJson(folderKey,name){
     let cached=null;if(!orgKnown())await orgCheck();   /* 이미 아는 회원은 기다리지 않음(기기 사본 즉시 표시) */
+    mvStop(folderKey);   /* ★ [2026-12-26] */
     try{const c=localStorage.getItem(cacheKey(name));if(c)cached=JSON.parse(c);}catch(_e){}
     const fetchDrive=async()=>{ // 파일 없음=null / 통신·복호 오류=throw (0개로 위장 금지)
       const parent=await folderId(folderKey);
@@ -6622,10 +6627,11 @@ function ccStoreMake(MY){
     return (await r.json()).files||[];
   }
   function dropToken(){_tok='';_exp=0;try{localStorage.removeItem(_tkKey());}catch(_e){}}   /* ★ [2026-12-10] 구글이 거절한 토큰 버리기(자료실 등에서 사용) */
-  return {connect:connect,connected:connected,token:token,dropToken:dropToken,ensureFolders:ensureFolders,orgCheck:orgCheck,orgNow:orgNow,orgKnown:orgKnown,cacheKey:cacheKey,
+  return {connect:connect,connected:connected,token:token,dropToken:dropToken,ensureFolders:ensureFolders,orgCheck:orgCheck,orgNow:orgNow,orgMoved:orgMoved,orgKnown:orgKnown,cacheKey:cacheKey,
           saveJson:saveJson,loadJson:loadJson,uploadBytes:upsert,download:download,enc:enc,dec:dec,listFiles:listFiles};
 }
 window.ccStorage=ccStoreMake(false);window.ccMyStore=ccStoreMake(true);
+window.__jvMvCall=async(d)=>(await httpsCallable(fns,'orgDrive')(d)).data||{};   /* ★ [2026-12-26] 고객 자료 옮기기(jv-org-move.js) 용 */
 
 /* ═══════════ 💾 공통 저장 모듈 ccSync (2026-07-19) ═══════════
    대원칙: 저장은 기기에서 즉시(빠르게), 원본은 반드시 구글 드라이브로(안전하게).
@@ -15120,7 +15126,7 @@ function openCustForm(c){mpcEditId=c?c.id:null;var _fdb=$("mpcFormDel");if(_fdb)
     Array.prototype.forEach.call(L.querySelectorAll("[data-fopen]"),function(b){b.onclick=function(){mpcFileOpen(mpcFiles[parseInt(b.getAttribute("data-fopen"),10)]);};});
     Array.prototype.forEach.call(L.querySelectorAll("[data-fdesc]"),function(inp){inp.oninput=function(){var i=parseInt(inp.getAttribute("data-fdesc"),10);if(mpcFiles[i])mpcFiles[i].desc=inp.value;};});
     Array.prototype.forEach.call(L.querySelectorAll("[data-fdel]"),function(b){b.onclick=function(){if(!confirm("첨부를 삭제할까요? (드라이브의 파일도 삭제됩니다)"))return;var i=parseInt(b.getAttribute("data-fdel"),10);var f=mpcFiles[i];
-      if(f&&f.driveId&&window.ccStorage){ccStorage.token().then(function(t){return fetch("https://www.googleapis.com/drive/v3/files/"+f.driveId,{method:"DELETE",headers:{Authorization:"Bearer "+t}});}).catch(function(){});}
+      if(f&&f.driveId&&window.ccStorage){mpcFileStore(f).token().then(function(t){return fetch("https://www.googleapis.com/drive/v3/files/"+f.driveId,{method:"DELETE",headers:{Authorization:"Bearer "+t}});}).catch(function(){});}
       mpcFiles.splice(i,1);mpcFileRender();};});}
   function mpcFileUpload(list){if(!mpcGdOn()){alert("첨부는 '나만의 보관함(드라이브)' 연결 후 사용할 수 있어요.");return;}
     Array.prototype.forEach.call(list,function(f){
@@ -15142,9 +15148,10 @@ function openCustForm(c){mpcEditId=c?c.id:null;var _fdb=$("mpcFormDel");if(_fdb)
     var close=function(){try{URL.revokeObjectURL(url);}catch(_e){}ov.remove();};
     ov.querySelector("button").onclick=close;ov.onclick=function(e){if(e.target===ov)close();};
     document.body.appendChild(ov);}
+  function mpcFileStore(f){return f&&f.priv&&window.ccOrgPrivNow&&window.ccOrgPrivNow()?window.ccMyStore:window.ccStorage;}   /* ★ [2026-12-26] 회사로 옮기지 않은 첨부(신분증·건강 서류 등)는 본인 드라이브의 원본을 그대로 연다 */
   function mpcFileOpen(f){if(!f||!f.driveId){alert("파일 정보를 찾을 수 없어요.");return;}
     var btnMsg=document.createElement("div");btnMsg.style.cssText="position:fixed;bottom:40px;left:50%;transform:translateX(-50%);background:rgba(20,27,45,.95);color:#fff;padding:10px 20px;border-radius:22px;font-size:12.5px;z-index:9799";btnMsg.textContent="🔓 여는 중 — "+(f.name||"");document.body.appendChild(btnMsg);
-    ccStorage.download(f.driveId).then(function(bytes){return ccStorage.dec(bytes);})
+    mpcFileStore(f).download(f.driveId).then(function(bytes){return mpcFileStore(f).dec(bytes);})
      .then(function(raw){btnMsg.remove();var blob=new Blob([raw],{type:f.mime||"application/octet-stream"});var url=URL.createObjectURL(blob);
        if(/^image\//.test(f.mime||"")){mpcImgViewer(url,(f.name||"")+(f.desc?" — "+f.desc:""));}
        else{var a=document.createElement("a");a.href=url;a.download=f.name||"file";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){try{URL.revokeObjectURL(url);}catch(_e){}},60000);}})
@@ -16192,6 +16199,7 @@ function mpcRenderList(){var rows=$("mpcListRows"),lctl=$("mpcLctl");if(!rows)re
         var _off=false;try{_off=!!(window.ccSync&&window.ccSync.knownOff&&window.ccSync.knownOff());}catch(_e){}
         if(_off){mpcGateLast="connect";return "connect";}
         await mpcTO(window.ccStorage.token(),15000);   /* ★ [2026-12-01] 15초 제한 */
+        {var _mo=window.ccStorage.orgNow&&window.ccStorage.orgNow();if(_mo&&_mo.member&&_mo.on&&_mo.mv==="need"){mpcGateLast="move";return "move";}}   /* ★ [2026-12-26] 전환된 기존 회원 — 고객 자료를 먼저 옮긴다 */
         mpcGateLast="ok";mpcGateAt=Date.now();return "ok";
       }catch(e){
         var m=String((e&&(e.message||e.code))||"");
@@ -16203,6 +16211,7 @@ function mpcRenderList(){var rows=$("mpcListRows"),lctl=$("mpcLctl");if(!rows)re
   /* 연결 화면 / 인터넷 확인 화면. onOk: 통과 후 이어서 할 일, retry: 다시 검문 */
   function mpcGateOpen(kind,onOk,retry){
     try{var old=document.getElementById("mpcGateOv");if(old)old.remove();}catch(_e){}
+    if(kind==="move"){if(window.JVMove)window.JVMove.open(onOk);else alert("화면을 새로 고친 뒤 다시 눌러 주세요.");return;}   /* ★ [2026-12-26] 옮긴 뒤 하려던 화면으로 이어짐 */
     var ov=document.createElement("div");ov.id="mpcGateOv";
     ov.style.cssText="position:fixed;inset:0;z-index:9800;background:rgba(15,27,51,.55);display:flex;align-items:center;justify-content:center;padding:18px";
     var card='background:#fff;border-radius:16px;max-width:420px;width:100%;padding:22px 20px;box-shadow:0 12px 40px rgba(0,0,0,.25)';
@@ -16261,6 +16270,7 @@ function mpcRenderList(){var rows=$("mpcListRows"),lctl=$("mpcLctl");if(!rows)re
   function mpcGdMeta(){
     return (async function(){
       var t=await window.ccStorage.token();
+      if(window.ccStorage.orgNow&&(window.ccStorage.orgNow()||{}).mv==="need")throw new Error("org-move");   /* ★ [2026-12-26] */
       var fm=await window.ccStorage.ensureFolders();   /* saveJson/loadJson 과 같은 '고객관리' 폴더 안에서만 찾는다. 폴더를 못 정하면 throw → 'fail' */
       var parent=fm&&fm["고객관리"];if(!parent)throw new Error("folder");
       var _om=!!(window.ccStorage.orgNow&&(window.ccStorage.orgNow()||{}).member);   /* ★ [2026-12-23] 회사 드라이브 — 평문 내고객.json */
@@ -16344,7 +16354,8 @@ function mpcRenderList(){var rows=$("mpcListRows"),lctl=$("mpcLctl");if(!rows)re
     return m;
   }
   function mpcOrgKey(){return 'jv_mc_orgok:'+String((window.ccVaultId&&window.ccVaultId())||'');}
-  function mpcOrgFirst(){try{return !!(window.ccStorage.orgNow&&(window.ccStorage.orgNow()||{}).member)&&!localStorage.getItem(mpcOrgKey());}catch(_e){return false;}}
+  function mpcOrgFirst(){try{return !!(window.ccStorage.orgNow&&(window.ccStorage.orgNow()||{}).member)&&(window.ccStorage.orgNow()||{}).mv!=='done'&&   /* ★ [2026-12-26] 옮기기를 마친 회원은 회사 드라이브의 목록이 원본 — 평소 규칙대로 맞춘다 */
+    !localStorage.getItem(mpcOrgKey());}catch(_e){return false;}}
   function mpcOrgDone(){try{if(mpcOrgFirst())localStorage.setItem(mpcOrgKey(),'1');}catch(_e){}}   /* 회사 드라이브 저장이 한 번 성공하면 표시 */
   function mpcMergeRemote(remote,remoteTs){
     var pushedAt=0;try{pushedAt=parseInt(localStorage.getItem("mpc_pushed_at")||"0",10)||0;}catch(_e){}
@@ -16366,6 +16377,9 @@ function mpcRenderList(){var rows=$("mpcListRows"),lctl=$("mpcLctl");if(!rows)re
     customers.forEach(function(c){if(used[c.id])return;var k=mpcNameNorm(c.name);
       if(!k){out.push(c);return;}                                    /* 이름 없는 레코드는 건드리지 않는다 */
       if(isDirty(c)){out.push(c);needPush=true;}});                  /* 드라이브에 없는 기기 레코드: 미백업 수정분만 유지 — 나머지는 다른 기기에서 지운 것 */
+    /* ★ [2026-12-26] 회사로 옮긴 첨부 — 기기 사본이 이겨도 예전(본인 드라이브) 파일 번호로 되돌아가지 않게 */
+    {var _fx={},_fn=0;(remote||[]).forEach(function(r){((r&&r.files)||[]).forEach(function(f){if(f&&f.id&&f.mv){_fx[f.id]=f;_fn++;}});});
+      if(_fn)out.forEach(function(c){if(c&&c.files&&c.files.length)c.files=c.files.map(function(f){var m=f&&f.id&&_fx[f.id];if(!m||m===f)return f;var g=Object.assign({},f,{driveId:m.driveId,mv:1});if(m.priv){g.priv=1;g.name=m.name;g.desc=m.desc;}return g;});});}
     var outIds={};out.forEach(function(c){outIds[c.id]=1;});
     var dropped=customers.filter(function(c){return !outIds[c.id];}).map(function(c){return c.id;});   /* 폐기분 + id 통일로 대체된 옛 벌 */
     try{if(dropped.length)console.info("[merge] 드라이브 기준 정리: 기기 "+customers.length+" → "+out.length+" (제거 "+dropped.length+")");}catch(_e){}
@@ -17825,7 +17839,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </script>
 <script type="module" src="jv-trial-guard.js?v=20261119"></script><!-- ★ [2026-11-19] 영업 체험 계정 — 중지·삭제·기간 만료 시 이 화면에서도 즉시 로그아웃 -->
 <script src="myjai-nudge.js?v=20261219" defer></script>   <!-- ★ [2026-12-08] MyJai 추천 질문 줄 -->
-<script src="myjai-drive.js?v=20261226a" defer></script>   <!-- ★ [2026-12-09] MyJai 고객 자료실 -->
+<script src="jv-org-move.js?v=20261226a" defer></script>   <!-- ★ [2026-12-26] 전환된 기존 회원 — 고객 자료를 회사 드라이브로 옮기기 -->
+<script src="myjai-drive.js?v=20261226b" defer></script>   <!-- ★ [2026-12-09] MyJai 고객 자료실 -->
 <script src="jv-org-words.js?v=20261226a" defer></script>   <!-- ★ [2026-12-24] 단체 구성원에게만 저장 위치 문구를 회사 드라이브로 -->
 </body>
 </html>

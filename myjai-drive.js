@@ -57,7 +57,8 @@
   function lsGet(k,d){try{var v=localStorage.getItem(lsKey(k));return v==null?d:JSON.parse(v);}catch(e){return d;}}
   function lsSet(k,v){try{localStorage.setItem(lsKey(k),JSON.stringify(v));}catch(e){}}
   function onK(){return orgMem()?'on4':'on';}   /* ★ [2026-12-26] 회사 구성원은 회사 저장(약관 제29조의4) 동의를 따로 — 예전 문구(본인 드라이브)로 받은 동의를 쓰지 않음 */
-  function isOn(){return allowed()&&lsGet(onK(),false)===true;}
+  function mvPend(){var o=orgMem();return !!(o&&o.mv==='need');}   /* ★ [2026-12-26] 전환된 기존 회원 — 고객 자료를 옮기기 전(jv-org-move.js) */
+  function isOn(){return allowed()&&!mvPend()&&lsGet(onK(),false)===true;}
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function $(id){return document.getElementById(id);}
   function today(){var d=new Date(Date.now()+9*3600000);return d.toISOString().slice(0,10);}
@@ -343,6 +344,7 @@
   }
   async function copyAttachments(list,onProg){
     var done=lsGet('fcopy',{}),items=[];
+    if(orgMem()&&orgMem().mv==='done'){try{(await dlist(prop('jvRole','file'),'id,appProperties')).forEach(function(f){var s=(f.appProperties||{}).jvSrc;if(s)done[s]=1;});}catch(e){}(list||[]).forEach(function(c){arr(c.files).forEach(function(f){if(f&&f.priv&&f.driveId)done[f.driveId]=1;});});}   /* ★ [2026-12-26] 이미 옮겨 온 자료를 한 번 더 복사하지 않음 · 본인 드라이브에 남긴 첨부는 복사 안 함 */
     (list||[]).forEach(function(c){arr(c.files).forEach(function(f){
       if(f&&f.driveId&&!done[f.driveId]&&!SKIP_COPY.test(String(f.name||'')+' '+String(f.desc||'')))items.push({c:c,f:f});});});
     var n=0;
@@ -1376,6 +1378,7 @@
     opt=opt||{};ui.pullTried=false;ui.pullSt='';   /* ★ [2026-12-23] 열 때마다 드라이브 불러오기 1회 허용 */
     try{await waitFor(function(){return window.ccStorage&&window.ccStorage.orgCheck;},6000);if(window.ccStorage&&window.ccStorage.orgCheck)await window.ccStorage.orgCheck();}catch(e){}   /* ★ [2026-12-23] 회사 드라이브 구성원인지 먼저 */
     {var om=orgMem();if(om&&!om.on){renderOrgWait(om);return;}}
+    if(mvPend()){if(window.JVMove)window.JVMove.open(function(){mjdOpen(opt);});else toast('화면을 새로 고친 뒤 다시 눌러 주세요');return;}   /* ★ [2026-12-26] 먼저 옮기고 이어서 연다 */
     if(!allowed()){
       await waitFor(function(){return window.__ccOwnerView===true&&!!orgInfo();},6000);
       if(soon()){renderSoon();return;}
@@ -1458,5 +1461,6 @@
     mjdOpen({cid:cid});return true;
   };
 
-  window.MJD={open:mjdOpen,sync:function(){return isOn()?syncAll(customersNow()):Promise.resolve(null);},isOn:isOn,allowed:allowed};
+  window.MJD={mv:{folderName:folderName,kindName:function(k){return (KIND[k]||KIND.info).n;}},   /* ★ [2026-12-26] jv-org-move.js 용 */
+    open:mjdOpen,sync:function(){return isOn()?syncAll(customersNow()):Promise.resolve(null);},isOn:isOn,allowed:allowed};
 })();
