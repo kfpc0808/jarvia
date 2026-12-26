@@ -348,7 +348,7 @@
                 <span style="color:#dc2626;font-weight:600;">※ 순자산가치 80% 하한선은 부동산과다 여부와 무관하게 모든 비상장주식에 적용됩니다.</span>
             </div>
             <div class="guide-box law" style="margin-top: 10px;">
-                <strong>⚖️ 상증세법 시행령 제54조 제4항</strong>
+                <strong>⚖️ 상증세법 시행령 제54조 제1항</strong>
             </div>
 
             <div style="margin-top:25px;">
@@ -362,12 +362,15 @@
                     <label for="sp_liquidation">청산·휴폐업 중</label>
                     <input type="radio" id="sp_loss" name="special" value="loss_3yr">
                     <label for="sp_loss">3년 연속 결손</label>
+                    <input type="radio" id="sp_re80" name="special" value="re80">
+                    <label for="sp_re80">부동산 80% 이상</label>
                 </div>
                 <div class="guide-box warning">
-                    <strong>⚠️ 순자산가치만으로 평가하는 경우 (시행령 제54조 제2항)</strong><br>
+                    <strong>⚠️ 순자산가치만으로 평가하는 경우 (시행령 제54조 제4항)</strong><br>
                     ① 사업개시 후 3년 미만 법인<br>
                     ② 휴·폐업 또는 청산 중인 법인<br>
-                    ③ 사업개시 전 법인
+                    ③ 사업개시 전 법인<br>
+                    ④ 부동산이 자산총액의 80% 이상인 법인은 가중평균액과 순자산가치 중 큰 금액
                 </div>
                 <div class="guide-box" style="margin-top: 10px; border-color: #f59e0b; background: #fffbeb;">
                     <strong>📌 3년 연속 결손의 경우</strong><br>
@@ -375,7 +378,7 @@
                     (법령상 별도 규정은 없으나, 계산 결과 동일 효과)
                 </div>
                 <div class="guide-box law" style="margin-top: 10px;">
-                    <strong>⚖️ 상증세법 시행령 제54조 제2항</strong>
+                    <strong>⚖️ 상증세법 시행령 제54조 제4항</strong>
                 </div>
             </div>
         </div>
@@ -618,7 +621,8 @@
 
     </div>
 
-    <script>
+    <script src="./lib/jarvia-rules.js"></script>   <!-- ★ [2026-12-26] 규정 장부 -->
+<script>
         // 모달 닫기
         function closeGuide() {
             document.getElementById('guideModal').style.display = 'none';
@@ -767,7 +771,8 @@
             const reType = document.querySelector('input[name="real_estate"]:checked').value;
             const spType = document.querySelector('input[name="special"]:checked').value;
             
-            let wAsset = 2, wProfit = 3;
+            const V = JarviaRules.value('UNLISTED_STOCK_VALUATION'), PREM = 1 + JarviaRules.value('UNLISTED_STOCK_SURCHARGE').surchargeRate;   // ★ [2026-12-26] 규정 장부
+            let wAsset = V.general.assetWeight, wProfit = V.general.earningsWeight;
             let methodTxt = "일반법인 (순손익3 : 순자산2)";
             let lawNotes = [];
 
@@ -776,19 +781,19 @@
                 wAsset = 1; 
                 wProfit = 0; 
                 methodTxt = "순자산가치 100%";
-                lawNotes.push("시행령 제54조 제2항 (사업개시 3년 미만 등)");
+                lawNotes.push("시행령 제54조 제4항 (사업개시 3년 미만 등)");
             } 
             // 3년 연속 결손 선택 시 - 순손익가치를 0으로 강제 처리
             else if(spType === 'loss_3yr') {
                 // 3년 연속 결손 → 순손익가치 0으로 계산
                 // 부동산과다법인 여부에 따라 가중치 결정
                 if(reType === 'property') {
-                    wAsset = 3; 
-                    wProfit = 2;
+                    wAsset = V.realty.assetWeight;
+                    wProfit = V.realty.earningsWeight;
                     methodTxt = "부동산과다 + 3년결손";
                 } else {
-                    wAsset = 2; 
-                    wProfit = 3;
+                    wAsset = V.general.assetWeight;
+                    wProfit = V.general.earningsWeight;
                     methodTxt = "일반 + 3년결손";
                 }
                 // 순손익가치를 0으로 강제 (아래에서 perShareProfit 대신 0 사용)
@@ -796,11 +801,14 @@
             }
             // 부동산과다법인
             else if(reType === 'property') {
-                wAsset = 3; 
-                wProfit = 2; 
+                wAsset = V.realty.assetWeight;
+                wProfit = V.realty.earningsWeight;
                 methodTxt = "부동산과다법인 (순손익2 : 순자산3)";
-                lawNotes.push("시행령 제54조 제4항 (부동산과다법인)");
+                lawNotes.push("시행령 제54조 제1항 (부동산과다법인)");
             }
+
+            // ★ [2026-12-26] 부동산 80% 이상 — 부동산과다보유법인에도 해당(시행령 제54조 제4항 제3호)
+            if (spType === 're80') { wAsset = V.realty.assetWeight; wProfit = V.realty.earningsWeight; methodTxt = "부동산 80% 이상 법인"; }
 
             // C. 1차 평가액 계산
             let basicValue = 0;
@@ -811,7 +819,7 @@
             if(wProfit === 0) {
                 basicValue = perShareAsset;
             } else {
-                basicValue = (effectiveProfit * wProfit + perShareAsset * wAsset) / 5;
+                basicValue = (effectiveProfit * wProfit + perShareAsset * wAsset) / (wProfit + wAsset);
             }
 
             // D. 순자산가치 80% 하한 — 모든 비상장주식 적용 (시행령 §54① 단서)
@@ -819,7 +827,7 @@
             let floorApplied = false;
             let floorValue = 0;
             if(spType !== 'asset_only') {
-                floorValue = perShareAsset * 0.8;
+                floorValue = perShareAsset * V.navFloorRate;
                 if(basicValue < floorValue) {
                     basicValue = floorValue;
                     floorApplied = true;
@@ -828,13 +836,19 @@
                 }
             }
 
+            if (spType === 're80' && basicValue < perShareAsset) {
+                basicValue = perShareAsset; floorApplied = false;
+                methodTxt = "부동산 80% 이상 법인 (순자산가치)";
+                lawNotes = lawNotes.filter(t => !/하한/.test(t)); lawNotes.push("시행령 제54조 제4항 제3호 (부동산 80% 이상, 순자산가치)");
+            }
+
             // E. 최대주주 할증 (면제 요건 체크)
             let taxValue = basicValue;
             let premiumApplied = false;
             
             if(isPremium && !isExempt) {
                 // 최대주주이고, 면제 요건 미충족 → 할증 적용
-                taxValue = basicValue * 1.2;
+                taxValue = basicValue * PREM;
                 premiumApplied = true;
                 lawNotes.push("법 제63조 제3항 (최대주주 할증 20%)");
             } else if(isPremium && isExempt) {
@@ -849,7 +863,7 @@
             // F. 시장가치 계산
             const indFactor = parseFloat(document.querySelector('input[name="industry"]:checked').value);
             let marketBase = basicValue * indFactor;
-            let marketValue = isPremium ? marketBase * 1.2 : marketBase;
+            let marketValue = isPremium ? marketBase * PREM : marketBase;
 
             // G. 결과 출력
             // 총 기업가치

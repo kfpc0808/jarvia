@@ -5,6 +5,13 @@
 (function (global) {
   'use strict';
 
+  /* ★ [2026-12-26] 적용 연도 — 종합소득·연말정산은 6월까지 전년 귀속, 그 밖은 올해 */
+  const _kst = new Date(Date.now() + 9 * 3600e3), _Y = Math.max(2026, _kst.getUTCFullYear()), _M = _kst.getUTCMonth() + 1;
+  const _yrs = [];
+  for (let y = Math.max(2026, _Y - 1); y <= _Y + (_M === 12 ? 1 : 0); y++) _yrs.push({ v: String(y), t: y + '년' });
+  const YEAR_FILING = { k: 'taxYear', label: '적용 연도(귀속)', type: 'select', cast: 'num', def: String(Math.max(2026, _M <= 6 ? _Y - 1 : _Y)), options: _yrs };
+  const YEAR_NOW = { k: 'taxYear', label: '적용 연도', type: 'select', cast: 'num', def: String(_Y), options: _yrs };
+
   const SPEC = {
 
 /* ══════════ 법인 · 세무 실무 20종 ══════════ */
@@ -13,11 +20,15 @@
       id: 'vehicleExpense', bundle: 'corporate', icon: '🚗',
       title: '업무용승용차 비용계산기',
       lead: '법인 차량 비용 중 세법상 인정되는 금액과 한도 초과로 부인되는 금액을 계산합니다.',
-      note: '법인세법 제27조의2 기준입니다. 운행기록부가 없으면 연 1,500만원까지만 업무사용으로 인정되고, 감가상각비는 연 800만원 한도로 이월됩니다. 업무전용 자동차보험 가입이 전제 요건입니다.',
+      note: '법인세법 제27조의2 기준입니다. 운행기록부가 없으면 연 1,500만원까지만 업무사용으로 인정되고, 감가상각비는 차별 연 한도를 넘으면 이월됩니다. 한도는 2026년 이전 취득·임차분 800만원, 2027.1.1 이후 취득·임차분은 전기·수소차 1,000만원·그 밖의 차 700만원입니다. 업무전용 자동차보험 가입이 전제 요건입니다.',
       groups: [{ label: '차량 정보', fields: [
         { k: 'vehiclePrice', label: '차량 취득가액', unit: '원', type: 'money', required: true, ph: '예) 60,000,000', quick: [10000000] },
         { k: 'ownType', label: '보유 형태', type: 'select', def: 'purchase',
           options: [{ v: 'purchase', t: '구입' }, { v: 'lease', t: '리스' }, { v: 'rent', t: '렌트' }] },
+        { k: 'acquisitionTiming', label: '취득·임차 시기', type: 'select', def: 'unknown',
+          options: [{ v: 'unknown', t: '모름' }, { v: 'before2027', t: '2026년 이전' }, { v: 'from2027', t: '2027.1.1 이후' }] },
+        { k: 'fuelType', label: '차종', hint: '2027.1.1 이후 취득·임차일 때', type: 'select', def: 'unknown',
+          options: [{ v: 'unknown', t: '모름' }, { v: 'general', t: '전기·수소차가 아닌 차' }, { v: 'evHydrogen', t: '전기·수소차' }] },
         { k: 'annualFuelCost', label: '연간 유류·유지비', unit: '원', type: 'money', def: 0, ph: '예) 4,000,000' },
         { k: 'annualLeaseCost', label: '연간 리스료·렌트료', hint: '리스·렌트일 때', unit: '원', type: 'money', def: 0 },
         { k: 'businessUseRatio', label: '업무사용 비율', unit: '%', type: 'num', def: 80, scale: 0.01 },
@@ -267,7 +278,7 @@ socialInsuranceCorp: {
       id: 'socialInsuranceCorp', bundle: 'corporate', icon: '🩺',
       title: '법인 4대보험계산기',
       lead: '급여 총액 기준으로 회사가 부담하는 4대보험료를 계산합니다.',
-      note: '2026년 요율 기준 추정치입니다. 산재보험료율은 업종별로 달라 별도 확인이 필요하며, 고용보험 사업주 추가부담분은 기업 규모에 따라 달라집니다.',
+      note: '계산하는 날의 요율(규정 장부) 기준 추정치입니다. 산재보험료율은 업종별로 달라 별도 확인이 필요하며, 고용보험 사업주 추가부담분은 기업 규모에 따라 달라집니다.',
       groups: [{ label: '급여 총액', fields: [
         { k: 'totalMonthlySalary', label: '월 급여 총액', hint: '전 직원 합계', unit: '원', type: 'money', required: true, ph: '예) 50,000,000', quick: [10000000] },
         { k: 'numEmployees', label: '직원 수', unit: '명', type: 'num', def: 10 }
@@ -556,8 +567,8 @@ overseasAsset: {
       title: '개인사업자·법인 비교계산기',
       lead: '같은 이익을 개인사업자로 벌 때와 법인으로 벌 때의 세부담을 비교합니다.',
       note: '2026년 세법 기준 추정치입니다. 법인은 대표 급여와 배당까지 인출했을 때의 총 세부담으로 계산하며, 4대보험·성실신고 부담과 법인 설립·유지 비용은 반영하지 않았습니다.',
-      fixed: { taxYear: 2026 },
       groups: [{ label: '사업 현황', fields: [
+          YEAR_NOW,
         { k: 'annualProfit', label: '연간 사업이익', unit: '원', type: 'money', required: true, ph: '예) 300,000,000', quick: [10000000, 100000000] },
         { k: 'ceoSalary', label: '대표 급여 (법인 전환 시)', unit: '원', type: 'money', required: true, ph: '예) 120,000,000', quick: [10000000] },
         { k: 'dividendRatio', label: '세후 이익 중 배당 비율', unit: '%', type: 'num', def: 50, scale: 0.01 }
@@ -755,8 +766,8 @@ corpLiquidation: {
       title: '법인청산 세부담계산기',
       lead: '법인을 정리할 때 청산소득 법인세와 대표가 받는 잔여재산의 세부담을 계산합니다.',
       note: '2026년 세법 기준 추정치입니다. 청산소득은 잔여재산가액에서 자기자본총액을 뺀 금액이며, 주주에게 분배되는 금액 중 출자금을 넘는 부분은 의제배당으로 과세됩니다. 세무조정에 따라 결과가 달라집니다.',
-      fixed: { taxYear: 2026 },
       groups: [{ label: '청산 정보', fields: [
+          YEAR_NOW,
         { k: 'residualAssets', label: '잔여재산가액', unit: '원', type: 'money', required: true, ph: '예) 2,000,000,000', quick: [100000000] },
         { k: 'paidInCapital', label: '납입자본금', unit: '원', type: 'money', def: 0, ph: '예) 100,000,000' },
         { k: 'otherFinancialIncome', label: '대표 기타 종합소득금액', unit: '원', type: 'money', def: 0 }
@@ -784,8 +795,8 @@ holdingCompany: {
       title: '지주회사 수입배당금계산기',
       lead: '지주회사가 자회사에서 받는 배당금 중 익금에서 빠지는 금액을 계산합니다.',
       note: '법인세법 제18조의2 수입배당금 익금불산입 기준입니다. 지분율에 따라 익금불산입 비율이 달라지며, 2026년 말까지 적용되는 종전 지주회사 특례는 경과요건 확인이 필요합니다.',
-      fixed: { taxYear: 2026 },
       groups: [{ label: '배당 수취', fields: [
+        YEAR_NOW,
         { k: 'dividendReceived', label: '수입배당금', unit: '원', type: 'money', required: true, ph: '예) 200,000,000', quick: [10000000] },
         { k: 'ownershipRatio', label: '자회사 지분율', unit: '%', type: 'num', required: true, def: 80, scale: 0.01 },
         { k: 'taxableIncomeBefore', label: '법인 과세표준', hint: '절감액 계산용', unit: '원', type: 'money', def: 0 }
@@ -951,7 +962,7 @@ policyFundEligibility: {
       title: '정책자금 자격진단계산기',
       lead: '업종·매출·업력으로 신청 가능한 정책자금을 한 번에 찾아줍니다.',
       note: '중소기업 기준과 업종별 매출 한도로 판정한 사전 진단입니다. 실제 신청 자격은 신용등급·부채비율·기존 지원이력 등에 따라 달라지므로 각 기관 확인이 필요합니다.',
-      fixed: { currentYear: 2026 },
+      fixed: { currentYear: _Y },
       groups: [{ label: '기업 정보', fields: [
         { k: 'industryCode', label: '업종', type: 'select', def: '25',
           options: [

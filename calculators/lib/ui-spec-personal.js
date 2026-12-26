@@ -5,6 +5,13 @@
 (function (global) {
   'use strict';
 
+  /* ★ [2026-12-26] 적용 연도 — 종합소득·연말정산은 6월까지 전년 귀속, 그 밖은 올해 */
+  const _kst = new Date(Date.now() + 9 * 3600e3), _Y = Math.max(2026, _kst.getUTCFullYear()), _M = _kst.getUTCMonth() + 1;
+  const _yrs = [];
+  for (let y = Math.max(2026, _Y - 1); y <= _Y + (_M === 12 ? 1 : 0); y++) _yrs.push({ v: String(y), t: y + '년' });
+  const YEAR_FILING = { k: 'taxYear', label: '적용 연도(귀속)', type: 'select', cast: 'num', def: String(Math.max(2026, _M <= 6 ? _Y - 1 : _Y)), options: _yrs };
+  const YEAR_NOW = { k: 'taxYear', label: '적용 연도', type: 'select', cast: 'num', def: String(_Y), options: _yrs };
+
   const SPEC = {
 
 /* ─────────────────────────────────────────────
@@ -17,12 +24,12 @@
       title: '근로소득세계산기',
       lead: '총급여와 공제 항목을 넣으면 연말정산 결과를 미리 볼 수 있습니다. 환급인지 추가납부인지 바로 확인하세요.',
       note: '2026년 세법 기준 추정치입니다. 국민연금·건강보험 공제액은 총급여 기준 추정치이며, 실제 납부확인액을 입력하면 그 값이 우선 적용됩니다. 실제 연말정산 결과와 다를 수 있습니다.',
-      fixed: { taxYear: 2026 },
 
       groups: [
         {
           label: '기본 정보',
           fields: [
+          YEAR_FILING,
             { k: 'grossSalary', label: '연간 총급여', unit: '원', type: 'money', required: true, ph: '예) 60,000,000', quick: [10000000, 50000000] },
             { k: 'dependents', label: '부양가족 수', hint: '본인 포함', unit: '명', type: 'num', def: 1 },
             { k: 'childrenUnder7', label: '8세 미만 자녀', unit: '명', type: 'num', def: 0 },
@@ -93,11 +100,11 @@
       title: '종합소득세계산기',
       lead: '사업·임대·근로·연금·기타 소득을 합산해 5월에 낼 종합소득세를 미리 계산합니다.',
       note: '2026년 세법 기준 추정치입니다. 국민연금 공제는 확인된 납부액이 없으면 0원으로 두며, 표준세액공제는 일반 사업소득자 기준을 적용합니다. 결손금·이월공제·세액감면은 단순화된 추정이므로 실제 신고액과 다를 수 있습니다.',
-      fixed: { taxYear: 2026 },
       groups: [
         {
           label: '소득',
           fields: [
+          YEAR_FILING,
             { k: 'businessIncome', label: '사업소득 수입금액', unit: '원', type: 'money', required: true, ph: '예) 80,000,000', quick: [10000000, 50000000] },
             { k: 'businessExpense', label: '사업 필요경비', unit: '원', type: 'money', def: 0, ph: '예) 30,000,000' },
             { k: 'earnedIncome', label: '근로소득금액', unit: '원', type: 'money', def: 0 },
@@ -224,11 +231,11 @@
       title: '임대소득세계산기',
       lead: '월세와 보증금으로 임대소득세를 계산합니다. 분리과세와 종합과세 중 어느 쪽이 유리한지 함께 비교합니다.',
       note: '2026년 세법 기준 추정치입니다. 임대수입 2천만원 이하만 분리과세를 선택할 수 있습니다. 간주임대료는 3주택 이상·보증금 합계 3억원 초과일 때 계산됩니다. 실제 장부·경비자료가 있으면 결과가 달라집니다.',
-      fixed: { taxYear: 2026 },
       groups: [
         {
           label: '임대 현황',
           fields: [
+          YEAR_FILING,
             { k: 'annualRent', label: '연간 월세 수입', unit: '원', type: 'money', required: true, ph: '예) 24,000,000', quick: [1000000, 10000000] },
             { k: 'deposit', label: '임대보증금 합계', unit: '원', type: 'money', def: 0, ph: '예) 200,000,000' },
             { k: 'numHouses', label: '보유 주택 수', unit: '채', type: 'num', def: 2 },
@@ -357,7 +364,7 @@
       id: 'socialInsurancePersonal', bundle: 'personal', icon: '🩺',
       title: '4대보험계산기',
       lead: '월급에서 빠지는 4대보험료와 회사 부담분을 함께 계산합니다.',
-      note: '2026년 요율 기준입니다. 국민연금은 기준소득월액 상한이 적용되며, 실제 공제액은 사업장 신고 기준소득월액에 따라 달라질 수 있습니다.',
+      note: '계산하는 날의 요율(규정 장부) 기준입니다. 국민연금은 기준소득월액 상한이 적용되며, 실제 공제액은 사업장 신고 기준소득월액에 따라 달라질 수 있습니다.',
       groups: [{ label: '급여 정보', fields: [
         { k: 'monthlySalary', label: '월 급여', hint: '세전 기준', unit: '원', type: 'money', required: true, ph: '예) 4,000,000', quick: [1000000] },
         { k: 'employeeType', label: '가입 형태', type: 'select', def: 'employee',

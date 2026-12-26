@@ -795,45 +795,30 @@
         </div>
     </div>
 
-    <script>
-        // =============================================
-        // 2026년 세율표 (★ 2026-11-06 갱신: 법인세 2026.1.1 이후 개시 사업연도 · 4대보험 2026년 요율)
-        // =============================================
-
-        // 법인세율 (지방세 별도, 계산 시 1.1 곱함)
-        const CORP_TAX_RATES = [
-            { limit: 200000000, rate: 0.10 },         // 2억 이하 10%
-            { limit: 20000000000, rate: 0.20 },       // 200억 이하 20%
-            { limit: 300000000000, rate: 0.22 },      // 3천억 이하 22%
-            { limit: Infinity, rate: 0.25 }           // 3천억 초과 25%
-        ];
-
-        // 소득세율 (지방세 별도)
-        const INCOME_TAX_RATES = [
-            { limit: 14000000, rate: 0.06, ded: 0 },
-            { limit: 50000000, rate: 0.15, ded: 1260000 },
-            { limit: 88000000, rate: 0.24, ded: 5760000 },
-            { limit: 150000000, rate: 0.35, ded: 15440000 },
-            { limit: 300000000, rate: 0.38, ded: 19940000 },
-            { limit: 500000000, rate: 0.40, ded: 25940000 },
-            { limit: 1000000000, rate: 0.42, ded: 35940000 },
-            { limit: Infinity, rate: 0.45, ded: 65940000 }
-        ];
-
-        // 4대보험 요율 (2026년 기준)
-        const INS = {
-            pension: { rate: 0.0475, capMonthly: 6590000 },  // 국민연금 4.75%, 상한 월 659만 (2026.7~2027.6)
-            health: { rate: 0.03595, capMonthly: 127725730 }, // 건강보험 3.595%, 상한 보수월액 약 1.28억 (2026 보험료 상한 월 9,183,480원 ÷ 7.19%)
-            longCare: { rateOfHealth: 0.009448 / 0.0719 },   // 장기요양 (건보의 약 13.14%, 소득 대비 0.9448%)
-            employment: { rate: 0.009 },                      // 고용보험 0.9%
-            accident: { rate: 0.007 }                         // 산재보험 약 0.7%
-        };
-
-        // Gross-up 세율 (2024년 귀속분부터 11%→10% 인하)
-        const GROSSUP_RATE = 0.10;
-
-        // 금융소득 종합과세 기준금액
-        const FINANCE_THRESHOLD = 20000000;
+    <script src="./lib/jarvia-rules.js"></script>   <!-- ★ [2026-12-26] 규정 장부 -->
+<script>
+        /* ★ [2026-12-26] 세율·4대보험 요율은 규정 장부에서 읽는다. 산재보험은 업종 평균 가정값 */
+        let CORP_TAX_RATES, INCOME_TAX_RATES, INS, FINANCE_THRESHOLD, FIN_RATE, HEALTH_TOTAL;
+        const GROSSUP_RATE = 0.10;   // Gross-up (2024년 귀속분부터 10%)
+        function loadRules() {
+            const get = id => JarviaRules.value(id) || JarviaRules.value(id, '2026-12-31');   // 새 고시 전이면 직전 값
+            CORP_TAX_RATES = get('CORPORATE_TAX_BRACKETS').general;
+            INCOME_TAX_RATES = get('INCOME_TAX_BRACKETS').brackets;
+            const n = get('NATIONAL_PENSION_CONTRIBUTION'), h = get('HEALTH_LONG_TERM_CARE_RATES'), e = get('EMPLOYMENT_INSURANCE_RATES'), c = get('HEALTH_PREMIUM_CAP'), fi = get('FINANCIAL_INCOME_AGGREGATION');
+            HEALTH_TOTAL = h.healthTotalRate; FINANCE_THRESHOLD = fi.aggregationThreshold; FIN_RATE = fi.standardNationalWithholdingRate;
+            INS = {
+                pension: { rate: n.employeeRate, capMonthly: n.monthlyMax },
+                health: { rate: h.employeeHealthRate, capMonthly: c.monthlyPremiumCapTotal / h.healthTotalRate },
+                longCare: { rateOfHealth: h.longTermCareSalaryRate / h.healthTotalRate },
+                employment: { rate: e.employeeUnemploymentRate },
+                accident: { rate: 0.007 }
+            };
+            const y = JarviaRules.today().slice(0, 4), cap = Math.round(n.monthlyMax / 10000);
+            JarviaRules.syncText([['2026년 세법 적용', y + '년 세법 적용'], ['적용 세법 기준 (2026년)', '적용 세법 기준 (' + y + '년)'], ['2026년 세법 기준', y + '년 세법 기준'], ['계산 가정 (2026년 기준)', '계산 가정 (' + y + '년 기준)'],
+                ['근로자 4.75%', '근로자 ' + JarviaRules.pct(n.employeeRate)], ['상한 월 659만원 (2026.7~2027.6)', cap === 659 ? '상한 월 659만원 (2026.7~2027.6)' : '상한 월 ' + cap + '만원'], ['국민연금 상한 월 659만원', '국민연금 상한 월 ' + cap + '만원'], ['상한액 (월 659만원)', '상한액 (월 ' + cap + '만원)']]);
+        }
+        loadRules();
+        window.addEventListener('jarvia-rules', loadRules);
 
         // =============================================
         // 유틸리티 함수
@@ -857,15 +842,7 @@
         // 법인세 계산 (지방세 포함)
         function calcCorpTax(taxable) {
             if (taxable <= 0) return 0;
-            let tax = 0, rem = taxable, prev = 0;
-            for (const b of CORP_TAX_RATES) {
-                const t = Math.min(rem, b.limit - prev);
-                if (t <= 0) break;
-                tax += t * b.rate;
-                rem -= t;
-                prev = b.limit;
-            }
-            return tax * 1.1; // 지방소득세 포함
+            return JarviaRules.progressive(taxable, CORP_TAX_RATES) * 1.1; // 지방소득세 포함
         }
 
         // 근로소득공제 계산 (소득세법 제47조)
@@ -908,12 +885,7 @@
 
             // 4. 산출세액
             let tax = 0;
-            for (const b of INCOME_TAX_RATES) {
-                if (taxable <= b.limit) {
-                    tax = taxable * b.rate - b.ded;
-                    break;
-                }
-            }
+            tax = JarviaRules.progressive(taxable, INCOME_TAX_RATES);
             tax = Math.max(0, tax);
 
             // 5. 근로소득세액공제
@@ -943,12 +915,7 @@
 
             // 산출세액
             let tax = 0;
-            for (const b of INCOME_TAX_RATES) {
-                if (taxable <= b.limit) {
-                    tax = taxable * b.rate - b.ded;
-                    break;
-                }
-            }
+            tax = JarviaRules.progressive(taxable, INCOME_TAX_RATES);
 
             // 근로소득세액공제 (근로소득에 대해서만)
             if (salary > 0) {
@@ -977,14 +944,14 @@
 
             // 금융소득 2천만원 이하: 14% 분리과세로 종결
             if (totalFinance <= FINANCE_THRESHOLD) {
-                tax = dividend * 0.14;
+                tax = dividend * FIN_RATE;
                 return { tax: tax * 1.1, health: 0, grossUp: 0 };
             }
 
             // 금융소득 2천만원 초과: 종합과세
             // 2천만원까지는 14% 분리과세
             const sepTaxBase = Math.max(0, FINANCE_THRESHOLD - existingFinance);
-            const sepTax = sepTaxBase * 0.14;
+            const sepTax = sepTaxBase * FIN_RATE;
 
             // 2천만원 초과분에 대해 Gross-up 적용
             const excessFinance = totalFinance - FINANCE_THRESHOLD;
@@ -997,28 +964,18 @@
             const salaryIncome = salary - earnedDed;
             const financeForComp = excessFinance + grossUp;
             const totalIncome = salaryIncome + financeForComp;
-            const personalDed = 1800000 + 130000;
+            const personalDed = 1500000;   // ★ [2026-12-26] 본인 기본공제 150만원(종전 193만원은 잘못된 값)
             const taxable = Math.max(0, totalIncome - personalDed);
 
             // 종합과세 산출세액
             let compTax = 0;
-            for (const b of INCOME_TAX_RATES) {
-                if (taxable <= b.limit) {
-                    compTax = taxable * b.rate - b.ded;
-                    break;
-                }
-            }
+            compTax = JarviaRules.progressive(taxable, INCOME_TAX_RATES);
 
             // 근로소득만 있을 때의 세액 (비교용)
             let salaryOnlyTax = 0;
             if (salary > 0) {
                 const salaryTaxable = Math.max(0, salaryIncome - personalDed);
-                for (const b of INCOME_TAX_RATES) {
-                    if (salaryTaxable <= b.limit) {
-                        salaryOnlyTax = salaryTaxable * b.rate - b.ded;
-                        break;
-                    }
-                }
+                salaryOnlyTax = JarviaRules.progressive(salaryTaxable, INCOME_TAX_RATES);
             }
 
             // 배당에 대한 추가 세액
@@ -1026,8 +983,8 @@
 
             // 배당세액공제 (Gross-up 금액, 단 한도 있음)
             // 한도: 산출세액 - (근로소득만의 세액 + 금융소득 원천징수세율 적용 세액)
-            const financeWithholdingTax = totalFinance * 0.14;
-            const creditLimit = Math.max(0, compTax - salaryOnlyTax - financeWithholdingTax + sepTax + FINANCE_THRESHOLD * 0.14);
+            const financeWithholdingTax = totalFinance * FIN_RATE;
+            const creditLimit = Math.max(0, compTax - salaryOnlyTax - financeWithholdingTax + sepTax + FINANCE_THRESHOLD * FIN_RATE);
             const divCredit = Math.min(grossUp, creditLimit);
 
             // 금융소득에 대한 최종 세액
@@ -1036,9 +993,9 @@
             // 건강보험료 추가 (금융소득 2천만원 초과 시)
             // 2천만원 초과분에 대해 건강보험료율 7.19% 부과 (2026년, 장기요양 별도)
             if (existingFinance < FINANCE_THRESHOLD) {
-                health = excessFinance * 0.0719;
+                health = excessFinance * HEALTH_TOTAL;
             } else {
-                health = dividend * 0.0719;
+                health = dividend * HEALTH_TOTAL;
             }
 
             return { 

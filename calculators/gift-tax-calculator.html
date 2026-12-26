@@ -1244,7 +1244,8 @@
         </div>
     </div>
 
-    <script>
+    <script src="./lib/jarvia-rules.js"></script>   <!-- ★ [2026-12-26] 규정 장부 -->
+<script>
         let assetChart = null;
         let giftHistoryCount = 0;
 
@@ -1394,8 +1395,9 @@
                 const listedOriginal = listedStocks;
                 const unlistedOriginal = unlistedStocks;
                 
-                if (listedMajor) listedStocks = listedStocks * 1.2;
-                if (unlistedMajor) unlistedStocks = unlistedStocks * 1.2;
+                const R = giftRules(giftDateInput);   /* ★ [2026-12-26] 증여일 기준 규정 장부 */
+                if (listedMajor) listedStocks = listedStocks * (1 + R.majorRate);
+                if (unlistedMajor) unlistedStocks = unlistedStocks * (1 + R.majorRate);
 
                 const totalAssets = realEstate + cash + listedStocks + unlistedStocks + bonds + otherAssets;
 
@@ -1418,26 +1420,18 @@
                     // 비거주자인 수증자는 증여재산공제(제53조) 및 혼인·출산공제(제53조의2) 적용 배제
                     baseDeduction = 0;
                 } else {
-                    const deductions = {
-                        'spouse': 600000000,
-                        'lineal_descendant_adult': 50000000,
-                        'lineal_descendant_minor': 20000000,
-                        'lineal_ascendant': 50000000,
-                        'other_relative': 10000000,
-                        'other': 0
-                    };
-                    baseDeduction = deductions[relation] || 0;
+                    baseDeduction = R.ded[relation] || 0;
                 }
 
                 let marriageDeduction = parseValue(document.getElementById('marriageDeduction').value);
-                marriageDeduction = Math.min(marriageDeduction, 100000000);
+                marriageDeduction = Math.min(marriageDeduction, R.marriageLimit);
                 
                 let childbirthDeduction = parseValue(document.getElementById('childbirthDeduction').value);
-                childbirthDeduction = Math.min(childbirthDeduction, 100000000);
+                childbirthDeduction = Math.min(childbirthDeduction, R.marriageLimit);
 
                 // 혼인공제 + 출산공제 합산하여 1억원 한도 (상증법 제53조의2 제3항)
-                if (marriageDeduction + childbirthDeduction > 100000000) {
-                    childbirthDeduction = 100000000 - marriageDeduction;
+                if (marriageDeduction + childbirthDeduction > R.marriageLimit) {
+                    childbirthDeduction = R.marriageLimit - marriageDeduction;
                 }
 
                 // 비거주자는 혼인·출산공제도 적용 배제
@@ -1452,18 +1446,7 @@
                 let taxBase = Math.max(0, totalGiftAmount - totalDeduction);
 
                 let calculatedTax = 0;
-                if (taxBase > 3000000000) {
-                    calculatedTax = taxBase * 0.5 - 460000000;
-                } else if (taxBase > 1000000000) {
-                    calculatedTax = taxBase * 0.4 - 160000000;
-                } else if (taxBase > 500000000) {
-                    calculatedTax = taxBase * 0.3 - 60000000;
-                } else if (taxBase > 100000000) {
-                    calculatedTax = taxBase * 0.2 - 10000000;
-                } else if (taxBase > 0) {
-                    calculatedTax = taxBase * 0.1;
-                }
-                calculatedTax = Math.floor(calculatedTax);
+                calculatedTax = calcGiftTaxBracket(taxBase, giftDateInput);
 
                 const generationSkipping = document.getElementById('generationSkipping').checked;
                 let generationSurcharge = 0;
@@ -1471,9 +1454,9 @@
                 let taxBeforeCredit = calculatedTax;
                 if (generationSkipping) {
                     // 미성년 직계비속이 20억원 초과 증여받는 경우 40%, 그 외 30% (상증법 제57조 제1항)
-                    generationSurchargeRate = 0.3;
-                    if (relation === 'lineal_descendant_minor' && giftAmount > 2000000000) {
-                        generationSurchargeRate = 0.4;
+                    generationSurchargeRate = R.skip.generationSkipRate;
+                    if (relation === 'lineal_descendant_minor' && giftAmount > R.skip.minorGenerationSkipThreshold) {
+                        generationSurchargeRate = R.skip.minorGenerationSkipHighRate;
                     }
                     generationSurcharge = Math.floor(calculatedTax * generationSurchargeRate);
                     taxBeforeCredit += generationSurcharge;
@@ -1482,11 +1465,11 @@
                 // 기납부세액공제 (10년 내 동일인 증여 합산 시 기존 증여분 산출세액 차감, 상증법 제58조)
                 let prepaidTaxCredit = 0;
                 if (priorGifts > 0) {
-                    prepaidTaxCredit = calcGiftTaxBracket(Math.max(0, priorGifts - baseDeduction));
+                    prepaidTaxCredit = calcGiftTaxBracket(Math.max(0, priorGifts - baseDeduction), giftDateInput);
                 }
                 let totalTax = Math.max(0, taxBeforeCredit - prepaidTaxCredit);
 
-                const reportDeduction = Math.floor(totalTax * 0.03);
+                const reportDeduction = Math.floor(totalTax * R.skip.filingCreditRate);
                 const finalTax = Math.floor(totalTax - reportDeduction);
 
                 // 증여일이 속하는 달의 말일부터 3개월 (상증법 제68조)
@@ -1666,25 +1649,25 @@
             'lineal_ascendant': '직계존속',
             'other_relative': '기타 친족'
         };
+        /* ★ [2026-12-26] 공제·세율·할증은 규정 장부에서 읽는다. date 가 없으면 오늘 기준 */
+        function giftRules(date) {
+            const get = id => JarviaRules.value(id, date || undefined) || JarviaRules.value(id);
+            const d = get('GIFT_TAX_DEDUCTIONS');
+            return { ded: d.relation, marriageLimit: d.marriageChildbirthCombinedLimit, brackets: get('GIFT_TAX_BRACKETS').brackets,
+                     skip: get('INHERITANCE_GIFT_SURCHARGE_CREDIT'), majorRate: get('UNLISTED_STOCK_SURCHARGE').surchargeRate };
+        }
         const RECIPIENT_DEDUCTION = {
-            'spouse': 600000000,
-            'lineal_descendant_adult': 50000000,
-            'lineal_descendant_minor': 20000000,
-            'grandchild_adult': 50000000,
-            'grandchild_minor': 20000000,
-            'lineal_ascendant': 50000000,
-            'other_relative': 10000000
+            get spouse() { return giftRules().ded.spouse; },
+            get lineal_descendant_adult() { return giftRules().ded.lineal_descendant_adult; },
+            get lineal_descendant_minor() { return giftRules().ded.lineal_descendant_minor; },
+            get grandchild_adult() { return giftRules().ded.lineal_descendant_adult; },
+            get grandchild_minor() { return giftRules().ded.lineal_descendant_minor; },
+            get lineal_ascendant() { return giftRules().ded.lineal_ascendant; },
+            get other_relative() { return giftRules().ded.other_relative; }
         };
 
-        function calcGiftTaxBracket(taxBase) {
-            if (taxBase <= 0) return 0;
-            let t;
-            if (taxBase > 3000000000) t = taxBase * 0.5 - 460000000;
-            else if (taxBase > 1000000000) t = taxBase * 0.4 - 160000000;
-            else if (taxBase > 500000000) t = taxBase * 0.3 - 60000000;
-            else if (taxBase > 100000000) t = taxBase * 0.2 - 10000000;
-            else t = taxBase * 0.1;
-            return Math.floor(t);
+        function calcGiftTaxBracket(taxBase, date) {
+            return Math.floor(JarviaRules.progressive(taxBase, giftRules(date).brackets));
         }
 
         function addRecipient(relation, amount) {
@@ -1721,6 +1704,7 @@
                 return;
             }
 
+            const R = giftRules();
             const rows = [];
             let totalAmount = 0;
             let totalFinalTax = 0;
@@ -1738,11 +1722,11 @@
                 let surcharge = 0;
                 let surchargeRate = 0;
                 if (isGrandchild) {
-                    surchargeRate = (relation === 'grandchild_minor' && amount > 2000000000) ? 0.4 : 0.3;
+                    surchargeRate = (relation === 'grandchild_minor' && amount > R.skip.minorGenerationSkipThreshold) ? R.skip.minorGenerationSkipHighRate : R.skip.generationSkipRate;
                     surcharge = Math.floor(calc * surchargeRate);
                 }
                 const taxBeforeCredit = calc + surcharge;
-                const reportCredit = Math.floor(taxBeforeCredit * 0.03);
+                const reportCredit = Math.floor(taxBeforeCredit * R.skip.filingCreditRate);
                 const finalTax = taxBeforeCredit - reportCredit;
 
                 totalAmount += amount;
@@ -1757,9 +1741,9 @@
             }
 
             // 비교 기준: 동일 금액을 자녀(성년) 1명에게 몰아줄 경우
-            const lumpBase = Math.max(0, totalAmount - 50000000);
+            const lumpBase = Math.max(0, totalAmount - R.ded.lineal_descendant_adult);
             const lumpCalc = calcGiftTaxBracket(lumpBase);
-            const lumpFinal = lumpCalc - Math.floor(lumpCalc * 0.03);
+            const lumpFinal = lumpCalc - Math.floor(lumpCalc * R.skip.filingCreditRate);
             const savings = lumpFinal - totalFinalTax;
             const savingPct = lumpFinal > 0 ? (savings / lumpFinal * 100) : 0;
 
@@ -1833,20 +1817,10 @@
 
         // ===== 신규 시뮬레이터 공통 헬퍼 =====
         function _v(id){ return parseValue(document.getElementById(id).value); }
-        function netGiftTax(taxBase){ const c=calcGiftTaxBracket(taxBase); return c-Math.floor(c*0.03); }
+        function netGiftTax(taxBase){ const c=calcGiftTaxBracket(taxBase); return c-Math.floor(c*giftRules().skip.filingCreditRate); }
         // 양도소득세 기본세율 (소득세법 제55조, 2025)
         function capitalGainsBasicTax(base){
-            if(base<=0) return 0;
-            let t;
-            if(base>1000000000) t=base*0.45-65940000;
-            else if(base>500000000) t=base*0.42-35940000;
-            else if(base>300000000) t=base*0.40-25940000;
-            else if(base>150000000) t=base*0.38-19940000;
-            else if(base>88000000) t=base*0.35-15440000;
-            else if(base>50000000) t=base*0.24-5760000;
-            else if(base>14000000) t=base*0.15-1260000;
-            else t=base*0.06;
-            return Math.floor(t);
+            return Math.floor(JarviaRules.progressive(base, JarviaRules.value('INCOME_TAX_BRACKETS').brackets));
         }
 
         // ===== ⚖️ 부담부증여 vs 일반증여 =====
@@ -1957,9 +1931,10 @@
                   minor=parseInt(document.getElementById('simO_minor').value)||0;
             if(total<=0){ alert('총 증여액을 입력하세요.'); return; }
             const recipients=[];
-            if(hasSpouse) recipients.push({label:'배우자', ded:600000000});
-            for(let i=0;i<adult;i++) recipients.push({label:`자녀(성년) ${i+1}`, ded:50000000});
-            for(let i=0;i<minor;i++) recipients.push({label:`자녀(미성년) ${i+1}`, ded:20000000});
+            const D=giftRules().ded;
+            if(hasSpouse) recipients.push({label:'배우자', ded:D.spouse});
+            for(let i=0;i<adult;i++) recipients.push({label:`자녀(성년) ${i+1}`, ded:D.lineal_descendant_adult});
+            for(let i=0;i<minor;i++) recipients.push({label:`자녀(미성년) ${i+1}`, ded:D.lineal_descendant_minor});
             if(recipients.length===0){ alert('수증자를 1명 이상 지정하세요.'); return; }
 
             const sumDed=recipients.reduce((a,r)=>a+r.ded,0);
@@ -1980,7 +1955,7 @@
             const allocSum=rows.reduce((a,r)=>a+r.amount,0);
 
             // 비교: 자녀 1명 몰빵
-            const lump=netGiftTax(Math.max(0,total-50000000));
+            const lump=netGiftTax(Math.max(0,total-D.lineal_descendant_adult));
             const savings=lump-totalTax;
             const pct=lump>0?(savings/lump*100):0;
 

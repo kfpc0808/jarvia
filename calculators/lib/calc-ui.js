@@ -65,7 +65,7 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
   // ── 상태 ──
-  let SPEC = null, VALS = {}, ROOT = null;
+  let SPEC = null, VALS = {}, ROOT = null, RAN = false;
 
   function allFields() {
     return SPEC.groups.reduce((a, g) => a.concat(g.fields), []);
@@ -211,6 +211,9 @@
         [...new Set(w)].map(t => '<li>' + esc(t) + '</li>').join('') + '</ul></div>';
     }
     if (SPEC.note) h += '<div class="note">' + esc(SPEC.note) + '</div>';
+    /* ★ [2026-12-26] 어떤 장부로 계산했는지 */
+    const jr = global.JarviaRules;
+    if (jr) h += '<div class="note">법정 세율·요율은 자비아 규정 장부 값을 씁니다' + (jr.isLive() ? '(최신 장부).' : '(' + esc(jr.builtAt) + ' 장부).') + '</div>';
     return h;
   }
 
@@ -243,6 +246,7 @@
 
   // ── 계산 ──
   function run() {
+    RAN = true;
     const out = ROOT.querySelector('[data-res]');
     const api = global.JarviaCalculators;
     if (!api || typeof api.calculate !== 'function') {
@@ -282,6 +286,9 @@
   }
 
   const debounce = (fn, ms) => { let t; return () => { clearTimeout(t); t = setTimeout(fn, ms); }; };
+
+  /* ★ [2026-12-26] 최신 장부를 받으면 이미 나온 결과를 다시 계산한다 */
+  if (typeof global.addEventListener === 'function') global.addEventListener('jarvia-rules', () => { if (RAN && SPEC && ROOT) run(); });
 
   // ── 마운트 ──
   function mount(specId, target) {
