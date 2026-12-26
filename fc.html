@@ -6459,7 +6459,20 @@ function ccStoreMake(MY){
   }
   /* ── 폴더 자동 생성 + 자가 복구 (카테고리 = 폴더 1:1) ── */
   let _foldersK='';
+  /* ★ [2026-12-26] 폴더 만들기도 한 번에 하나씩 — 처음 연결 직후 동시에 두 번 부르면 「내 홈페이지 금고」가 두 개 생기던 것 */
+  const _efNow={};
   async function ensureFolders(force){
+    for(;;){
+      await orgCheck();const k=_gdfKey(),cur=_efNow[k];
+      if(!cur||Date.now()-cur.at>60000){   /* 앞의 확인이 1분 넘게 멈춰 있으면 새로 시작 */
+        const me={force:!!force,at:Date.now()};me.p=ensureFoldersNow(force);_efNow[k]=me;
+        try{return await me.p;}finally{if(_efNow[k]===me)delete _efNow[k];}
+      }
+      if(!force||cur.force)return cur.p;
+      await cur.p.catch(()=>{});   /* 저장된 지도를 돌려주던 중이면 끝난 뒤 다시 확인 */
+    }
+  }
+  async function ensureFoldersNow(force){
     await orgCheck();const FK=_gdfKey();   /* ★ [2026-12-24] 저장 방식(개인·회사)마다 폴더 지도를 따로 */
     if(_folders&&!force&&_foldersK===FK)return _folders;
     try{if(!force){const c=JSON.parse(localStorage.getItem(FK)||'null');if(c&&c.__root){_folders=c;_foldersK=FK;return c;}}}catch(_e){}
@@ -6556,12 +6569,23 @@ function ccStoreMake(MY){
     if(!up.ok)throw new Error('up-put-'+up.status);
     return (await up.json()).id;
   }
+  /* ★ [2026-12-26] 같은 파일은 한 번에 하나씩 저장 — 처음 연결 직후 동시에 두 번 저장하면 둘 다 「파일 없음」으로 보고 같은 이름을 두 개 만들던 것.
+     앞 저장이 멈춰도 20초 뒤에는 진행하고, 방금 만든 파일이 찾기에 아직 안 나오면 그 번호로 이어서 저장한다 */
+  const _upQ={},_upNew={};
   async function upsert(folderKey,name,bytes,mime){
+    await orgCheck();   /* 저장 방식(개인·회사)이 정해진 뒤에 줄을 세운다 */
+    const k=_gdfKey()+'|'+folderKey+'/'+name,prev=_upQ[k];
+    const p=(prev?Promise.race([prev.catch(()=>{}),new Promise(r=>setTimeout(r,20000))]):Promise.resolve()).then(()=>upsertNow(folderKey,name,bytes,mime));
+    _upQ[k]=p;const end=()=>{if(_upQ[k]===p)delete _upQ[k];};p.then(end,end);
+    return p;
+  }
+  async function upsertNow(folderKey,name,bytes,mime){
     if(MY&&ccOrgPrivNow()&&(!CC_ORG_PRIV.test(folderKey)||CDC_ORG_NO.test(folderKey)))throw new Error('org-my-only');   /* ★ [2026-12-24] 회사용·개인용 창구 분리 */
     if(CC_ORG_PRIV.test(folderKey)&&(await orgCheck()).member)throw new Error('org-no-vault');   /* ★ [2026-12-24] 회사 드라이브 구성원 — 본인 개인 자료 제외 */
     await orgCheck();mvStop(folderKey);   /* ★ [2026-12-26] */
     const parent=await folderId(folderKey);
-    const ex=await findOne("name='"+esc(name)+"' and '"+parent+"' in parents");
+    let ex=await findOne("name='"+esc(name)+"' and '"+parent+"' in parents");
+    const nk=parent+'/'+name;if(!ex&&_upNew[nk]&&Date.now()-_upNew[nk].at<60000)ex={id:_upNew[nk].id};
     const isBlob=bytes&&typeof bytes.arrayBuffer==='function';
     const size=isBlob?bytes.size:bytes.length;
     if(isBlob||size>4194304)return uploadResumable(parent,name,bytes,mime,ex&&ex.id); // 4MB 초과·Blob = 재개형
@@ -6572,7 +6596,8 @@ function ccStoreMake(MY){
     const body=head+b64+'\r\n--'+bnd+'--';
     const path=ex?('/upload/drive/v3/files/'+ex.id+'?uploadType=multipart'):('/upload/drive/v3/files?uploadType=multipart');
     const r=await api(path,{method:ex?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+bnd},body:body});
-    return (await r.json()).id;
+    const id=(await r.json()).id;if(!ex)_upNew[nk]={id:id,at:Date.now()};
+    return id;
   }
   async function download(fileId){
     const r=await api('/drive/v3/files/'+fileId+'?alt=media',{});
@@ -15491,7 +15516,7 @@ function mpcRenderList(){var rows=$("mpcListRows"),lctl=$("mpcLctl");if(!rows)re
     }).catch(function(){mpcSyncUnlock();mpcSyncOff();});}else{mpcSyncUnlock();mpcSyncOff();}
     });
   });
-  },function(){mpcBusyDone("고객을 불러오지 못했습니다",mpcLoadErrHint(),null,true,function(){window.__mpCustOpen();});mpcSyncOff();});ensureKakao(function(){if(!map){init();}setTimeout(function(){if(map){map.relayout&&map.relayout();mpcDrawMarkers(true);if(!mpcCountBound){kakao.maps.event.addListener(map,"idle",function(){if(document.getElementById("mpOverlay").classList.contains("custMode")){mpcDrawMarkers(false);mpcUpdateCount();var _v=document.getElementById("mpcViewOnly");if(_v&&_v.checked){mpcPage=1;mpcRenderList();}}});   /* ★ [2026-07-24] 지도 이동 시 목록도 함께 갱신 (토글 ON일 때만) */kakao.maps.event.addListener(map,"dragend",function(){mpcUserMoved=true;});kakao.maps.event.addListener(map,"zoom_changed",function(){mpcUserMoved=true;});/* ★ [2026-09-12] 사용자 조작 감지 */mpcCountBound=true;}mpcUpdateCount();}},180);});});};
+  });   /* ★ [2026-12-26] 실패 처리가 성공 창의 「오류」 자리에 들어가 성공도 빨간 「!」로 나오던 것 — 아래 실패 자리로 옮김 */ensureKakao(function(){if(!map){init();}setTimeout(function(){if(map){map.relayout&&map.relayout();mpcDrawMarkers(true);if(!mpcCountBound){kakao.maps.event.addListener(map,"idle",function(){if(document.getElementById("mpOverlay").classList.contains("custMode")){mpcDrawMarkers(false);mpcUpdateCount();var _v=document.getElementById("mpcViewOnly");if(_v&&_v.checked){mpcPage=1;mpcRenderList();}}});   /* ★ [2026-07-24] 지도 이동 시 목록도 함께 갱신 (토글 ON일 때만) */kakao.maps.event.addListener(map,"dragend",function(){mpcUserMoved=true;});kakao.maps.event.addListener(map,"zoom_changed",function(){mpcUserMoved=true;});/* ★ [2026-09-12] 사용자 조작 감지 */mpcCountBound=true;}mpcUpdateCount();}},180);});},function(){mpcBusyDone("고객을 불러오지 못했습니다",mpcLoadErrHint(),null,true,function(){window.__mpCustOpen();});mpcSyncOff();});};
   window.__mpPlacesRedraw=function(){mpcCloseInfo();mpcClearMarkers();if(map){map.relayout&&map.relayout();drawMarkers();}};
   var mpcdNeedsOpen=false;   /* ★ 지도 상세 니즈 펼침 상태 (2026-07-19) */
   function openCustDetail(c,keepNeeds){if(!c)return;try{if(window.__mjOutFor)window.__mjOutFor(c);}catch(_e){}   /* ★ [2026-11-27 MyJai 2차] 보관함 칸 */try{if(window.__mjMemFor)window.__mjMemFor(c);}catch(_e){}   /* ★ [2026-12-07] MyJai 기억 칸 */if(!keepNeeds)mpcdNeedsOpen=false;$("mpcdName").textContent=c.name||"고객";$("mpcdSub").textContent=c.title||"상세";$("mpcdRels").innerHTML=(c.rels||[]).map(function(k){return '<span class="mpc-pill" style="background:'+mpcRelColor(k)+'">'+k+'</span>';}).join("")||'<span style="font-size:11px;color:#9099AD">관계 미지정</span>';$("mpcdCompany").textContent=[c.company,c.title,c.job].filter(Boolean).join(" · ")||"-";   /* ★ [2026-07-25] 직업 표시 */$("mpcdPhone").textContent=c.phone||"-";var hasPhone=!!c.phone;$("mpcdCallRow").style.display=hasPhone?"flex":"none";if(hasPhone){$("mpcdCall").setAttribute("href","tel:"+c.phone);$("mpcdSms").setAttribute("href","sms:"+c.phone);}$("mpcdAddr").textContent=(c.addr||"-")+(c.addrDetail?(" "+c.addrDetail):"");var hasLoc=!!(c.lat&&c.lng);$("mpcdRoute").style.display=hasLoc?"block":"none";$("mpcdRoute").onclick=function(){if(hasLoc)openRoute(c.name||"고객",c.lat,c.lng);};$("mpcdMemo").textContent=c.memo||"메모 없음";var _slb=$("mpcdSales");if(_slb){var _sl=[];if(c.birthDate)_sl.push("🎂 "+c.birthDate);else if(c.birthUnknown)_sl.push("생일 미입력");if(c.status)_sl.push("상태: "+c.status);if(c.referrer)_sl.push("소개: "+c.referrer);if(c.nextContact)_sl.push("다음 연락: "+c.nextContact);if(c.email)_sl.push("✉ "+c.email);if(c.prefChannel||c.prefTime)_sl.push("연락: "+[c.prefChannel,c.prefTime].filter(Boolean).join(" · "));if(c.family&&c.family.length)_sl.push("가족: "+c.family.map(function(f){return (f.rel||"")+(f.name?" "+f.name:"");}).join(", "));var _ctAll=(c.contracts||[]).map(function(ct){return {product:ct.product,expiry:ct.expiry,src:""};});try{if(c.birthDate&&mpcFccIdx){var _dfx=window.fcbLook(mpcFccIdx,c);   /* ★ [2026-10-30] fccId 우선 조회 */if(_dfx&&_dfx.contracts){var _dl={};_ctAll.forEach(function(x){if(x.product)_dl[x.product]=1;});_dfx.contracts.forEach(function(x){if(x.product&&!_dl[x.product])_ctAll.push({product:x.product,expiry:x.expiry,src:"자비아"});});}}}catch(_e){}_ctAll.forEach(function(ct){var _dd=ct.expiry?mpcDdayFromDate(String(ct.expiry).slice(0,10)):null;_sl.push("📄 "+(ct.product||"")+(ct.expiry?" ~"+String(ct.expiry).slice(0,10):"")+((_dd!=null&&_dd>=0&&_dd<=60)?" · D-"+_dd:"")+(ct.src?" ("+ct.src+")":""));});_slb.innerHTML=_sl.length?_sl.map(function(s){return '<div style="font-size:11.5px;color:#3A4457;padding:2px 0"></div>';}).join(""):"";var _sln=_slb.querySelectorAll("div");_sl.forEach(function(s,i){if(_sln[i])_sln[i].textContent=s;});_slb.style.display=_sl.length?"block":"none";}var _aib=$("mpcdAiBtn");if(_aib){if(window.__aiCustHist&&c.name){_aib.style.display="block";_aib.onclick=function(){window.__aiCustHist(c.name);};}else _aib.style.display="none";}(function(){   /* ★ 니즈 칩 — 탭 즉시 저장 (2026-07-19) */

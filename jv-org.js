@@ -549,7 +549,7 @@ function cvPaint(b) {
      ③ 「전환」을 누르면 구성원으로 연결되고, 그 회원은 다음 로그인 때 동의 화면을 봅니다. 잘못 전환했으면 한 명씩 되돌릴 수 있습니다.
      <br><b style="color:#B42318">전환 실행은 회사 드라이브 점검(B단계)을 통과한 뒤, 정한 전환일에 눌러 주세요.</b></p>
    <div class="og-row"><label style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">소속사 검색어 <input id="cv-kw" maxlength="20" value="${esc(r.keyword || "엑셀")}" style="width:120px"></label><button class="og-btn" id="cv-match">후보 찾기·짝 맞추기</button>
-    <span class="og-meta">${r.at ? `마지막 짝 맞추기 ${esc(String(r.at).slice(0, 16).replace("T", " "))} · ${esc(r.byName || "")}` : "아직 짝 맞추기를 하지 않았습니다"}</span></div></div>
+    <span class="og-meta">${r.at ? `마지막 짝 맞추기 ${esc(fd(r.at))} · ${esc(r.byName || "")}` : "아직 짝 맞추기를 하지 않았습니다"}</span></div></div>
    ${L.length ? `<div class="og-box"><div class="og-row" style="flex-wrap:wrap;gap:6px">${Object.keys(F).map((k) => `<button class="og-btn ${O.cvf === k ? "" : "sec"}" data-cvf="${k}">${F[k][0]} ${fmt(cnt(F[k][1]))}</button>`).join("")}</div>
      <div class="og-tw" style="margin-top:10px"><table class="og-tbl"><thead><tr><th><input type="checkbox" id="cv-all" title="보이는 회원 모두 선택"></th><th>이름</th><th>입력한 소속사</th><th>결과</th><th>사번 · 소속</th><th>전환</th></tr></thead><tbody>
      ${rows.map((x) => { const st = cvState(x); const tag = x.converted ? '<span class="og-tag grn">전환됨</span>' : x.skip ? '<span class="og-tag">건너뜀</span>' : `<span class="og-tag ${CVS[x.state] ? CVS[x.state][1] : ""}">${esc(CVS[x.state] ? CVS[x.state][0] : x.state)}</span>`;

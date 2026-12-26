@@ -54,6 +54,19 @@ function cover(on) {
   document.body.appendChild(c);
 }
 
+/* ★ [2026-12-26] 로그인 확인이 끝날 때까지 빈 화면으로 보이던 것 — 첫 화면이 나올 때까지 가운데 안내 한 줄(누르는 데 방해되지 않음) */
+function bootNote() {
+  const shown = () => [...document.querySelectorAll("section.page")].some((x) => !x.classList.contains("hidden"));
+  const t0 = Date.now(); let el = null;
+  const off = () => { if (el) { el.remove(); el = null; } };
+  (function tick() {
+    const ms = Date.now() - t0;
+    if (shown() || $("oe-cover") || ms > 20000) return off();
+    if (!el && ms > 300) { el = document.createElement("div"); el.className = "oe-boot"; el.setAttribute("role", "status"); el.innerHTML = "<i></i><span>화면을 여는 중입니다…</span>"; document.body.appendChild(el); }
+    setTimeout(tick, 100);
+  })();
+}
+
 /* 회사 관리 계정(exceladmin 등)으로 이 입구에서 로그인하면 → 전체관리자 화면으로 (2026-12-15)
    · index.html 의 doLogin 을 이 입구에서만 감쌈: 먼저 단체 관리 계정으로 확인하고, 아니면 원래 회원 로그인 그대로
    · 리더 화면(leaders.html)과 같은 「leaders」 앱·같은 저장 방식으로 로그인해 두므로 비밀번호를 다시 넣지 않음
@@ -676,6 +689,9 @@ if (ORG) {
 html.jv-oe #app-header.hdr-guest,html.jv-oe #site-footer,html.jv-oe #rg-ref-ban,html.jv-oe #rg-title-sel{display:none!important}
 .oe-cover{position:fixed;inset:0;z-index:2147483000;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-size:14px;color:#5E6B80}
 .oe-cover img{max-width:220px;max-height:64px}
+.oe-boot{position:fixed;left:0;right:0;top:42%;z-index:5;display:flex;flex-direction:column;align-items:center;gap:14px;padding:0 16px;font-size:16px;font-weight:600;color:#3A4A63;text-align:center;word-break:keep-all;pointer-events:none}
+.oe-boot i{width:34px;height:34px;border-radius:50%;border:3px solid #D5DCE6;border-top-color:#1B3A5C;animation:oeBoot .9s linear infinite}
+@keyframes oeBoot{to{transform:rotate(360deg)}}
 .oe-logo{display:block;max-width:240px;max-height:64px;margin:0 auto}
 .oe-box{background:#F5F8FC;border:1px solid #D7E3F2;border-radius:10px;padding:12px 14px;margin:4px 0 14px}
 .oe-box>label{display:block;font-weight:600;margin-bottom:6px}.oe-box>label i{color:var(--danger,#C0392B);font-style:normal}
@@ -765,6 +781,7 @@ html.jv-oe .oe-hdr-t{font-size:17px;font-weight:800;letter-spacing:-.2px;white-s
 .oe-xr label{display:block;margin-top:8px;font-weight:600;font-size:13px}.oe-xr label small{font-weight:400;color:#8592A3}.oe-xr input[type=date],.oe-xr input:not([type]){display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid #D5DBE5;border-radius:8px;font-size:15px;font-family:inherit;box-sizing:border-box}
 @media(max-width:640px){#oe-hubw{padding:0;align-items:flex-end}.oe-hb{max-width:none;height:calc(100vh - 40px);border-radius:16px 16px 0 0}}`;
   document.head.appendChild(st);
+  bootNote();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 } else {
   generalWatch();   // 일반 주소 — 단체 표시가 있는 회원만 확인
