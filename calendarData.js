@@ -23,7 +23,7 @@ window.CALENDAR_DATA={
     {id:'r-10', month:10, day:25, name:'부가세 2기 예정신고',      deadline:'10.25', desc:'법인사업자',                          target:['corporate'], category:'tax'},
     {id:'r-11', month:12, day:15, name:'종합부동산세 납부',        deadline:'12.15', desc:'12.1~12.15',                          target:['personal'],  category:'tax'},
     /* ── 금융 3건 ── */
-    {id:'r-12', month:1,  day:31, name:'자동차세 연납 할인',       deadline:'1.31',  desc:'1월 일시납부 시 약 9% 할인',          target:['both'],      category:'finance'},
+    {id:'r-12', month:1,  day:31, name:'자동차세 연납 할인',       deadline:'1.31',  desc:'1월 16일~말일 일시납부 시 연세액의 약 4.6% 할인', target:['both'],      category:'finance'},
     {id:'r-13', month:12, day:31, name:'연금저축·IRP 한도 마감',   deadline:'12.31', desc:'합산 900만원 세액공제 한도',          target:['personal'],  category:'finance'},
     {id:'r-14', month:12, day:31, name:'ISA 납입한도 마감',        deadline:'12.31', desc:'연 2,000만원 납입 한도',              target:['personal'],  category:'finance'},
     /* ── 생애 1건 ── */

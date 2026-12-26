@@ -55,7 +55,7 @@ entertainmentLimit: {
       id: 'entertainmentLimit', bundle: 'corporate', icon: '🍽️',
       title: '접대비 한도계산기',
       lead: '기업업무추진비(접대비) 손금 한도와 초과로 부인되는 금액을 계산합니다.',
-      note: '법인세법 제25조 기준입니다. 기본한도에 수입금액별 적용률을 더해 산출하며, 문화접대비는 별도 추가 한도가 적용됩니다. 2026년 기준 추정치입니다.',
+      note: '법인세법 제25조 기준입니다. 기본한도에 수입금액별 적용률을 더해 산출하며, 문화접대비는 별도 추가 한도가 적용됩니다. 현행 세법 기준 추정치입니다.',
       groups: [{ label: '수입과 지출', fields: [
         { k: 'revenue', label: '연간 수입금액', unit: '원', type: 'money', required: true, ph: '예) 5,000,000,000', quick: [100000000, 1000000000] },
         { k: 'actualExpense', label: '실제 접대비 지출액', unit: '원', type: 'money', required: true, ph: '예) 50,000,000', quick: [10000000] },
@@ -111,13 +111,16 @@ rnDCredit: {
       id: 'rnDCredit', bundle: 'corporate', icon: '🔬',
       title: '연구인력개발비 세액공제계산기',
       lead: 'R&D 지출에 대한 세액공제를 당기분과 증가분 방식으로 비교해 유리한 쪽을 찾습니다.',
-      note: '조세특례제한법 제10조 기준 추정치입니다. 중소기업은 당기분 25%, 증가분 50%가 적용되며 둘 중 유리한 쪽을 선택할 수 있습니다. 기업부설연구소 인정 등 요건 충족이 전제입니다.',
+      note: '조세특례제한법 제10조 기준 추정치입니다. 중소기업은 당기분 25%, 증가분 50%가 적용되며 둘 중 유리한 쪽을 선택할 수 있습니다. 2027년부터는 연구개발비를 쓴 곳이 지방이면 권역에 따라 공제율이 1.1~1.5배(50% 한도)로 커지며, 권역 범위는 시행령이 정합니다. 직전 연도 지출이 직전 4년 평균보다 적으면 당기분만 적용됩니다. 기업부설연구소 인정 등 요건 충족이 전제입니다.',
       groups: [{ label: 'R&D 지출', fields: [
         { k: 'currentRnD', label: '당기 연구개발비', unit: '원', type: 'money', required: true, ph: '예) 200,000,000', quick: [10000000, 100000000] },
-        { k: 'priorAvgRnD', label: '직전 4년 평균 연구개발비', unit: '원', type: 'money', def: 0, ph: '예) 150,000,000' },
+        { k: 'priorRnD', alias: ['priorAvgRnD'], label: '직전 연도 연구개발비', unit: '원', type: 'money', def: 0, ph: '예) 150,000,000' },
         { k: 'corpTaxable', label: '법인 과세표준', unit: '원', type: 'money', def: 0, ph: '예) 500,000,000' },
         { k: 'isSME', label: '기업 규모', type: 'select', cast: 'bool', def: 'true',
           options: [{ v: 'true', t: '중소기업' }, { v: 'false', t: '중견·대기업' }] },
+        YEAR_NOW,
+        { k: 'regionZone', label: '연구개발비를 쓴 지역', hint: '2027년부터 적용', type: 'select', cast: 'num', def: '1',
+          options: [{ v: '1', t: '수도권·1권역 또는 모름' }, { v: '2', t: '지방우대 2권역' }, { v: '3', t: '지방우대 3권역' }, { v: '4', t: '지방우대 4권역' }] },
         { k: 'method', label: '공제 방식', type: 'select', def: 'better',
           options: [{ v: 'better', t: '유리한 쪽 자동 선택' }, { v: 'current', t: '당기분' }, { v: 'incremental', t: '증가분' }] }
       ]}],
@@ -129,7 +132,7 @@ rnDCredit: {
         ],
         rows: [
           { k: 'currentRnD', label: '당기 연구개발비' },
-          { k: 'priorAvgRnD', label: '직전 4년 평균' },
+          { k: 'priorRnD', label: '직전 연도 연구개발비' },
           { k: 'increaseAmt', label: '증가액' },
           { k: 'currentCredit', label: '당기분 공제액' },
           { k: 'incrementalCredit', label: '증가분 공제액' },
@@ -142,7 +145,7 @@ inventionCompensation: {
       id: 'inventionCompensation', bundle: 'corporate', icon: '💡',
       title: '직무발명보상금계산기',
       lead: '직원에게 지급하는 직무발명보상금의 비과세 한도와 절세 효과를 계산합니다.',
-      note: '소득세법 시행령 제17조의3 기준으로 연 700만원까지 비과세됩니다. 지배주주 및 특수관계자는 비과세 대상에서 제외됩니다. 2026년 기준 추정치입니다.',
+      note: '소득세법 시행령 제17조의3 기준으로 연 700만원까지 비과세됩니다. 지배주주 및 특수관계자는 비과세 대상에서 제외됩니다. 현행 세법 기준 추정치입니다.',
       groups: [{ label: '보상금', fields: [
         { k: 'compensation', label: '직무발명보상금', unit: '원', type: 'money', required: true, ph: '예) 10,000,000', quick: [1000000] },
         { k: 'otherIncome', label: '해당 직원 연간 급여', unit: '원', type: 'money', def: 0, ph: '예) 80,000,000' },
@@ -193,7 +196,7 @@ carryforwardLoss: {
       id: 'carryforwardLoss', bundle: 'corporate', icon: '📉',
       title: '이월결손금계산기',
       lead: '과거 결손금을 올해 얼마나 공제할 수 있는지와 남는 금액을 계산합니다.',
-      note: '법인세법 제13조 기준입니다. 이월결손금은 발생 후 15년간 공제할 수 있으며, 중소기업은 100%, 그 외는 소득금액의 80%가 한도입니다. 2026년 기준 추정치입니다.',
+      note: '법인세법 제13조 기준입니다. 이월결손금은 발생 후 15년간 공제할 수 있으며, 중소기업은 100%, 그 외는 소득금액의 80%가 한도입니다. 현행 세법 기준 추정치입니다.',
       groups: [{ label: '결손금과 소득', fields: [
         { k: 'carryforwardLoss', label: '이월결손금 잔액', unit: '원', type: 'money', required: true, ph: '예) 500,000,000', quick: [10000000, 100000000] },
         { k: 'currentIncome', label: '당기 소득금액', unit: '원', type: 'money', required: true, ph: '예) 300,000,000', quick: [10000000, 100000000] },
@@ -566,7 +569,7 @@ overseasAsset: {
       id: 'corpVsIndividual', bundle: 'corporate', icon: '🔄',
       title: '개인사업자·법인 비교계산기',
       lead: '같은 이익을 개인사업자로 벌 때와 법인으로 벌 때의 세부담을 비교합니다.',
-      note: '2026년 세법 기준 추정치입니다. 법인은 대표 급여와 배당까지 인출했을 때의 총 세부담으로 계산하며, 4대보험·성실신고 부담과 법인 설립·유지 비용은 반영하지 않았습니다.',
+      note: '선택한 적용 연도의 세법 기준 추정치입니다. 법인은 대표 급여와 배당까지 인출했을 때의 총 세부담으로 계산하며, 4대보험·성실신고 부담과 법인 설립·유지 비용은 반영하지 않았습니다.',
       groups: [{ label: '사업 현황', fields: [
           YEAR_NOW,
         { k: 'annualProfit', label: '연간 사업이익', unit: '원', type: 'money', required: true, ph: '예) 300,000,000', quick: [10000000, 100000000] },
@@ -709,7 +712,7 @@ profitRetirement: {
       id: 'profitRetirement', bundle: 'corporate', icon: '✂️',
       title: '이익소각계산기',
       lead: '자기주식을 취득해 소각할 때 대표가 부담하는 의제배당 소득세를 계산합니다.',
-      note: '소각대가에서 취득가액을 뺀 금액이 의제배당으로 과세됩니다. 부당행위계산 부인 리스크가 있어 실행 전 세무 검토가 필수이며, 배당세액공제와 소각 재원 구분은 반영하지 않아 실제 세액은 더 낮을 수 있습니다.',
+      note: '소각대가에서 취득가액을 뺀 금액이 의제배당으로 과세됩니다. 2027년 1월 1일 이후 비상장회사가 자기주식을 사들이면 소각하지 않더라도 그 이익을 배당소득으로 과세합니다. 부당행위계산 부인 리스크가 있어 실행 전 세무 검토가 필수이며, 배당세액공제와 소각 재원 구분은 반영하지 않아 실제 세액은 더 낮을 수 있습니다.',
       groups: [{ label: '소각 조건', fields: [
         { k: 'redemptionValue', label: '소각 대가', unit: '원', type: 'money', required: true, ph: '예) 500,000,000', quick: [10000000, 100000000] },
         { k: 'acquisitionCost', label: '주식 취득가액', unit: '원', type: 'money', required: true, ph: '예) 100,000,000', quick: [10000000] },
@@ -765,7 +768,7 @@ corpLiquidation: {
       id: 'corpLiquidation', bundle: 'corporate', icon: '🏁',
       title: '법인청산 세부담계산기',
       lead: '법인을 정리할 때 청산소득 법인세와 대표가 받는 잔여재산의 세부담을 계산합니다.',
-      note: '2026년 세법 기준 추정치입니다. 청산소득은 잔여재산가액에서 자기자본총액을 뺀 금액이며, 주주에게 분배되는 금액 중 출자금을 넘는 부분은 의제배당으로 과세됩니다. 세무조정에 따라 결과가 달라집니다.',
+      note: '선택한 적용 연도의 세법 기준 추정치입니다. 청산소득은 잔여재산가액에서 자기자본총액을 뺀 금액이며, 주주에게 분배되는 금액 중 출자금을 넘는 부분은 의제배당으로 과세됩니다. 세무조정에 따라 결과가 달라집니다.',
       groups: [{ label: '청산 정보', fields: [
           YEAR_NOW,
         { k: 'residualAssets', label: '잔여재산가액', unit: '원', type: 'money', required: true, ph: '예) 2,000,000,000', quick: [100000000] },
@@ -980,8 +983,6 @@ policyFundEligibility: {
         { k: 'totalAssets', label: '자산총계', unit: '원', type: 'money', def: 0, ph: '예) 3,000,000,000' },
         { k: 'ceoAge', label: '대표 나이', unit: '세', type: 'num', def: 45 },
         { k: 'exportAmount', label: '연간 수출액', unit: '원', type: 'money', def: 0 },
-        { k: 'isCapitalArea', label: '수도권 여부', type: 'select', cast: 'bool', def: 'false',
-          options: [{ v: 'false', t: '수도권 밖' }, { v: 'true', t: '수도권' }] },
         { k: 'isVenture', label: '벤처기업 여부', type: 'select', cast: 'bool', def: 'false',
           options: [{ v: 'false', t: '일반기업' }, { v: 'true', t: '벤처기업' }] }
       ]}],

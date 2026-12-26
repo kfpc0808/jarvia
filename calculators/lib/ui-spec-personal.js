@@ -23,7 +23,7 @@
       icon: '🧾',
       title: '근로소득세계산기',
       lead: '총급여와 공제 항목을 넣으면 연말정산 결과를 미리 볼 수 있습니다. 환급인지 추가납부인지 바로 확인하세요.',
-      note: '2026년 세법 기준 추정치입니다. 국민연금·건강보험 공제액은 총급여 기준 추정치이며, 실제 납부확인액을 입력하면 그 값이 우선 적용됩니다. 실제 연말정산 결과와 다를 수 있습니다.',
+      note: '선택한 적용 연도의 세법 기준 추정치입니다. 국민연금·건강보험·고용보험 공제액은 총급여 기준 추정치이며, 실제 납부확인액을 입력하면 그 값이 우선 적용됩니다. 실제 연말정산 결과와 다를 수 있습니다.',
 
       groups: [
         {
@@ -32,8 +32,7 @@
           YEAR_FILING,
             { k: 'grossSalary', label: '연간 총급여', unit: '원', type: 'money', required: true, ph: '예) 60,000,000', quick: [10000000, 50000000] },
             { k: 'dependents', label: '부양가족 수', hint: '본인 포함', unit: '명', type: 'num', def: 1 },
-            { k: 'childrenUnder7', label: '8세 미만 자녀', unit: '명', type: 'num', def: 0 },
-            { k: 'childrenOver7', label: '8세 이상 자녀', unit: '명', type: 'num', def: 0 },
+            { k: 'eligibleChildrenCount', label: '자녀세액공제 대상 자녀', hint: '2026년 귀속 9세 이상, 2027년 귀속 10세 이상', unit: '명', type: 'num', def: 0 },
             { k: 'withheld', label: '기납부 세액', hint: '원천징수 합계 · 선택', unit: '원', type: 'money', ph: '예) 5,000,000 · 비워두면 환급액 계산 안 함' }
           ]
         },
@@ -47,7 +46,7 @@
             { k: 'medicalExpense', label: '의료비', unit: '원', type: 'money', def: 0 },
             { k: 'educationExpense', label: '교육비', unit: '원', type: 'money', def: 0 },
             { k: 'donationExpense', label: '기부금', unit: '원', type: 'money', def: 0 },
-            { k: 'housingFund', label: '주택자금 상환액', unit: '원', type: 'money', def: 0 }
+            { k: 'housingFund', label: '주택임차자금 상환액', hint: '전세자금 대출 원리금', unit: '원', type: 'money', def: 0 }
           ]
         },
         {
@@ -99,7 +98,7 @@
       icon: '📋',
       title: '종합소득세계산기',
       lead: '사업·임대·근로·연금·기타 소득을 합산해 5월에 낼 종합소득세를 미리 계산합니다.',
-      note: '2026년 세법 기준 추정치입니다. 국민연금 공제는 확인된 납부액이 없으면 0원으로 두며, 표준세액공제는 일반 사업소득자 기준을 적용합니다. 결손금·이월공제·세액감면은 단순화된 추정이므로 실제 신고액과 다를 수 있습니다.',
+      note: '선택한 적용 연도의 세법 기준 추정치입니다. 국민연금 공제는 확인된 납부액이 없으면 0원으로 두며, 표준세액공제는 근로소득이 있으면 13만원, 없으면 7만원을 적용합니다. 결손금·이월공제·세액감면은 단순화된 추정이므로 실제 신고액과 다를 수 있습니다.',
       groups: [
         {
           label: '소득',
@@ -120,8 +119,6 @@
             { k: 'dependents', label: '부양가족 수', hint: '본인 포함', unit: '명', type: 'num', def: 1 },
             { k: 'pensionSaving', label: '연금저축 납입액', unit: '원', type: 'money', def: 0 },
             { k: 'irpAmount', label: 'IRP 납입액', unit: '원', type: 'money', def: 0 },
-            { k: 'isSimpleBookkeeping', label: '기장 방식', type: 'select', cast: 'bool', def: 'false',
-              options: [{ v: 'false', t: '복식부기' }, { v: 'true', t: '간편장부' }] },
             { k: 'confirmedNationalPensionDeduction', label: '국민연금 납부확인액', hint: '있으면 우선 적용', unit: '원', type: 'money' }
           ]
         }
@@ -155,7 +152,7 @@
       icon: '🎯',
       title: '연금저축·IRP 세액공제계산기',
       lead: '연금저축과 IRP에 얼마를 넣으면 세금을 얼마나 돌려받는지 계산합니다. 연말에 얼마를 더 넣을지 판단할 때 쓰세요.',
-      note: '총급여 5,500만원 이하는 16.5%, 초과는 13.2%(지방소득세 포함)가 적용됩니다. 연금저축 한도 600만원, 연금저축+IRP 합산 한도 900만원입니다. 2026년 기준 추정치입니다.',
+      note: '총급여 5,500만원 이하는 16.5%, 초과는 13.2%(지방소득세 포함)가 적용됩니다. 연금저축 한도 600만원, 연금저축+IRP 합산 한도 900만원입니다. 현행 세법 기준 추정치입니다.',
       groups: [
         {
           label: '기본 정보',
@@ -230,7 +227,7 @@
       icon: '🏘️',
       title: '임대소득세계산기',
       lead: '월세와 보증금으로 임대소득세를 계산합니다. 분리과세와 종합과세 중 어느 쪽이 유리한지 함께 비교합니다.',
-      note: '2026년 세법 기준 추정치입니다. 임대수입 2천만원 이하만 분리과세를 선택할 수 있습니다. 간주임대료는 3주택 이상·보증금 합계 3억원 초과일 때 계산됩니다. 실제 장부·경비자료가 있으면 결과가 달라집니다.',
+      note: '선택한 적용 연도의 세법 기준 추정치입니다. 임대수입 2천만원 이하만 분리과세를 선택할 수 있습니다. 간주임대료는 3주택 이상·보증금 합계 3억원 초과일 때 계산됩니다. 실제 장부·경비자료가 있으면 결과가 달라집니다.',
       groups: [
         {
           label: '임대 현황',
@@ -278,7 +275,7 @@
       id: 'financialIncome', bundle: 'personal', icon: '💹',
       title: '금융소득종합과세계산기',
       lead: '이자·배당 소득이 2천만원을 넘으면 세금이 어떻게 달라지는지 계산합니다.',
-      note: '2026년 세법 기준 추정치입니다. 금융소득 2천만원 초과분은 다른 소득과 합산해 누진세율이 적용되며, 원천징수세액(15.4%)과 비교해 더 큰 쪽으로 과세합니다.',
+      note: '현행 세법 기준 추정치입니다. 금융소득 2천만원 초과분은 다른 소득과 합산해 누진세율이 적용되며, 원천징수세액(15.4%)과 비교해 더 큰 쪽으로 과세합니다.',
       groups: [{ label: '금융소득', fields: [
         { k: 'interestIncome', label: '연간 이자소득', unit: '원', type: 'money', required: true, ph: '예) 15,000,000', quick: [1000000, 10000000] },
         { k: 'dividendIncome', label: '연간 배당소득', unit: '원', type: 'money', def: 0, ph: '예) 12,000,000' },
@@ -307,7 +304,7 @@
       id: 'isaSavings', bundle: 'personal', icon: '💼',
       title: 'ISA 절세계산기',
       lead: 'ISA 계좌를 쓰면 일반 계좌보다 세금을 얼마나 아끼는지 비교합니다.',
-      note: '연 납입한도 2천만원, 총 납입한도 1억원 기준입니다. 비과세 한도는 일반형 200만원, 서민형·청년형 400만원이며 초과분은 9.9% 분리과세됩니다. 2026년 기준 추정치입니다.',
+      note: '연 납입한도 2천만원, 총 납입한도 1억원 기준입니다. 비과세 한도는 일반형 200만원, 서민형·청년형 400만원이며 초과분은 9.9% 분리과세됩니다. 현행 세법 기준 추정치입니다.',
       groups: [{ label: '납입 계획', fields: [
         { k: 'annualDeposit', label: '연간 납입액', hint: '한도 2,000만원', unit: '원', type: 'money', required: true, ph: '예) 20,000,000', quick: [1000000, 10000000] },
         { k: 'years', label: '납입 기간', unit: '년', type: 'num', def: 5 },
@@ -336,14 +333,14 @@
       id: 'mortgageDeduction', bundle: 'personal', icon: '🏦',
       title: '주택담보대출 이자공제계산기',
       lead: '장기주택저당차입금 이자상환액 소득공제로 세금을 얼마나 줄일 수 있는지 계산합니다.',
-      note: '2026년 세법 기준 추정치입니다. 취득가액·세대주 여부·주택 수·차입 시기 등 공제요건 확인 없이 한도만 계산하므로 실제 적용 여부는 별도 확인이 필요합니다. 절세액은 총급여 구간 기준 추정 한계세율입니다.',
+      note: '현행 세법 기준 추정치입니다. 취득가액·세대주 여부·주택 수·차입 시기 등 공제요건 확인 없이 한도만 계산하므로 실제 적용 여부는 별도 확인이 필요합니다. 2027년 이후 새로 받은 대출은 그 집에 실제 거주해야 공제되며(취학·질병 등 예외), 2026년까지 받은 대출은 2029년까지 종전 요건을 따릅니다. 절세액은 총급여 구간 기준 추정 한계세율입니다.',
       groups: [{ label: '대출 정보', fields: [
         { k: 'annualInterest', label: '연간 이자상환액', unit: '원', type: 'money', required: true, ph: '예) 6,000,000', quick: [1000000] },
         { k: 'grossSalary', label: '연간 총급여', unit: '원', type: 'money', def: 0, ph: '예) 70,000,000' },
         { k: 'acquisitionPrice', label: '주택 취득가액', unit: '원', type: 'money', def: 0, ph: '예) 500,000,000' },
         { k: 'termYears', label: '상환 기간', unit: '년', type: 'num', def: 15 },
         { k: 'loanType', label: '대출 유형', type: 'select', cast: 'num', def: '1',
-          options: [{ v: '1', t: '15년 이상 고정금리·비거치' }, { v: '2', t: '15년 이상 (고정 또는 비거치)' }, { v: '3', t: '10~15년' }] }
+          options: [{ v: '4', t: '15년 이상, 고정금리이면서 비거치식' }, { v: '1', t: '15년 이상, 고정금리 또는 비거치식' }, { v: '5', t: '15년 이상, 그 밖의 방식' }, { v: '3', t: '10년 이상, 고정금리 또는 비거치식' }] }
       ]}],
       outputs: {
         main: { k: 'taxSaving', label: '예상 절세액', fmt: 'won' },
@@ -392,7 +389,7 @@
       id: 'startupTaxCredit', bundle: 'personal', icon: '🚀',
       title: '창업중소기업 세액감면계산기',
       lead: '창업 후 5년간 받을 수 있는 소득세·법인세 감면액을 계산합니다.',
-      note: '조세특례제한법 제6조 기준 추정치입니다. 업종·지역·창업 시기 요건을 모두 충족해야 적용되며, 최초 소득 발생연도를 입력하지 않으면 창업연도 기준으로 추정합니다.',
+      note: '조세특례제한법 제6조 기준 추정치입니다. 2027년 이후 지방에서 창업하면 일반 창업 감면율이 권역에 따라 50·60·70%이며, 권역 범위는 시행령이 정합니다. 2025년 이후 창업분은 연 5억원이 한도입니다. 병의원, 도소매업(통신판매 제외), 부동산업은 대상 업종이 아닙니다. 연 수입금액이 1억400만원 이하이면 일반 창업도 청년창업 비율을 적용받습니다. 업종·지역·창업 시기 요건을 모두 충족해야 적용되며, 최초 소득 발생연도를 입력하지 않으면 창업연도 기준으로 추정합니다.',
       groups: [{ label: '창업 정보', fields: [
         { k: 'annualIncomeTax', label: '연간 산출세액', hint: '감면 전', unit: '원', type: 'money', required: true, ph: '예) 12,000,000', quick: [1000000] },
         { k: 'foundYear', alias: ['foundedYear'], label: '창업 연도', unit: '년', type: 'num', def: 2024 },
@@ -400,7 +397,8 @@
         { k: 'founder', label: '창업자 유형', type: 'select', def: 'general',
           options: [{ v: 'general', t: '일반' }, { v: 'youth', t: '청년창업 (34세 이하)' }] },
         { k: 'region', label: '창업 지역', type: 'select', def: 'other',
-          options: [{ v: 'other', t: '수도권 밖' }, { v: 'capital', t: '수도권' }] }
+          options: [{ v: 'other', t: '지방 (권역 모름)' }, { v: 'zone2', t: '지방우대 2권역' }, { v: 'zone3', t: '지방우대 3권역' }, { v: 'zone4', t: '지방우대 4권역' },
+            { v: 'capital_general', t: '수도권 (과밀억제권역 밖)' }, { v: 'overconcentration', t: '수도권 과밀억제권역' }] }
       ]}],
       outputs: {
         main: { k: 'taxExemption', label: '연간 감면세액', fmt: 'won' },
@@ -547,7 +545,7 @@
       id: 'privatePensionTax', bundle: 'personal', icon: '🧮',
       title: '사적연금 과세계산기',
       lead: '연금저축·IRP에서 받는 연금에 붙는 세금을 계산합니다. 연 1,500만원이 갈림길입니다.',
-      note: '연 1,500만원 이하는 저율 분리과세(나이별 3.3~5.5%)로 종결되고, 초과하면 종합과세와 16.5% 분리과세 중 선택할 수 있습니다. 2026년 기준 추정치입니다.',
+      note: '연 1,500만원 이하는 저율 분리과세(나이별 3.3~5.5%)로 종결되고, 초과하면 종합과세와 16.5% 분리과세 중 선택할 수 있습니다. 현행 세법 기준 추정치입니다.',
       groups: [{ label: '연금 수령', fields: [
         { k: 'annualPension', alias: ['annualPrivatePension'], label: '연간 사적연금 수령액', unit: '원', type: 'money', required: true, ph: '예) 12,000,000', quick: [1000000] },
         { k: 'age', label: '수령 나이', unit: '세', type: 'num', def: 65 }
