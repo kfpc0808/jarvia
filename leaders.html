@@ -273,7 +273,7 @@ table.t input.gi{width:110px;height:30px;border:1px solid #D5DCE6;border-radius:
 .bub.me{align-self:flex-end;background:#E8EEFB;border-color:#C9D6F2}.bub small{display:block;font-size:11px;color:var(--mute);margin-top:3px}
 .chatin{display:flex;gap:8px;margin-top:10px;align-items:flex-end}.chatin textarea{min-height:44px;height:60px;flex:1;min-width:0}
 .ntpre{font-size:12.5px;color:var(--sub);line-height:1.7;margin-top:8px;background:#F8FAFC;border:1px solid var(--line);border-radius:8px;padding:8px 10px;word-break:keep-all}
-.seat{display:flex;gap:6px;align-items:center;margin-bottom:6px}.seat select{flex:1}.seat .x{border:0;background:none;font-size:20px;color:var(--sub);cursor:pointer;padding:0 4px;flex:none}
+.seat{display:flex;gap:6px;align-items:center;margin-bottom:6px}.seat{flex-wrap:wrap;margin-bottom:10px!important}.seat select{flex:1 1 100%;min-width:0}.seat input{flex:1;min-width:0;width:auto;margin:0}.seat.on input{border-color:var(--brand)}.ldt{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 10px}.lds{font-size:12px;font-weight:500;color:var(--brand);margin-top:2px}.seat .x{border:0;background:none;font-size:20px;color:var(--sub);cursor:pointer;padding:0 4px;flex:none}
 .rs-cnt{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--sub);margin:0 0 10px}.rs-cnt b{color:var(--ink,#0F2440);font-size:15px}
 .rs-f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin:10px 0}.rs-f label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:700;color:var(--sub);min-width:0}.rs-f .w{grid-column:1/-1}.rs-f .inp,.rs-f .sel{width:100%;flex:none;height:38px;font-size:14px;min-width:0}
 .rs-kp{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:6px 0}.rs-k{background:#F8FAFC;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}.rs-k small{font-size:11.5px;color:var(--sub)}.rs-k b{font-size:17px}.rs-k.grn b{color:var(--grn)}.rs-k.red b{color:var(--red)}.rs-k.org b{color:var(--org)}
@@ -956,6 +956,7 @@ function scrollCharts(){$('main').querySelectorAll('.svgw').forEach(w=>{w.scroll
 
 /* ═════ 탭 2 · 구성원 ═════ */
 async function members(){
+  if(S.me.me.role==='company'&&!S.leadR){const o=await CALL('orgView',{mode:'org'}).catch(()=>null);if(S.tab!=='members')return;if(o&&o.success){S.leadR=o;}}   /* ★ [2026-12-26] 구성원 탭에서 바로 리더 지정·변경 */
   $('main').innerHTML=filterBar(false)+'<div class="load">명단을 불러오는 중…</div>';bindFilter(()=>{S.mem=null;S.careSet=null;members();});
   const key=S.unit;
   if(!S.mem||S.mem.unit!==key){const r=await CALL('orgView',{mode:'members',unitId:S.unit}).catch(e=>({success:false,error:e.message}));
@@ -973,7 +974,15 @@ function memView(){
   const [k,d]=S.msort;L.sort((a,b)=>{const x=a[k]==null?-1:a[k],y=b[k]==null?-1:b[k];return (x>y?1:x<y?-1:0)*d||a.name.localeCompare(b.name,'ko');});
   return L;
 }
+const leadOf=uid=>((S.leadR&&S.leadR.leaders)||[]).find(x=>x.uid===uid);
+/* ★ [2026-12-26] 어디서든 리더·직함 바꾸기 — 구성원 탭·구성원 상세·조직·권한이 모두 이 함수를 씀 (회사 전체관리자만) */
+async function leaderOpen(x){
+  const o=await CALL('orgView',{mode:'org'}).catch(e=>({success:false,error:e.message}));if(!o.success)return toast(o.error||'불러오지 못했습니다.');
+  S.leadR=o;S.og.r=o;const ld=leadOf(x.uid);
+  leaderDlg({uid:x.uid,name:x.name,empNo:x.empNo},ld?ld.seats.map(s=>({unitId:s.unitId,title:s.title})):[{unitId:x.unitId||'',title:(o.titles||[]).includes(x.position)?x.position:''}]);
+}
 function renderMembers(){
+  const co=S.me.me.role==='company';
   const L=memView();const ps=50;const pages=Math.max(1,Math.ceil(L.length/ps));if(S.mpage>pages)S.mpage=pages;
   const P=L.slice((S.mpage-1)*ps,S.mpage*ps);
   const cols=[['name','이름','fix'],['unit','조직'],['position','직급·직책'],['agoDays','최근 접속','r'],['acc30','30일 접속일','r'],['act30','30일 사용일','r'],['fn30','30일 기능 이용','r'],['mj30','자비아 AI','r'],['phone','연락처']];
@@ -982,10 +991,10 @@ function renderMembers(){
    ${S.careSet?`<div class="say" style="margin:0 0 10px">이용현황 「${esc(S.careSet.label)}」 ${fmt(S.careSet.uids.size)}명만 보는 중 <a style="color:var(--brand);cursor:pointer;font-weight:700" id="m-clr">전체 보기</a></div>`:''}
    <div class="srch"><input class="inp" id="m-q" placeholder="이름·아이디·조직·직책·사번·전화번호" value="${esc(S.mq)}"></div>
    <div class="flt">${chips.map(([k,t])=>`<button class="chip ${S.mf===k?'on':''}" data-f="${k}">${t}</button>`).join('')}</div>
-   <div class="box" style="padding:0"><div class="tw"><table class="t"><thead><tr><th>No.</th>${cols.map(c=>`<th class="s ${c[2]||''}" data-k="${c[0]}">${c[1]}${S.msort[0]===c[0]?(S.msort[1]>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>
-   ${P.length?P.map((m,i)=>`<tr class="go" data-uid="${m.uid}"><td>${(S.mpage-1)*ps+i+1}</td><td class="fix"><b>${esc(m.name)}</b>${S.me.org.demo?' <span class="tag vir">가상</span>':''}${m.rosterOut?' <span class="tag red">명단 없음</span>':''}</td><td>${esc(m.unit)}</td><td>${esc([m.rank,m.position].filter(Boolean).join(' · '))}</td>
+   <div class="box" style="padding:0"><div class="tw"><table class="t"><thead><tr><th>No.</th>${cols.map(c=>`<th class="s ${c[2]||''}" data-k="${c[0]}">${c[1]}${S.msort[0]===c[0]?(S.msort[1]>0?' ▲':' ▼'):''}</th>`).join('')}${co?'<th>리더</th>':''}</tr></thead><tbody>
+   ${P.length?P.map((m,i)=>`<tr class="go" data-uid="${m.uid}"><td>${(S.mpage-1)*ps+i+1}</td><td class="fix"><b>${esc(m.name)}</b>${S.me.org.demo?' <span class="tag vir">가상</span>':''}${m.rosterOut?' <span class="tag red">명단 없음</span>':''}${co&&leadOf(m.uid)?`<div class="lds">${leadOf(m.uid).seats.map(s=>esc(s.path.split(' › ').pop()+(s.title?' '+s.title:' 리더'))).join(', ')}</div>`:''}</td><td>${esc(m.unit)}</td><td>${esc([m.rank,m.position].filter(Boolean).join(' · '))}</td>
      <td class="r">${m.lastLogin?(m.agoDays===0?'오늘':m.agoDays+'일 전'):'<span class="tag org">로그인 안 함</span>'}</td><td class="r">${m.acc30}</td><td class="r">${m.act30}</td><td class="r">${fmt(m.fn30)}</td><td class="r">${fmt(m.mj30)}</td>
-     <td>${m.phone?`<a class="tel" href="tel:${esc(m.phone.replace(/[^0-9+]/g,''))}" onclick="event.stopPropagation()">${esc(m.phone)}</a>`:''}</td></tr>`).join(''):`<tr><td colspan="10" class="empty">해당하는 구성원이 없습니다.</td></tr>`}
+     <td>${m.phone?`<a class="tel" href="tel:${esc(m.phone.replace(/[^0-9+]/g,''))}" onclick="event.stopPropagation()">${esc(m.phone)}</a>`:''}</td>${co?`<td><button class="btn sec sm" data-ld="${esc(m.uid)}" style="white-space:nowrap">${leadOf(m.uid)?'리더 변경':'리더 지정'}</button></td>`:''}</tr>`).join(''):`<tr><td colspan="${co?11:10}" class="empty">해당하는 구성원이 없습니다.</td></tr>`}
    </tbody></table></div></div>
    <div class="pager"><span>전체 ${fmt(L.length)}명</span><span><button class="btn sec sm" id="m-pv" ${S.mpage<=1?'disabled':''}>‹</button> ${S.mpage} / ${pages} <button class="btn sec sm" id="m-nx" ${S.mpage>=pages?'disabled':''}>›</button></span></div>`;
   bindFilter(()=>{S.mem=null;S.careSet=null;members();});
@@ -993,6 +1002,7 @@ function renderMembers(){
   qi.oninput=()=>{if(qi.ime)return;S.mq=qi.value.trim();S.mpage=1;clearTimeout(qi.t);qi.t=setTimeout(()=>{renderMembers();const n=$('m-q');n.focus();n.setSelectionRange(n.value.length,n.value.length);},250);};
   $('main').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{S.mf=b.dataset.f;S.mpage=1;renderMembers();});
   $('main').querySelectorAll('th.s').forEach(t=>t.onclick=()=>{const k=t.dataset.k;S.msort=[k,S.msort[0]===k?-S.msort[1]:(['name','unit','position','agoDays'].includes(k)?1:-1)];renderMembers();});
+  $('main').querySelectorAll('[data-ld]').forEach(b=>b.onclick=e=>{e.stopPropagation();leaderOpen(S.mem.list.find(x=>x.uid===b.dataset.ld));});
   $('main').querySelectorAll('tr.go').forEach(t=>t.onclick=()=>openDetail(t.dataset.uid,L.map(x=>x.uid)));
   const pv=$('m-pv'),nx=$('m-nx');pv.onclick=()=>{S.mpage--;renderMembers();};nx.onclick=()=>{S.mpage++;renderMembers();};
   const clr=$('m-clr');if(clr)clr.onclick=()=>{S.careSet=null;renderMembers();};
@@ -1021,7 +1031,7 @@ function renderDetail(){
   const maxF=Math.max(1,...r.features.map(f=>f.count));const hmax=Math.max(1,...r.heat.flat());
   $('mbox').innerHTML=`<div class="mh"><div class="nm"><h2>${esc(m.name)}${S.me.org.demo?' <span class="tag vir">가상 인물</span>':''} <small style="font-size:13px;color:var(--mute);font-weight:500">${esc(m.loginId)}</small></h2>
      <div class="meta">${esc(m.unit)} · ${esc([m.rank,m.position].filter(Boolean).join(' · '))} · 사번 ${esc(m.empNo)}<br>가입 ${esc(fdt(m.joinedAt).slice(0,10))} · 마지막 접속 ${esc(fdt(m.lastLogin))}${m.phone?` · <a class="tel" href="tel:${esc(m.phone.replace(/[^0-9+]/g,''))}">📞 ${esc(m.phone)}</a>`:''}</div></div>
-    <div class="nav noprint"><button class="btn sec sm" id="d-pv" ${idx<=0?'disabled':''}>◀ 이전</button><span style="font-size:12.5px;color:var(--sub)">${idx+1} / ${D.list.length}</span><button class="btn sec sm" id="d-nx" ${idx<0||idx>=D.list.length-1?'disabled':''}>다음 ▶</button><button class="btn sm" id="d-pr">인쇄·PDF</button>${S.me.me.role!=='hq'?'<button class="btn sec sm" id="d-msg">메시지</button>':''}${S.me.me.role==='company'?'<button class="btn sec sm" id="d-exit">퇴사 처리</button>':''}<button class="x" id="d-x" aria-label="닫기">×</button></div></div>
+    <div class="nav noprint"><button class="btn sec sm" id="d-pv" ${idx<=0?'disabled':''}>◀ 이전</button><span style="font-size:12.5px;color:var(--sub)">${idx+1} / ${D.list.length}</span><button class="btn sec sm" id="d-nx" ${idx<0||idx>=D.list.length-1?'disabled':''}>다음 ▶</button><button class="btn sm" id="d-pr">인쇄·PDF</button>${S.me.me.role!=='hq'?'<button class="btn sec sm" id="d-msg">메시지</button>':''}${S.me.me.role==='company'?'<button class="btn sec sm" id="d-ld">리더·직함</button>':''}${S.me.me.role==='company'?'<button class="btn sec sm" id="d-exit">퇴사 처리</button>':''}<button class="x" id="d-x" aria-label="닫기">×</button></div></div>
    <div class="mb">
     <div class="per noprint">${periods().map(p=>`<button class="chip ${D.per===p[0]?'on':''}" data-p="${p[0]}">${p[1]}</button>`).join('')}<span class="sep"></span><input type="date" id="d-f" value="${esc(r.period.from)}"> ~ <input type="date" id="d-t" value="${esc(r.period.to)}"><button class="btn sec sm" id="d-go">기간 보기</button></div>
     <div class="basis">활용 리포트 기간: <b>${esc(r.period.from)} ~ ${esc(r.period.to)}</b> (${r.period.days}일)${s.truncated?' · 기록이 많아 일부만 셌습니다':''} · 고객 이름·결제 내역은 표시하지 않습니다</div>
@@ -1047,6 +1057,7 @@ function renderDetail(){
   $('mbox').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{D.per=b.dataset.p;loadDetail();});
   $('d-go').onclick=()=>{const f=$('d-f').value,t=$('d-t').value;if(!f||!t||f>t)return toast('기간을 확인해 주세요.');D.per='custom';D.from=f;D.to=t;loadDetail();};
   $('d-pr').onclick=()=>{document.body.classList.add('printing');window.print();setTimeout(()=>document.body.classList.remove('printing'),500);};
+  if($('d-ld'))$('d-ld').onclick=()=>leaderOpen({uid:D.uid,name:m.name,empNo:m.empNo,position:m.position,unitId:m.unitId||((S.mem&&S.mem.list||[]).find(x=>x.uid===D.uid)||{}).unitId});
   if($('d-exit'))$('d-exit').onclick=()=>exitDlg({uid:D.uid,name:m.name,empNo:m.empNo,path:m.unit});
   if($('d-msg'))$('d-msg').onclick=()=>threadDlg({uid:D.uid});
   memoBind();
@@ -1573,7 +1584,7 @@ async function ogFind(){
   const lead={};((S.og.r&&S.og.r.leaders)||[]).forEach(x=>{lead[x.uid]=x;});
   box.innerHTML=L0.length?L0.slice(0,30).map(x=>`<div class="og-row"><div class="og-w"><b>${esc(x.name||'(이름 없음)')}</b> <span class="og-e">사번 ${esc(x.empNo||'-')}</span>${lead[x.uid]?' <span class="tag grn">리더</span>':''}<div class="og-s">${esc(x.unit)} · ${esc(x.position||'-')}</div></div><div class="og-b"><button class="btn sec sm" data-fl="${esc(x.uid)}">${lead[x.uid]?'리더 자리 바꾸기':'리더 지정'}</button><button class="btn sec sm" data-fx="${esc(x.uid)}">퇴사 처리</button></div></div>`).join('')+(L0.length>30?`<p class="og-none">${L0.length}명 중 30명만 보입니다 · 더 정확히 넣어 주세요.</p>`:''):'<p class="og-none">찾는 구성원이 없습니다.</p>';
   const mo=uid=>S.og.mem.find(x=>x.uid===uid);
-  box.querySelectorAll('[data-fl]').forEach(b=>b.onclick=()=>{const x=mo(b.dataset.fl);const ld=lead[x.uid];leaderDlg({uid:x.uid,name:x.name,empNo:x.empNo},ld?ld.seats.map(s=>({unitId:s.unitId,title:s.title})):[{unitId:x.unitId,title:x.position}]);});
+  box.querySelectorAll('[data-fl]').forEach(b=>b.onclick=()=>leaderOpen(mo(b.dataset.fl)));
   box.querySelectorAll('[data-fx]').forEach(b=>b.onclick=()=>{const x=mo(b.dataset.fx);exitDlg({uid:x.uid,name:x.name,empNo:x.empNo,path:x.unit});});
 }
 function dlgOpen(h){vdStop();$('dbox').classList.remove('sgw');$('dbox').innerHTML=h;$('dlg').classList.remove('hide');}
@@ -1685,20 +1696,25 @@ function leaderDlg(x,seats,isReq){
   const pth=id=>{const out=[];let c=U[id],g=0;while(c&&g++<10){out.unshift(c.name);c=U[c.parentId];}return out.join(' › ');};
   const opts=units.map(u=>({id:u.unitId,p:pth(u.unitId)})).sort((a,b)=>a.p.localeCompare(b.p,'ko'));
   const T=((S.og.r&&S.og.r.titles)||[]).slice();
-  let L0=(seats||[]).filter(s=>U[s.unitId]).map(s=>({unitId:s.unitId,title:s.title||''}));if(!L0.length)L0=[{unitId:'',title:T[0]||''}];
-  const row=(s,i)=>{const tl=T.includes(s.title)||!s.title?T:[s.title].concat(T);return `<div class="seat" data-i="${i}"><select data-k="u"><option value="">맡을 조직 고르기</option>${opts.map(o=>`<option value="${esc(o.id)}" ${o.id===s.unitId?'selected':''}>${esc(o.p)}</option>`).join('')}</select><select data-k="t" style="flex:0 0 96px"><option value="">(직함 없음)</option>${tl.map(t=>`<option ${t===s.title?'selected':''}>${esc(t)}</option>`).join('')}</select><button class="x" data-del="${i}" aria-label="이 자리 빼기">×</button></div>`;};
-  const draw=()=>{$('ld-l').innerHTML=L0.map(row).join('');
-    $('ld-l').querySelectorAll('select').forEach(sel=>sel.onchange=()=>{const i=+sel.closest('.seat').dataset.i;L0[i][sel.dataset.k==='u'?'unitId':'title']=sel.value;});
-    $('ld-l').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{L0.splice(+b.dataset.del,1);if(!L0.length)L0.push({unitId:'',title:T[0]||''});draw();});};
-  dlgOpen(`<h3>${isReq?'리더 승인':'리더 자리 정하기'}</h3><p class="dm"><b>${esc(x.name||'(이름 없음)')}</b> · 사번 ${esc(x.empNo||'-')}<br>맡을 조직을 고르면 그 조직과 아래 조직 구성원을 리더 화면에서 볼 수 있습니다. 여러 조직을 겸직할 수 있습니다.</p>
-   <label>맡을 조직 · 직함</label><div id="ld-l"></div><button class="btn sec sm" id="ld-add">+ 자리 더하기</button>
+  const had=!isReq&&(((S.og.r&&S.og.r.leaders)||[]).find(y=>y.uid===x.uid)||{seats:[]}).seats.length>0;let cur=0;
+  let L0=(seats||[]).filter(s=>U[s.unitId]).map(s=>({unitId:s.unitId,title:s.title||''}));if(!L0.length)L0=[{unitId:'',title:''}];
+  const row=(s,i)=>`<div class="seat${i===cur?' on':''}" data-i="${i}"><select data-k="u" aria-label="맡을 조직"><option value="">맡을 조직 고르기</option>${opts.map(o=>`<option value="${esc(o.id)}" ${o.id===s.unitId?'selected':''}>${esc(o.p)}</option>`).join('')}</select><input class="inp" data-k="t" maxlength="30" aria-label="직함" placeholder="직함 직접 입력" value="${esc(s.title)}"><button class="x" data-del="${i}" aria-label="이 자리 빼기">×</button></div>`;
+  const draw=()=>{if(cur>=L0.length)cur=L0.length-1;$('ld-l').innerHTML=L0.map(row).join('');
+    $('ld-l').querySelectorAll('.seat').forEach(d=>{const i=+d.dataset.i;d.addEventListener('focusin',()=>{cur=i;$('ld-l').querySelectorAll('.seat').forEach(z=>z.classList.toggle('on',+z.dataset.i===i));});
+      d.querySelector('select').onchange=e=>{L0[i].unitId=e.target.value;};d.querySelector('input').oninput=e=>{L0[i].title=e.target.value;};});
+    $('ld-l').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{L0.splice(+b.dataset.del,1);if(!L0.length)L0.push({unitId:'',title:''});draw();});};
+  dlgOpen(`<h3>${isReq?'리더 승인':had?'리더·직함 변경':'리더로 지정'}</h3><p class="dm"><b>${esc(x.name||'(이름 없음)')}</b> · 사번 ${esc(x.empNo||'-')}<br>맡을 조직을 고르면 그 조직과 아래 조직 구성원을 리더 화면에서 볼 수 있습니다. 여러 조직을 겸직할 수 있습니다.</p>
+   <label>맡을 조직 · 직함</label><div id="ld-l"></div><div class="ldt">${(T.length?T:['본부장','사업단장','지점장','팀장']).slice(0,12).map(t=>`<button class="btn sec sm" data-tt="${esc(t)}">${esc(t)}</button>`).join('')}</div><button class="btn sec sm" id="ld-add">+ 자리 더하기</button>
    <div class="dw">· 직함은 표시용입니다. 볼 수 있는 범위는 맡을 조직으로만 정해집니다.<br>· 지정하면 본인이 자비아 아이디로 리더 화면에 들어올 수 있고, 처음 들어올 때 개인정보 열람 책임 확인을 합니다.</div>
-   <div class="dbtn"><button class="btn sec" id="ld-c">취소</button><button class="btn" id="ld-go">${isReq?'승인':'저장'}</button></div>`);
+   <div class="dbtn">${had?'<button class="btn sec" id="ld-rv" style="margin-right:auto;color:var(--red)">리더 회수</button>':''}<button class="btn sec" id="ld-c">취소</button><button class="btn" id="ld-go">${isReq?'승인':'저장'}</button></div>`);
   draw();$('ld-c').onclick=dlgClose;
-  $('ld-add').onclick=()=>{if(L0.length>=10)return toast('최대 10자리까지입니다.');L0.push({unitId:'',title:T[0]||''});draw();};
-  $('ld-go').onclick=async()=>{const ss=L0.filter(s=>s.unitId);if(!ss.length)return toast('맡을 조직을 골라 주세요.');const b=$('ld-go');b.disabled=true;
+  $('dbox').querySelectorAll('[data-tt]').forEach(b=>b.onclick=()=>{L0[cur].title=b.dataset.tt;draw();});
+  const done=msg=>{dlgClose();toast(msg);S.og.mem=null;S.leadR=null;if(S.tab==='org')orgTab();else if(S.tab==='members')members();todoLoad(false);};
+  if($('ld-rv'))$('ld-rv').onclick=async()=>{if(!confirm(`${x.name||'이 사람'} 님의 리더 자리를 모두 회수할까요?\n\n리더 화면이 바로 닫힙니다.`))return;const b=$('ld-rv');b.disabled=true;const r=await CALL('orgAct',{action:'leader_set',uid:x.uid,seats:[]}).catch(e=>({success:false,error:e.message}));b.disabled=false;if(!r.success)return toast(r.error||'회수하지 못했습니다.');done('회수했습니다.');};
+  $('ld-add').onclick=()=>{if(L0.length>=10)return toast('최대 10자리까지입니다.');L0.push({unitId:'',title:''});cur=L0.length-1;draw();};
+  $('ld-go').onclick=async()=>{const ss=L0.filter(s=>s.unitId).map(s=>({unitId:s.unitId,title:s.title.trim()}));if(!ss.length)return toast('맡을 조직을 골라 주세요.');if(new Set(ss.map(s=>s.unitId)).size<ss.length)return toast('같은 조직이 두 번 들어 있습니다.');const b=$('ld-go');b.disabled=true;
     const r=await CALL('orgAct',{action:'leader_set',uid:x.uid,seats:ss}).catch(e=>({success:false,error:e.message}));b.disabled=false;
-    if(!r.success)return toast(r.error||'저장하지 못했습니다.');dlgClose();toast(isReq?'승인했습니다. 리더 화면이 열립니다.':'저장했습니다.');S.og.mem=null;if(S.tab==='org')orgTab();};
+    if(!r.success)return toast(r.error||'저장하지 못했습니다.');done(isReq?'승인했습니다. 리더 화면이 열립니다.':'저장했습니다.');};
 }
 /* ═════ 처리할 일 · 공지·메시지 (2026-12-14 묶음1 C-12·C-13) — 알림톡 대신 화면 위 줄·팝업·배지 ═════ */
 async function todoLoad(pop){
