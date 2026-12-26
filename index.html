@@ -24692,7 +24692,7 @@ var _jvPQ, _jvPQRun=false, _jvPQReady=false, _jvPQReadyAt=0;
 var JV_POP_GAP=60000, _jvPQLast=0, _jvPQPageAt=Date.now();
 function _jvPQDue(){ var t0=(window.me&&window.__jvLoginAt)?window.__jvLoginAt:_jvPQPageAt; return Math.max(t0,_jvPQLast)+JV_POP_GAP; }
 function _jvPopSeen(){   /* 지금 팝업이 화면에 떠 있는가 — 실제로 뜬 팝업만 간격을 센다 */
-  try{ if(_jvPopBusy()) return true; if(document.getElementById('jvMjl')||document.getElementById('jvPbAlim')||document.getElementById('jvtf')||document.querySelector('.jvpop')) return true; }catch(_e){}
+  try{ if(_jvPopBusy()) return true; if(document.getElementById('jvPbAlim')||document.getElementById('jvtf')||document.querySelector('.jvpop')) return true; }catch(_e){}
   return false;
 }
 function _jvSignupHold(){   /* ★ [2026-12-24] 회원가입 버튼을 누른 뒤(가입 화면)부터 가입 완료까지 — 접속 팝업 금지 */
@@ -24716,6 +24716,7 @@ function _jvPopIdle(){   /* 600ms 연속으로 비어 있어야 '빈 상태' —
   return new Promise(res=>{let ok=0;const t=setInterval(()=>{if(_jvPopBusy()){ok=0;return;}ok+=150;if(ok>=600){clearInterval(t);res();}},150);});
 }
 function jvPopQ(pri,fn,now){
+  if(!me)return;   /* ★ [2026-12-26] 로그인 전에는 어떤 자동 팝업도 넣지 않음 */
   if(window.meData&&window.meData.isTrial===true)return;   /* ★ [2026-11-19] 영업 체험 계정 — 회원용 순서 팝업(환영·카톡 연결·설문·추천·후기·공지 등) 띄우지 않음. 체험 전용 안내는 jvTrialInit */
   _jvPQ=_jvPQ||[];
   _jvPQ.push({pri:pri,fn:fn,now:now===true});
@@ -24731,6 +24732,7 @@ async function _jvPQPump(){
       await new Promise(r=>setTimeout(r,350));
       while(_jvPQ.length && !_jvPQ.some(x=>x.now) && Date.now()<_jvPQDue()) await new Promise(r=>setTimeout(r,500));   /* ★ [2026-12-19] 1분 간격 대기(바로 띄울 것이 들어오면 즉시 진행) */
       await _jvPopIdle();
+      if(!me){_jvPQ.length=0;break;}   /* ★ [2026-12-26] 기다리는 사이 로그아웃 — 남은 팝업을 모두 비움 */
       const ni=_jvPQ.findIndex(x=>x.now);
       if(ni<0 && Date.now()<_jvPQDue()) continue;   /* 기다리는 사이 로그인해 기준 시각이 바뀐 경우 */
       const it=ni>=0?_jvPQ.splice(ni,1)[0]:_jvPQ.shift(); if(!it) break;
@@ -24743,114 +24745,19 @@ async function _jvPQPump(){
   }finally{ _jvPQRun=false; }
 }
 
-/* ═══ ★ [2026-12-01] MyJai 런칭 팝업 — 12/31 까지, 로그인 여부와 상관없이 index 방문 시 (접속 팝업 큐 5번 · 카드 등록 팝업 다음)
-   영상 가이드(유튜브 쇼츠, 새 창) · MyJai 소개 · 활용예시 95 · MyJai 시작하기
-   「오늘 하루 보지 않기」= 이 기기에서 오늘만 숨김 · 「다시 보지 않기」= 이 기기에서 기간 끝까지 숨김 ═══ */
-var JV_MJL_END='2026-12-31', JV_MJL_YT='https://jarvia.co.kr/promo/MyJai.mp4';
-var JV_MJL_OC='https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName='+encodeURIComponent('자비아')+'&connectorUrl='+encodeURIComponent('https://mcp-connector-388025068900.asia-northeast3.run.app/mcp');   /* ★ [2026-12-02] 한 번에 연결(MYJAI_URL 과 같은 주소) */
-function _jvMjlOff(){
-  try{
-    if(_jvKstDay()>JV_MJL_END) return true;
-    if(localStorage.getItem('jv_mjl_never')==='1') return true;
-    if(localStorage.getItem('jv_mjl_day')===_jvKstDay()) return true;
-  }catch(_e){}
-  return false;
-}
-async function jvMjlShow(){   /* ★ [2026-12-08] 개편 — 폰(600px 이하) 바텀시트 · PC 명함 카드(320px) · 호칭 · 버튼 글자 한 줄 고정 */
-  if(_jvMjlOff()) return;
-  if(window.meData&&window.meData.isTrial===true) return;   /* 영업 체험 계정 제외(다른 접속 팝업과 같은 기준) */
-  if(_jvSignupHold()){jvPopQ(5,jvMjlShow);return;}   /* ★ [2026-12-24] 가입 중이면 띄우지 않고 순서표에 다시 넣음(가입 화면을 떠난 뒤로 미룸) */
-  if(document.getElementById('jvMjl')) return;
-  if(window.me&&window.me.uid){   /* ★ [2026-12-12] Claude 에 MyJai 를 이미 연결한 회원은 띄우지 않음(myjai.html 과 같은 서버 확인 · 매번 서버 기준 · 3초 안에 답 없으면 그대로 띄움) */
+/* ★ [2026-12-26] 자비아 AI 안내 팝업은 삭제. 팝업이 함께 하던 「Claude 연결 확인」만 화면 표시 없이 남김 — 로그인 뒤 한 번 (기록은 myjai-conn-guard.js·「자비아 AI 시작하기」 설명이 봄) */
+(function(){
+  const t=setInterval(async()=>{
+    if(!(me&&meData)||_jvSignupHold())return;
+    clearInterval(t);
+    if(meData.isTrial===true)return;
     try{
-      const _r=await Promise.race([httpsCallable(functions,'mjInbox')({action:'conn'}),new Promise(r=>setTimeout(()=>r(null),3000))]);
-      if(_r&&_r.data&&_r.data.connected===true){try{localStorage.setItem('myjai_conn_ok',String(Date.now()));}catch(_e){}try{mjdEntrySync();}catch(_e){}return;}   /* 연결 기록(myjai-conn-guard.js 가 봄) */
-      if(_r&&_r.data&&_r.data.connected===false){try{localStorage.removeItem('myjai_conn_ok');}catch(_e){}}
+      const r=await httpsCallable(functions,'mjInbox')({action:'conn'}),c=r&&r.data?r.data.connected:null;
+      if(c===true){localStorage.setItem('myjai_conn_ok',String(Date.now()));mjdEntrySync();}
+      else if(c===false)localStorage.removeItem('myjai_conn_ok');
     }catch(_e){}
-    if(document.getElementById('jvMjl')||_jvMjlOff()) return;
-  }
-  if(!document.getElementById('jvMjlCss')){
-    const st=document.createElement('style');st.id='jvMjlCss';
-    st.textContent='.mjl{position:fixed;inset:0;z-index:99990;background:rgba(10,18,32,.55);display:flex;align-items:center;justify-content:center;padding:44px 12px 12px;box-sizing:border-box}'
-     +'.mjl *{box-sizing:border-box}.mjl a{text-decoration:none;color:inherit}'
-     +'.mjl .mjl-box{position:relative;width:100%;max-width:320px;background:#1B2F4E;border:1.5px solid #E8C47C;border-radius:18px;padding:40px 18px 4px;color:#fff;text-align:center;word-break:keep-all;box-shadow:0 12px 40px rgba(0,0,0,.35)}'
-     +'.mjl .mjl-gr{display:none}'
-     +'.mjl .mjl-av{position:absolute;left:50%;top:-31px;transform:translateX(-50%);width:60px;height:60px;border-radius:50%;background:#1B2F4E;border:2px solid #E8C47C;color:#E8C47C;font-size:19px;font-weight:800;display:flex;align-items:center;justify-content:center;animation:mjlRing 1.4s ease-out .4s 1}'
-     +'@keyframes mjlRing{0%{box-shadow:0 0 0 0 rgba(232,196,124,.8)}100%{box-shadow:0 0 0 14px rgba(232,196,124,0)}}'
-     +'.mjl .mjl-new{position:absolute;right:12px;top:10px;font-size:11px;font-weight:700;color:#E8C47C;border:1px solid rgba(232,196,124,.7);border-radius:10px;padding:1px 7px}'
-     +'.mjl .mjl-who{min-width:0}.mjl .mjl-nm{font-size:12.5px;color:#E8C47C;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
-     +'.mjl .mjl-tt{font-size:18px;font-weight:800;margin-top:2px;white-space:nowrap}'
-     +'.mjl .mjl-sub{margin:8px 0 0;font-size:13px;line-height:1.6;color:#C9D3E3}'
-     +'.mjl .mjl-chip{display:inline-flex;align-items:center;gap:4px;flex:none;border:1px solid rgba(232,196,124,.7);border-radius:20px;padding:5px 11px;font-size:12.5px;color:#E8C47C;white-space:nowrap}'
-     +'.mjl .mjl-chips{display:flex;justify-content:center;gap:6px;margin-top:12px}.mjl .mjl-v3{display:none}'
-     +'.mjl .mjl-oc{display:block;margin-top:14px;background:#E8C47C;color:#1B2F4E;border-radius:12px;padding:13px 8px;text-align:center;font-size:16px;font-weight:800;white-space:nowrap}'
-     +'.mjl .mjl-two{display:none}'
-     +'.mjl .mjl-go{display:block;margin-top:10px;font-size:13.5px;color:#E8C47C;white-space:nowrap}'
-     +'.mjl .mjl-ft{display:flex;justify-content:space-between;gap:6px;margin-top:12px;border-top:1px solid #2C4468}'
-     +'.mjl .mjl-ft button{border:0;background:none;color:#9FB0C8;font:inherit;font-size:12.5px;padding:11px 4px;cursor:pointer;white-space:nowrap}'
-     +'@media (max-width:600px){'
-       +'.mjl{align-items:flex-end;padding:0}'
-       +'.mjl .mjl-box{max-width:none;border:0;border-top:2px solid #E8C47C;border-radius:22px 22px 0 0;padding:10px 16px calc(4px + env(safe-area-inset-bottom));text-align:left;animation:mjlUp .32s ease-out}'
-       +'.mjl .mjl-gr{display:block;width:40px;height:4px;border-radius:2px;background:#E8C47C;opacity:.8;margin:0 auto 12px}'
-       +'.mjl .mjl-hd{display:flex;align-items:center;gap:10px}'
-       +'.mjl .mjl-av{position:static;transform:none;width:46px;height:46px;font-size:15px;flex:none}'
-       +'.mjl .mjl-who{flex:1}.mjl .mjl-tt{font-size:16px}'
-       +'.mjl .mjl-new,.mjl .mjl-chips{display:none}.mjl .mjl-v3{display:inline-flex}'
-       +'.mjl .mjl-sub{margin-top:12px}'
-       +'.mjl .mjl-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}'
-       +'.mjl .mjl-two a{display:flex;align-items:center;justify-content:center;gap:4px;border:1px solid rgba(232,196,124,.55);border-radius:10px;padding:10px 4px;font-size:13px;color:#E8C47C;white-space:nowrap}'
-       +'.mjl .mjl-go{text-align:center}'
-     +'}'
-     +'@media (max-width:340px){.mjl .mjl-oc{font-size:15px}.mjl .mjl-two a,.mjl .mjl-go{font-size:12px}.mjl .mjl-tt{font-size:15px}.mjl .mjl-sub{font-size:12px}.mjl .mjl-chip{padding:4px 8px}}'
-     +'@keyframes mjlUp{from{transform:translateY(100%)}to{transform:none}}'
-     +'@media (prefers-reduced-motion:reduce){.mjl .mjl-box,.mjl .mjl-av{animation:none}}';
-    document.head.appendChild(st);
-  }
-  let _who='회원님의';
-  try{const _md=window.meData||{},_n=String(_md.name||'').trim(),_t=String(_md.title||'').trim().replace(/님$/,'');if(_n)_who=_t?_n+' '+_t+'님의':_n+'님의';}catch(_e){}   /* 「홍길동 본부장님의」 — 직함 없으면 「홍길동님의」, 비로그인은 「회원님의」 */
-  return new Promise(res=>{
-    const ov=document.createElement('div');ov.className='mjl';ov.id='jvMjl';
-    ov.innerHTML='<div class="mjl-box" role="dialog" aria-modal="true" aria-label="자비아 AI 시작 안내">'
-      +'<div class="mjl-gr" aria-hidden="true"></div>'
-      +'<span class="mjl-new">NEW</span>'
-      +'<div class="mjl-hd"><div class="mjl-av jv-i" aria-hidden="true"><img src="jarvia-ai-icon.svg" alt=""></div>'
-      +'<div class="mjl-who"><div class="mjl-nm" data-who></div><div class="mjl-tt">똑똑한 비서 <span class="jv-badge dk"><i>✦</i>자비아 AI</span></div></div>'
-      +'<a class="mjl-chip mjl-v3" href="'+JV_MJL_YT+'" target="_blank" rel="noopener" aria-label="자비아 AI 이용 영상 3분">▶ 3분</a></div>'
-      +'<p class="mjl-sub">고객 기억부터 오늘 챙길 고객·자료까지,<br>말 한마디로 먼저 챙겨 드립니다</p>'
-      +'<div class="mjl-chips"><a class="mjl-chip" href="'+JV_MJL_YT+'" target="_blank" rel="noopener">▶ 영상 3분</a>'
-      +'<a class="mjl-chip" href="myjai-guide.html#top10" target="_blank" rel="noopener">⭐ 추천 10선</a>'
-      +'<a class="mjl-chip" href="myjai-intro.html" target="_blank" rel="noopener">소개</a></div>'
-      +'<div class="jv-renamed">ⓘ <b>MyJai</b>가 <b>자비아 AI</b>로 이름이 바뀌었어요. 이미 연결하신 분은 그대로 쓰시면 됩니다.</div>'
-      +'<a class="mjl-oc" href="myjai.html#conn">⚡ Claude에 연결하기</a>'   /* ★ [2026-12-12] 연결 도우미(myjai.html)로 — 가입·연결·권한·지침을 한 단계씩 */
-      +'<div class="mjl-two"><a href="myjai-guide.html#top10" target="_blank" rel="noopener">⭐ 추천 10선</a>'
-      +'<a href="myjai-intro.html" target="_blank" rel="noopener">ⓘ 소개 보기</a></div>'
-      +'<a class="mjl-go" href="myjai.html" data-go>이미 연결했어요 → 시작하기</a>'
-      +'<div class="mjl-ft"><button type="button" data-day>오늘 그만 보기</button><button type="button" data-x>닫기 ✕</button></div>'
-      +'</div>';
-    ov.querySelector('[data-who]').textContent=_who;
-    const close=()=>{if(ov.parentNode)ov.remove();document.removeEventListener('keydown',onKey);res();};
-    const closeX=()=>{   /* 「다시 보지 않기」 대신 — 닫기 3번이면 이 기기에서 기간 끝까지 숨김 */
-      try{const n=(parseInt(localStorage.getItem('jv_mjl_xn')||'0',10)||0)+1;localStorage.setItem('jv_mjl_xn',String(n));if(n>=3)localStorage.setItem('jv_mjl_never','1');}catch(_e){}
-      close();
-    };
-    const onKey=e=>{if(e.key==='Escape')closeX();};
-    document.addEventListener('keydown',onKey);
-    ov.addEventListener('click',e=>{if(e.target===ov)closeX();});
-    ov.querySelector('[data-x]').onclick=closeX;
-    ov.querySelector('[data-day]').onclick=()=>{try{localStorage.setItem('jv_mjl_day',_jvKstDay());}catch(_e){}close();};
-    ov.querySelector('[data-go]').addEventListener('click',()=>{if(ov.parentNode)ov.remove();document.removeEventListener('keydown',onKey);res();});
-    const box=ov.querySelector('.mjl-box');let _y0=null;   /* 폰 — 아래로 끌어내리면 닫힘 */
-    box.addEventListener('touchstart',e=>{_y0=e.touches[0].clientY;},{passive:true});
-    box.addEventListener('touchend',e=>{if(_y0!==null&&e.changedTouches[0].clientY-_y0>70&&window.innerWidth<=600)closeX();_y0=null;},{passive:true});
-    document.body.appendChild(ov);
-  });
-}
-setTimeout(async function(){
-  try{
-    if(_jvMjlOff()) return;
-    jvPopQ(5,jvMjlShow);   /* ★ [2026-12-19] 비로그인도 접속 팝업 큐로 — 화면이 열린 뒤 1분 · 다른 팝업과 1분 간격 (로그인: 큐 맨 앞, 카드 등록 팝업 판정 다음) */
-  }catch(_e){}
-},1200);
+  },5000);
+})();
 
 /* ═══ ★ [2026-12-02] 마이PB 고객 알림톡 발송 알림 — 마이PB 고객에게 회원 자비아 포인트로 알림톡(상령일·만기)이 나갔거나
    설정이 꺼져 못 보냈으면, 접속 때 하루 1번 작은 창으로 알린다(새 소식이 있을 때만 · 접속 팝업 큐 맨 뒤).
