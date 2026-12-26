@@ -460,13 +460,14 @@ function leaderDlg(x, done) {
     <h3 style="margin:0 0 4px;font-size:18px">${esc(x.name || x.empNo)} 님을 리더로 지정</h3><p class="og-desc" style="margin-bottom:12px">사번 ${esc(x.empNo)} · ${esc(x.path || "소속 없음")}${x.position ? " · " + esc(x.position) : ""}</p>
     ${x.seats.length ? `<div class="og-note"><b>지금 맡은 자리</b>${x.seats.map((s, i) => `<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:6px"><span>${esc(s.path)}${s.title ? " · " + esc(s.title) : ""}</span><button class="og-btn sec sm" data-rv="${i}">회수</button></div>`).join("")}</div>` : ""}
     <div class="og-grid" style="grid-template-columns:1fr"><label>${x.seats.length ? "더 맡을 조직" : "맡을 조직"}<select data-f="u"><option value="">조직 고르기</option>${U.map((u) => `<option value="${u.unitId}"${u.unitId === first ? " selected" : ""}>${esc(u.pathNames.join(" › "))}</option>`).join("")}</select><small>이 조직과 그 아래 조직의 구성원을 볼 수 있게 됩니다</small></label>
-     <label>직함<select data-f="t"><option value="">(직함 없음)</option>${T.map((t) => `<option>${esc(t.name)}</option>`).join("")}</select></label></div>
+     <label>직함<input data-f="t" maxlength="30" placeholder="예) 지점장 — 직접 입력하거나 아래에서 고르세요"><span>${(T.length ? T.map((t) => t.name) : ["본부장", "사업단장", "지점장", "팀장"]).slice(0, 12).map((v) => chip("tt", v)).join("")}</span></label></div>
     <div class="og-warn"><b>누가 요청했나요?</b> 본사 지정·회수는 회사 요청이 있을 때만 하며 기록에 남습니다.
      <div class="og-grid" style="grid-template-columns:1fr;margin-top:8px"><label>요청한 사람(회사)<input data-f="rb" maxlength="40"><span>${who.map((v) => chip("rb", v)).join("")}</span></label><label>요청 방법<input data-f="rh" maxlength="60"><span>${["전화", "메일", "카카오톡", "공문"].map((v) => chip("rh", v)).join("")}</span></label><label>요청일<input data-f="ra" type="date" value="${today}"></label></div></div>
     <div class="og-act"><button class="og-btn sec" data-x>취소</button><button class="og-btn" data-ok>리더로 지정</button></div></div>`;
   document.body.appendChild(w);
   const f = (k) => w.querySelector(`[data-f="${k}"]`); const close = () => { w.remove(); document.removeEventListener("keydown", key); }; const key = (e) => { if (e.key === "Escape") close(); }; document.addEventListener("keydown", key);
   f("t").value = guess(first); f("u").onchange = () => { f("t").value = guess(f("u").value); };
+  w.querySelectorAll("button[data-tt]").forEach((c) => (c.onclick = (e) => { e.preventDefault(); f("t").value = c.dataset.tt; }));
   w.querySelectorAll("button[data-rb]").forEach((c) => (c.onclick = (e) => { e.preventDefault(); f("rb").value = c.dataset.rb; })); w.querySelectorAll("button[data-rh]").forEach((c) => (c.onclick = (e) => { e.preventDefault(); f("rh").value = c.dataset.rh; }));
   w.querySelector("[data-x]").onclick = close; w.onclick = (e) => { if (e.target === w) close(); };
   const send = async (list, btn, msg) => {
@@ -477,7 +478,7 @@ function leaderDlg(x, done) {
     try { await api(Object.assign({ action: "leader_set", orgId: O.orgId, empNo: x.empNo, seats: list }, q)); close(); O.toast(msg ? "자리를 회수했습니다." : "리더로 지정했습니다.", "success"); await done(); }
     catch (e) { O.toast(e.message, "error"); busy(btn, false); }
   };
-  w.querySelector("[data-ok]").onclick = (e) => { const u = f("u").value; if (!u) { O.toast("맡을 조직을 골라 주세요.", "error"); f("u").focus(); return; } if (seats.some((s) => s.unitId === u)) { O.toast("이미 맡고 있는 조직입니다.", "error"); return; } send(seats.concat([{ unitId: u, title: f("t").value }]), e.target); };
+  w.querySelector("[data-ok]").onclick = (e) => { const u = f("u").value; if (!u) { O.toast("맡을 조직을 골라 주세요.", "error"); f("u").focus(); return; } if (seats.some((s) => s.unitId === u)) { O.toast("이미 맡고 있는 조직입니다.", "error"); return; } send(seats.concat([{ unitId: u, title: f("t").value.trim() }]), e.target); };
   w.querySelectorAll("[data-rv]").forEach((r) => (r.onclick = () => send(seats.filter((_, i) => i !== +r.dataset.rv), r, "이 자리를 회수할까요? 그 조직을 바로 볼 수 없게 됩니다.")));
 }
 
