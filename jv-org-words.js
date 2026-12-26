@@ -33,7 +33,7 @@
     ["새 폰에서 구글 계정만 다시 연결하면 전부 복원됩니다", "새 폰에서 로그인만 하면 전부 그대로 보입니다"], ["구글 재연결이면 전부 그대로", "로그인만 하면 전부 그대로"]
   ].map(function (x) { return [new RegExp(x[0], "g"), x[1]]; });
   var HIT = /드라이브|암호화|저희도|다른 사람은|구글 (?:계정|재연결)|^되어 (?:보관|저장)/;
-  var OWN = /^(저장됨 · 내 드라이브 동기화 완료|저장됨 · 암호화되어 내 드라이브에만 보관)/;   /* 개인 자료 화면의 알림 */
+  var OWN = /^(저장됨 · 내 드라이브 동기화 완료|저장됨 · 암호화되어 내 드라이브에만 보관)|본인 구글/;   /* 개인 자료 화면의 알림 · ★ [2026-12-26] 「본인 구글」이 든 글은 정말 본인 구글 이야기이므로 바꾸지 않음(문서함 올리기 확인 창이 「회사 구글」로 잘못 나오던 것) */
   function words(t) { if (!HIT.test(t) || OWN.test(t)) return t; for (var i = 0; i < R.length; i++) t = t.replace(R[i][0], R[i][1]); return t; }
   window.jvOrgWords = words;
   function isOrg() { try { return !!(window.jvOrgMember && window.jvOrgMember()); } catch (e) { return false; } }

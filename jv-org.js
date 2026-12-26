@@ -739,6 +739,7 @@ function injectCss() {
 #org-app .og-tw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:8px;max-width:100%}
 #org-app .og-tbl{width:100%;border-collapse:collapse;font-size:13px}
 #org-app .og-tbl th,#org-app .og-tbl td{padding:8px 10px;border-bottom:1px solid #EEF1F5;text-align:left;vertical-align:middle}
+#org-app .og-tbl td:not(.og-det){word-break:keep-all}
 #org-app .og-tbl th{background:#F6F8FB;font-weight:600;color:#3D4B5C;white-space:nowrap}
 #org-app .og-tbl input,#org-app .og-tbl select{min-width:140px}
 #org-app .og-nw{white-space:nowrap}
