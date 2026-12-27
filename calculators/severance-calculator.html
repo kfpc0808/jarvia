@@ -998,6 +998,21 @@
             }
         }
 
+        /* ★ [2026-12-26] 세금 계산용 근속연수 — 입사일부터 퇴사일까지를 달력의 연 단위로 센다(소득세법 제48조·시행령 제105조).
+           종전에는 재직일수 ÷ 365 를 써서 윤년이 낀 만 20년(예: 2007.1.1~2026.12.31)이 20.01년 → 21년으로 계산됐다.
+           돌려주는 값: 꽉 찬 햇수 + 남은 날의 비율(1년 미만 올림은 호출한 쪽에서 한다). */
+        function serviceYearsExact(hireStr, retireStr) {
+            const h = new Date(hireStr + 'T00:00:00Z');
+            const e = new Date(retireStr + 'T00:00:00Z');
+            if (isNaN(h) || isNaN(e) || e < h) return 0;
+            e.setUTCDate(e.getUTCDate() + 1);   /* 퇴사일까지 포함 */
+            const anniv = (k) => new Date(Date.UTC(h.getUTCFullYear() + k, h.getUTCMonth(), h.getUTCDate()));
+            let y = e.getUTCFullYear() - h.getUTCFullYear();
+            while (y > 0 && anniv(y) > e) y--;
+            const a = anniv(y), b = anniv(y + 1);
+            return y + (e - a) / (b - a);
+        }
+
         function calculateAvgWage() {
             const totalSalary = parseValue(document.getElementById('totalSalary').value);
             const avgDailyWage = Math.round(totalSalary / 92);
@@ -1079,7 +1094,9 @@
                 const finalSeverance = Math.max(0, severancePay - midSeverance) + Math.max(0, honoraryPay);
                 const totalExempt = honoraryExempt + otherExempt;
                 const taxableSeverance = Math.max(0, finalSeverance - totalExempt);
-                const taxableYears = Math.max(1, workYears - midYears);
+                /* ★ [2026-12-26] 세금 계산용 근속연수는 달력 기준(위 serviceYearsExact) — 퇴직금 산정용 「재직일수 ÷ 365」와 따로 센다 */
+                const _exactYears = serviceYearsExact(document.getElementById('hireDate').value, document.getElementById('retireDate').value) || workYears;
+                const taxableYears = Math.max(1, _exactYears - midYears);
 
                 /* ★ [2026-11-06] 근속연수공제 — 소득세법 제48조(2023.1.1 이후 퇴직분) */
                 let yearDeduction = 0;
@@ -1179,7 +1196,7 @@
             html += `
                 <div style="margin-bottom: 2rem;">
                     <h3 style="color: #43a047; margin-bottom: 1rem;">2️⃣ 퇴직소득세 계산</h3>
-                    <div class="detail-row"><span>과세대상 근속연수 (1년 미만 절상)</span><span>${r.taxableYears.toFixed(2)} 년 → ${r.taxYears} 년</span></div>
+                    <div class="detail-row"><span>과세대상 근속연수 (1년 미만 절상)</span><span>${r.taxableYears.toFixed(3)} 년 → ${r.taxYears} 년</span></div>
                     <div class="detail-row"><span>근속연수공제 (소득세법 제48조)</span><span>${formatNumber(r.yearDeduction)} 원</span></div>
                     <div class="detail-row"><span>환산급여 (시행령 제40조)</span><span>${formatNumber(r.convertedSalary)} 원</span></div>
                     <div class="detail-row"><span>환산급여별 공제 (시행령 제40조)</span><span>${formatNumber(r.convertedDeduction)} 원</span></div>

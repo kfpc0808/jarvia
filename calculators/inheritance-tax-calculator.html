@@ -7,7 +7,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>상속세 완전 계산기 - KFPC</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-    <script src="./lib/calc-corporate.js?v=20261116"></script>
+    <script src="./lib/calc-corporate.js?v=20261226"></script>
     <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
     <style>
         * {
@@ -1510,21 +1510,18 @@
                     <div class="input-row">
                         <input type="text" id="familyBusinessDeduction" class="input-field input-number" value="" placeholder="0" inputmode="numeric" pattern="[0-9,]*">
                         <span class="unit">원</span>
-                        <span class="warning-badge">최대 300~600억원</span>
+                        <span class="warning-badge">한도는 경영기간에 따라 다름</span>
                     </div>
                     <div class="input-row" style="margin-top:0.5rem;">
                         <label style="margin-right:0.5rem; min-width:auto;">경영기간</label>
-                        <select id="familyBusinessYears" class="input-field" style="max-width:300px;">
-                            <option value="10">10년 이상 ~ 20년 미만 (한도 300억)</option>
-                            <option value="20">20년 이상 ~ 30년 미만 (한도 400억)</option>
-                            <option value="30">30년 이상 (한도 600억)</option>
-                        </select>
+                        <input type="number" id="familyBusinessYears" class="input-field" style="max-width:140px;" min="0" max="99" step="1" inputmode="numeric" placeholder="예) 25">
+                        <span class="unit">년</span>
                     </div>
                     <div class="help-text">
-                        <strong>요건:</strong> 10년 이상 경영한 중소·중견기업 승계 시 공제<br>
-                        • 10년 이상 20년 미만 경영: 300억원<br>
-                        • 20년 이상 30년 미만 경영: 400억원<br>
-                        • 30년 이상 경영: 600억원
+                        <strong>요건:</strong> 피상속인이 일정 기간 이상 계속 경영한 중소·중견기업 승계 시 공제<br>
+                        • 2027년 6월 30일까지 상속개시: 10년 이상 300억원 · 20년 이상 400억원 · 30년 이상 600억원<br>
+                        • 2027년 7월 1일 이후 상속개시: 20년 이상만 대상, 한도 = 경영 연수 × 20억원(50년 이상 1,000억원)<br>
+                        • 경영기간을 비워 두면 최소 경영기간의 한도로 계산하고, 적용한 한도는 결과에 표시됩니다
                     </div>
                     <div class="law-reference">
                         상속세 및 증여세법 제18조의2: 가업상속공제
@@ -2219,7 +2216,10 @@
                 const disasterLoss = parseValue(document.getElementById('disasterLoss').value);
                 
                 // 한도(동거주택·영농·가업상속 경영기간별)는 엔진이 적용한다
-                const fbYears = parseInt(document.getElementById('familyBusinessYears').value) || 10;
+                // ★ [2026-12-26] 고르는 칸(10·20·30년) → 숫자 입력. 비워 두면 엔진이 장부의 최소 경영기간으로 본다
+                const fbYearsRaw = String(document.getElementById('familyBusinessYears').value || '').trim();
+                const fbYears = (fbYearsRaw !== '' && Number.isFinite(Number(fbYearsRaw))) ? Math.trunc(Number(fbYearsRaw)) : null;
+                const familyBusinessInput = familyBusinessDeduction;
                 
                 // 할증
                 const majorShareholder = document.getElementById('majorShareholderSurcharge').checked;
@@ -2247,7 +2247,7 @@
                     retirement, taxExempt,
                     hasSpouse, isSingleInheritance, spouseInheritance,
                     numChildren, numMinors, minorAges, numElderly, disabledDeduction,
-                    residenceDeduction, familyBusinessDeduction, familyBusinessYears: fbYears,
+                    residenceDeduction, familyBusinessDeduction, familyBusinessYears: fbYears, familyBusinessYearsAssumeMinimum: fbYears === null,
                     farmDeduction, disasterLoss,
                     genSkipAmount: generationSkipping ? genSkipAmount : 0,
                     isMinorGenSkip, isDaeseupInheritance
@@ -2297,6 +2297,7 @@
                     disabledDeduction, personalDeduction, lumpSumDeduction,
                     selectedDeduction, isLumpSum, spouseDeduction, financialDeduction,
                     residenceDeduction, familyBusinessDeduction, farmDeduction,
+                    familyBusinessInput, familyBusinessCap: E.familyBusinessCap, familyBusinessMinYears: E.familyBusinessMinYears, familyBusinessYears: fbYears,
                     disasterLoss, totalDeduction, deductionLimit, taxBase,
                     majorShareholder, generationSkipping, generationSurcharge,
                     genSkipAmount, genSkipRatio, genSkipRate, isMinorGenSkip, isDaeseupInheritance,
@@ -2371,6 +2372,12 @@
             if (r.financialDeduction > 0) html += `<div class="detail-row"><span>금융재산공제</span><span style="color: #1976d2;">${formatNumber(r.financialDeduction)} 원</span></div>`;
             if (r.residenceDeduction > 0) html += `<div class="detail-row"><span>동거주택공제</span><span style="color: #1976d2; font-weight: 700;">${formatNumber(r.residenceDeduction)} 원</span></div>`;
             if (r.familyBusinessDeduction > 0) html += `<div class="detail-row"><span>가업상속공제</span><span style="color: #1976d2; font-weight: 700;">${formatNumber(r.familyBusinessDeduction)} 원</span></div>`;
+            if (r.familyBusinessInput > 0 && r.familyBusinessCap != null) {
+                const fbNote = r.familyBusinessCap > 0
+                    ? `가업상속공제 적용 한도 ${formatNumber(r.familyBusinessCap)} 원 (경영기간 ${r.familyBusinessYears != null ? r.familyBusinessYears + '년' : '미입력 → 최소 ' + r.familyBusinessMinYears + '년'} 기준)`
+                    : `경영기간 ${r.familyBusinessYears}년은 가업상속공제 최소 경영기간(${r.familyBusinessMinYears}년)에 못 미쳐 공제 0원으로 계산`;
+                html += `<div class="detail-row"><span style="font-size:0.85em; color:#666;">${fbNote}</span><span></span></div>`;
+            }
             if (r.farmDeduction > 0) html += `<div class="detail-row"><span>영농상속공제</span><span style="color: #1976d2; font-weight: 700;">${formatNumber(r.farmDeduction)} 원</span></div>`;
             if (r.disasterLoss > 0) html += `<div class="detail-row"><span>재해손실공제</span><span style="color: #1976d2;">${formatNumber(r.disasterLoss)} 원</span></div>`;
             

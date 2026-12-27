@@ -223,17 +223,21 @@ stockOption: {
       id: 'stockOption', bundle: 'corporate', icon: '🎟️',
       title: '주식매수선택권계산기',
       lead: '스톡옵션을 행사할 때 내야 하는 세금과 벤처기업 비과세 특례를 계산합니다.',
-      note: '행사이익은 근로소득으로 과세됩니다. 벤처기업 주식매수선택권은 연 2억원·누적 5억원 한도로 비과세 특례가 적용됩니다. 조세특례제한법 제16조의2 기준 추정치입니다.',
+      note: '행사이익은 근로소득으로 과세됩니다. 벤처기업 주식매수선택권은 부여일·대상자 등 요건을 갖춘 경우에만 연간·누적 한도 안에서 비과세되며(조세특례제한법 제16조의2), 한도는 기준일의 규정 장부 값을 씁니다. 「비과세 요건 확인」을 「확인됨」으로 골라야 비과세가 반영됩니다. 인적공제·세액공제를 단순화한 추정치입니다.',
       groups: [{ label: '행사 조건', fields: [
         { k: 'marketPrice', label: '행사 시 주당 시가', unit: '원', type: 'money', required: true, ph: '예) 50,000' },
         { k: 'exercisePrice', label: '주당 행사가액', unit: '원', type: 'money', required: true, ph: '예) 20,000' },
         { k: 'shares', alias: ['numShares'], label: '행사 주식 수', unit: '주', type: 'num', required: true, def: 10000 },
         { k: 'annualIncome', label: '연간 근로소득', hint: '행사이익 제외', unit: '원', type: 'money', def: 0, ph: '예) 80,000,000' },
         { k: 'isVenture', label: '벤처기업 여부', type: 'select', cast: 'bool', def: 'false',
-          options: [{ v: 'false', t: '일반기업' }, { v: 'true', t: '벤처기업' }] }
+          options: [{ v: 'false', t: '일반기업' }, { v: 'true', t: '벤처기업' }] },
+        /* ★ [2026-12-26] 비과세 요건 확인 칸·이전 비과세 누적액 추가 — 종전에는 확인 칸이 없어 벤처기업을 골라도 비과세가 늘 0원이었다 */
+        { k: 'qualifiesForVentureExemption', label: '비과세 요건 확인', hint: '벤처기업일 때만 · 부여일·대상자 요건', type: 'select', cast: 'bool', def: 'false',
+          options: [{ v: 'false', t: '확인 전' }, { v: 'true', t: '확인됨' }] },
+        { k: 'priorCumulativeVentureExemption', label: '이전에 비과세 받은 누적액', hint: '벤처기업일 때만', unit: '원', type: 'money', def: 0, ph: '예) 100,000,000' }
       ]}],
       outputs: {
-        main: { k: 'totalTax', label: '예상 세부담', fmt: 'won' },
+        main: { k: 'stockTax', label: '행사로 늘어나는 세금', fmt: 'won' },
         sub: [
           { k: 'exerciseGain', label: '행사이익', fmt: 'won' },
           { k: 'effectiveRate', label: '실효세율', fmt: 'pct' }
@@ -242,6 +246,8 @@ stockOption: {
           { k: 'exerciseGain', label: '행사이익 (시가−행사가)' },
           { k: 'ventureExemptAmount', label: '벤처 비과세 적용액' },
           { k: 'taxableAfterExemption', label: '과세 대상 행사이익' },
+          { k: 'ventureExemptionSaving', label: '비과세로 줄어든 세금' },
+          { k: 'totalTax', label: '행사 포함 전체 근로소득세(지방소득세 포함)' },
           { k: 'taxBase', label: '과세표준', sum: true }
         ]
       }
@@ -653,7 +659,7 @@ businessSuccession: {
       id: 'businessSuccession', bundle: 'corporate', icon: '🏭',
       title: '가업승계 세부담계산기',
       lead: '자녀에게 회사를 넘길 때 일반 증여와 가업상속공제 적용 시의 세부담을 비교합니다.',
-      note: '상증세법 제18조의2 가업상속공제 기준입니다. 업력 10년 이상, 매출 기준, 대표 재직·사후관리 요건을 모두 충족해야 적용되며 한 가지라도 어긋나면 공제가 배제됩니다. 실행 전 반드시 세무 검토가 필요합니다.',
+      note: '상증세법 제18조의2 가업상속공제 기준입니다. 경영기간(기준일에 시행되는 규정의 최소 기간 이상), 매출 기준, 대표 재직·사후관리 요건을 모두 충족해야 적용되며 한 가지라도 어긋나면 공제가 배제됩니다. 2027년 7월 1일 이후 상속개시분부터 최소 경영기간과 한도가 바뀝니다. 실행 전 반드시 세무 검토가 필요합니다.',
       groups: [{ label: '회사 가치', fields: [
         { k: 'netAssets', label: '순자산가액', unit: '원', type: 'money', required: true, ph: '예) 5,000,000,000', quick: [100000000, 1000000000] },
         { k: 'earningsValue', label: '순손익가치', unit: '원', type: 'money', required: true, ph: '예) 6,000,000,000', quick: [100000000, 1000000000] },
