@@ -248,6 +248,33 @@ async function join(uid) {
   return false;
 }
 
+/* ★ [2026-12-26] 단체 소속이 해제된 회원 — 해제 뒤 처음 로그인할 때 안내 창 1회(알림톡 대신). 문안·기록은 서버(orgMember left_get·left_ok).
+   로그인한 뒤에만 뜨고, 확인을 누르면 때가 남아 다시 뜨지 않음. 되돌린 회원에게는 뜨지 않음 */
+async function leftNotice(uid, atMs) {
+  const K = "jv_leftok:" + uid; try { if (atMs && localStorage.getItem(K) === String(atMs)) return false; } catch (_) { /* 무시 */ }
+  const done = () => { try { if (atMs) localStorage.setItem(K, String(atMs)); } catch (_) { /* 무시 */ } };
+  let r = null; try { r = await call("orgMember", { action: "left_get" }); } catch (_) { r = null; }
+  if (!r || !r.success) return false;
+  if (!r.show) { if (r.seen) done(); return false; }
+  if ($("jv-left")) return false;
+  return new Promise((ok) => {
+    const w = document.createElement("div"); w.id = "jv-left"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); w.setAttribute("aria-label", r.title);
+    w.innerHTML = `<style>#jv-left{position:fixed;inset:0;z-index:2147483300;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;font-family:inherit}
+#jv-left *{box-sizing:border-box}#jv-left .b{background:#fff;border-radius:18px;width:100%;max-width:460px;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto;padding:26px 22px 22px;color:#1F2937;font-size:16px;line-height:1.7;word-break:keep-all;overflow-wrap:anywhere;text-align:left}
+#jv-left h3{margin:0 0 14px;font-size:20px;line-height:1.4;font-weight:800;color:#15294A}#jv-left p{margin:0 0 12px}#jv-left p:first-of-type{font-weight:700}
+#jv-left button{display:block;width:100%;min-height:50px;margin-top:18px;border:0;border-radius:12px;background:#15294A;color:#fff;font-size:16px;font-weight:800;font-family:inherit;cursor:pointer}#jv-left button:disabled{opacity:.6}</style><div class="b"><h3></h3><div class="t"></div><button type="button">확인했습니다</button></div>`;
+    w.querySelector("h3").textContent = r.title;
+    (r.lines || []).forEach((t) => { const p = document.createElement("p"); p.textContent = t; w.querySelector(".t").appendChild(p); });
+    const b = w.querySelector("button");
+    b.onclick = async () => {
+      b.disabled = true; let x = null; try { x = await call("orgMember", { action: "left_ok", ver: r.ver }); } catch (_) { x = null; }
+      if (x && x.success) done();   // 기록하지 못했으면 창만 닫고 다음 로그인 때 다시 보임
+      w.remove(); ok(true);
+    };
+    document.body.appendChild(w); b.focus();
+  });
+}
+
 /* ═════ 이 입구로 로그인한 계정 확인 ═════ */
 async function watchAuth(svc) {
   let A;
@@ -277,9 +304,10 @@ async function watchAuth(svc) {
       }
     }
     if (!r) { cover(false); return; }   // 연결 오류로 확인을 못 하면 로그아웃시키지 않음(정상 구성원이 잠깐의 오류로 쫓겨나지 않게)
+    if (r.left && await leftNotice(u.uid, 0)) { location.href = "/"; return; }   // ★ [2026-12-26] 안내를 확인하면 로그인한 채로 개인 회원 첫 화면으로
     try { await A.out(); } catch (_) { /* 무시 */ }
     cover(false);
-    toast(r.left ? "회사 소속이 해제된 계정입니다. 개인 회원 화면(첫 화면)에서 로그인해 주세요. 계정과 고객 정보는 그대로입니다." : r.member ? "다른 회사 구성원 계정입니다. 소속 회사의 전용 화면에서 로그인해 주세요." : svc + " 구성원 계정이 아닙니다. 회사 사번으로 가입한 계정으로 로그인해 주세요.", "error");
+    toast(r.left ? "회사 소속이 해제된 계정입니다. 개인 회원 화면(첫 화면)에서 로그인해 주세요. 자비아 계정은 그대로 쓸 수 있고, 회사 드라이브에 저장된 고객 자료는 회사에 남습니다." : r.member ? "다른 회사 구성원 계정입니다. 소속 회사의 전용 화면에서 로그인해 주세요." : svc + " 구성원 계정이 아닙니다. 회사 사번으로 가입한 계정으로 로그인해 주세요.", "error");
     try { if (typeof window.nav === "function") window.nav("login"); } catch (_) { /* 무시 */ }
   });
 }
@@ -321,22 +349,32 @@ function noticeModal(me, next) {
 }
 function consentModal(me) {
   if ($("oe-cs")) return;
+  const T = me.consent.terms || null;   // ★ [2026-12-26] 전환된 기존 회원 — 이용약관 재동의(부칙 5). 동의 전에는 고객 자료를 저장할 수 없음
   const svc = me.svcName || me.orgName || "";
   const w = document.createElement("div"); w.id = "oe-cs"; w.className = "oe-cs"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true");
   w.innerHTML = `<div class="oe-cs-box"><div class="oe-cs-hd" id="oe-cs-hd"></div><h3 id="oe-cs-t"></h3>
     <p class="oe-cs-lead" id="oe-cs-l"></p><div class="oe-cs-txt" id="oe-cs-x"></div>
     <label class="oe-cs-ck"><input type="checkbox" id="oe-cs-ck"> 위 내용을 확인했고 동의합니다</label>
+    ${T ? `<div class="oe-cs-txt" id="oe-cs-t2" tabindex="0" style="max-height:30vh;overflow:auto;-webkit-overflow-scrolling:touch;margin-bottom:6px"></div>
+    <button type="button" id="oe-cs-all" style="border:0;background:none;color:#1D4ED8;font:inherit;font-size:14px;font-weight:600;text-decoration:underline;padding:6px 0 10px;cursor:pointer">이용약관 전체 보기</button>
+    <label class="oe-cs-ck" style="align-items:flex-start"><input type="checkbox" id="oe-cs-ck2" style="margin-top:4px;flex:none"> <span>자비아 이용약관에 동의합니다 (제29조의4 고객 자료 저장, 제29조의5 단체 서비스 이용 포함)</span></label>` : ""}
     <button type="button" class="btn btn-full" id="oe-cs-ok" disabled>동의하고 시작</button>
-    <button type="button" class="oe-cs-out" id="oe-cs-out">동의하지 않고 로그아웃</button></div>`;
+    <button type="button" class="oe-cs-out" id="oe-cs-out">동의하지 않고 로그아웃</button>
+    ${T ? `<p style="margin:12px 0 0;font-size:14px;line-height:1.65;color:#4B5563;text-align:center;word-break:keep-all">동의하지 않으시면 고객센터(<a href="tel:02-567-9295" style="color:#1D4ED8;white-space:nowrap">02-567-9295</a>)에 전환 취소를 요청해 주세요. 취소되면 개인 회원으로 계속 이용하실 수 있습니다.</p>` : ""}</div>`;
   document.body.appendChild(w);
   if (me.logoUrl) { const i = new Image(); i.src = me.logoUrl; i.alt = svc; $("oe-cs-hd").appendChild(i); } else $("oe-cs-hd").textContent = svc;
   $("oe-cs-t").textContent = svc + " 이용 안내";
   $("oe-cs-l").textContent = (me.orgName || "회사") + "는 소속 구성원의 서비스 활용을 돕기 위해 " + svc + "를 운영합니다. 계속 이용하려면 아래 내용을 확인하고 동의해 주세요. 한 번 동의하면 다시 묻지 않습니다.";
   $("oe-cs-x").textContent = me.consent.text;
-  $("oe-cs-ck").onchange = (e) => { $("oe-cs-ok").disabled = !e.target.checked; };
+  const chk = () => { $("oe-cs-ok").disabled = !($("oe-cs-ck").checked && (!T || $("oe-cs-ck2").checked)); };
+  $("oe-cs-ck").onchange = chk;
+  if (T) {
+    let all = false; const t2 = $("oe-cs-t2"); t2.textContent = T.part; $("oe-cs-ck2").onchange = chk;
+    $("oe-cs-all").onclick = () => { all = !all; t2.textContent = all ? T.full : T.part; t2.scrollTop = 0; $("oe-cs-all").textContent = all ? "단체회원 조항만 보기" : "이용약관 전체 보기"; };
+  }
   $("oe-cs-ok").onclick = async () => {
     const b = $("oe-cs-ok"); b.disabled = true; b.textContent = "기록 중…";
-    let r = null; try { r = await call("orgMember", { action: "consent", ver: me.consent.ver }); } catch (_) { r = null; }
+    let r = null; try { r = await call("orgMember", Object.assign({ action: "consent", ver: me.consent.ver }, T ? { terms: true, termsVer: T.ver } : {})); } catch (_) { r = null; }
     if (r && r.success) { w.remove(); toast("동의를 기록했습니다.", "success"); afterEntry(); return; }   // 동의 뒤 연결 완료 안내·공지 팝업(2026-12-14 묶음1)
     b.disabled = false; b.textContent = "동의하고 시작";
     toast((r && r.error) || "기록하지 못했습니다. 잠시 후 다시 시도해 주세요.", "error");
@@ -623,8 +661,8 @@ function hubDraw() {
     ${r.leaders.length ? `<p class="oe-hb-lead" style="margin-top:12px">내 리더: ${r.leaders.map((l) => hx(l.name + " " + l.title + (l.unit ? " (" + l.unit + ")" : ""))).join(", ")}</p>` : ""}
     <p class="oe-hb-lead">소속·직함이 다르면 「질문·메시지」로 회사에 알려 주세요.</p>
     <div class="oe-xr"><b>소속 해제 신청</b>
-    ${x && x.at ? `<p>${hx(hdt(x.at).slice(0, 10))}에 신청했습니다${x.wantDate ? " · 희망일 " + hx(x.wantDate) : ""}. 회사가 확인하면 소속이 해제되고 안내가 갑니다.</p><button type="button" class="oe-cs-out" id="oe-xr-c" style="margin:6px 0 0">신청 취소</button>`
-      : `${x && x.rejected ? `<p style="color:#B42318">최근 신청이 반려되었습니다${x.note ? ": " + hx(x.note) : "."}</p>` : ""}<p>회사를 떠나게 되어 단체 소속을 풀고 싶을 때 신청합니다. 회사가 확인하면 소속이 해제됩니다.<br>· 자비아 계정과 고객 정보는 그대로이며 개인 회원으로 계속 쓸 수 있습니다(이용료는 개인 회원 기준).<br>· 해제되면 이 회사 전용 화면이 아닌 첫 화면에서 로그인합니다.</p>
+    ${x && x.at ? `<p>${hx(hdt(x.at).slice(0, 10))}에 신청했습니다${x.wantDate ? " · 희망일 " + hx(x.wantDate) : ""}. 회사가 확인하면 소속이 해제되고, 다음에 로그인할 때 안내 창이 뜹니다.</p><button type="button" class="oe-cs-out" id="oe-xr-c" style="margin:6px 0 0">신청 취소</button>`
+      : `${x && x.rejected ? `<p style="color:#B42318">최근 신청이 반려되었습니다${x.note ? ": " + hx(x.note) : "."}</p>` : ""}<p>회사를 떠나게 되어 단체 소속을 풀고 싶을 때 신청합니다. 회사가 확인하면 소속이 해제됩니다.<br>· 자비아 계정은 그대로이며 개인 회원으로 계속 쓸 수 있습니다(이용료는 개인 회원 기준).<br>· <b>회사 드라이브에 저장된 고객 자료는 회사에 남고, 해제되면 볼 수 없습니다.</b><br>· 해제되면 이 회사 전용 화면이 아닌 첫 화면에서 로그인합니다.</p>
       <button type="button" class="oe-cs-out" id="oe-xr-o" style="margin:6px 0 0">소속 해제 신청하기</button>
       <div id="oe-xr-f" style="display:none"><label>사유 <small>(선택)</small><input id="oe-xr-r" maxlength="200" placeholder="예) 이직 예정"></label><label>희망일 <small>(선택)</small><input type="date" id="oe-xr-d"></label>
       <label class="oe-cs-ck" style="margin-top:8px"><input type="checkbox" id="oe-xr-a"> 위 내용을 확인했습니다</label><button type="button" class="btn btn-full" id="oe-xr-go" disabled>신청하기</button></div>`}</div>`;
@@ -667,6 +705,7 @@ async function generalWatch() {
     if (!u || (u.email && /@javia-(admin|org)\.internal$/.test(u.email))) return;
     // 자비아 본문이 회원 정보(window.meData)를 읽을 때까지 기다림 — 단체 표시가 없는 회원은 서버를 부르지 않음
     let md = null; for (let i = 0; i < 60 && !md; i++) { const d = window.meData; if (window.me && window.me.uid === u.uid && d) md = d; else await new Promise((ok) => setTimeout(ok, 250)); }
+    if (md && !md.orgId && md.orgLeftFrom) { const t = md.orgLeftAt; await leftNotice(u.uid, (t && (t.toMillis ? t.toMillis() : (t.seconds || 0) * 1000)) || 0); return; }   // ★ [2026-12-26] 소속이 해제된 회원 — 처음 1회 안내
     if (!md || !md.orgId) return;
     let r = null; try { r = await call("orgMember", { action: "entry" }); } catch (_) { r = null; }
     if (!r || !r.success || !r.member) return;

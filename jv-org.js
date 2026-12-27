@@ -601,13 +601,13 @@ function cvPaint(b) {
 }
 
 /* ⑦ 기록·집계 */
-/* ⑨ 알림톡 지갑 (2026-12-14) — 회사(단체) 잔액 1개 · 리더스에서 회사·리더가 보내는 알림톡(퇴사 안내·공지 안내) 건당 20P 단체 부담 */
+/* ⑨ 알림톡 지갑 (2026-12-14) — 회사(단체) 잔액 1개 · 리더스에서 회사·리더가 보내는 알림톡(공지 안내) 건당 20P 단체 부담 */
 const WF = [["all", "전체"], ["in", "충전"], ["grant", "무상"], ["adjust", "조정"], ["spend", "사용"]];
 const wIn = (x, f) => f === "all" || (f === "in" && (x.type === "charge" || x.type === "manual")) || x.type === f;
 const wKst = (iso) => (iso ? new Date(new Date(iso).getTime() + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ") : "-");
 const wDet = (x) => (x.card ? `결제 ${fmt(x.card.paid)}원${x.card.name ? " · " + x.card.name : ""}${x.card.last4 ? " ****" + x.card.last4 : ""}${x.card.auth ? " · 승인 " + x.card.auth : ""}`
   : x.notice ? `「${x.notice.title || ""}」 보냄 ${fmt(x.notice.sent)}건${x.notice.refunded ? ` · 못 보낸 ${fmt(x.notice.refunded)}건 되돌림` : ""}`
-  : x.exitDate ? `퇴사 안내 · 해제일 ${x.exitDate}` : x.memo || "");
+  : x.memo || "");
 async function tWallet(b, ym, f) {
   f = f || "all";
   b.innerHTML = `<div class="og-empty">불러오는 중…</div>`;
@@ -617,7 +617,7 @@ async function tWallet(b, ym, f) {
   const rows = r.list.filter((x) => wIn(x, f));
   b.innerHTML = `<div class="og-box"><div class="og-wbal">회사 잔액 <b class="${cls}">${fmt(r.balance)}P</b></div>
     <div class="og-meta">회사(단체) 전체가 쓰는 잔액입니다. 리더스에서 회사·리더가 보내는 알림톡 1건에 ${r.price}P(=${r.price}원)가 빠집니다. 회사 관리자는 리더스 화면 상단 잔액을 눌러 법인카드로 충전합니다(결제 즉시 반영).
-    퇴사 안내는 잔액이 없어도 보내고 마이너스로 둡니다. ${fmt(r.low)}P 미만이면 회사 관리자에게 충전 안내 팝업이 뜹니다. 회사 화면 내역에는 본사 담당자 아이디 대신 「본사」로 보입니다.</div></div>
+    ${fmt(r.low)}P 미만이면 회사 관리자에게 충전 안내 팝업이 뜹니다. 회사 화면 내역에는 본사 담당자 아이디 대신 「본사」로 보입니다.</div></div>
    <div class="og-box"><b>본사 충전·지급·조정</b> <span class="og-meta">입금 충전: 입금을 확인했을 때 · 무상 지급: 회사에 포인트를 그냥 줄 때(사유 필수) · 조정: 잘못 들어간 것을 바로잡을 때(± · 사유 필수) · <b>사유·메모는 회사 화면 내역에도 그대로 보입니다</b>(담당자 아이디는 「본사」로 표시)</span>
     <div class="og-row" style="margin-top:8px;flex-wrap:wrap;gap:8px"><select id="ow-k"><option value="manual">입금 충전</option><option value="grant">무상 지급</option><option value="adjust">조정</option></select>
      <input id="ow-a" type="number" step="1000" placeholder="금액(P) 예) 20000" style="width:160px"><input id="ow-m" maxlength="100" placeholder="사유·메모 예) 오픈 기본 제공" style="flex:1;min-width:160px">
