@@ -785,7 +785,7 @@ function injectCss() {
 #org-app .og-cm b{color:#1F2A37;margin-left:3px}#org-app .og-cm b.og-low{color:#B54708}#org-app .og-cm b.og-neg{color:#B42318}
 #org-app .og-cd{font-size:12px;color:#8592A3;margin-top:8px}
 #org-app .og-tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid #E3E8EF;margin:10px 0 14px}
-#org-app .iq-r{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;border:0;border-bottom:1px solid #EEF1F5;background:none;padding:12px 2px;font:inherit;font-size:13.5px;text-align:left;cursor:pointer}#org-app .iq-r:hover{background:#F6F8FB}#org-app .iq-r b{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}#org-app .iq-r i{font-style:normal;color:#B42318;font-size:12px}#org-app .iq-r span:last-child{font-size:12.5px;color:#5B6878}
+#org-app .og-tag[hidden]{display:none}#org-app .iq-r{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;border:0;border-bottom:1px solid #EEF1F5;background:none;padding:12px 2px;font:inherit;font-size:13.5px;text-align:left;cursor:pointer}#org-app .iq-r:hover{background:#F6F8FB}#org-app .iq-r b{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}#org-app .iq-r i{font-style:normal;color:#B42318;font-size:12px}#org-app .iq-r span:last-child{font-size:12.5px;color:#5B6878}
 #org-app .iq-m.hq{background:#F4F8FF;border-color:#C7D7FE}#org-app .iq-t{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.7}#org-app .iq-i{display:block;max-width:100%;border:1px solid #E3E8EF;border-radius:8px;margin-top:10px}
 #org-app .og-tabs button{border:0;background:none;padding:9px 12px;font-size:13.5px;font-weight:600;color:#5B6878;cursor:pointer;border-bottom:2px solid transparent;font-family:inherit}
 #org-app .og-tabs button.on{color:#1E3A8A;border-bottom-color:#1E3A8A}
