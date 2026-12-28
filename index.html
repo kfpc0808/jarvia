@@ -32068,7 +32068,6 @@ body.fg-on .jm-progs .jm-prog,body.fg-on .jm-quick .jm-qbtn{position:relative}
   /* 보고서·콘텐츠 보기 창 — 원래 화면 크기 그대로(하단 닫기 줄만) */
   var JVP_KEEP = { "mdl-rpt":1, "mdl-detail":1, "mdl-viewer":1, "fg-ov":1 };
   var TODAY_RE = /오늘[\s\S]{0,6}(보지|안\s*보기|그만)|하루\s*(동안\s*)?(보지|안\s*보기)/;
-  var X_RE = /^\s*(×|✕|✖|╳|X|x|닫기|close)\s*$/;
   var DONE_RE = /^\s*(닫기|확인|취소|다음에[\s\S]{0,6}|나중에[\s\S]{0,6}|괜찮아요|알겠습니다)\s*$/;
 
   function vis(el){
@@ -32079,10 +32078,17 @@ body.fg-on .jm-progs .jm-prog,body.fg-on .jm-quick .jm-qbtn{position:relative}
   }
   function isOverlay(el){
     if (!el || el.nodeType !== 1 || JVP_SKIP[el.id]) return false;
+    if (el._jvpNF && Date.now() - el._jvpNF < 10000) return false;   // 최근에 「팝업 아님」으로 확인된 요소(평상시 화면 움직임은 초당 100회 이상)
     if (el.closest && el.closest(".jvp70-bar")) return false;
     var cs = getComputedStyle(el);
-    if (cs.position !== "fixed") return false;
+    if (cs.position !== "fixed"){ el._jvpNF = Date.now(); return false; }
+    /* 페이지형 창(배경이 불투명 — 도움말 패널·이용안내·사진 편집 등)과 스스로 스크롤하는 보기 창(카드뉴스 보기 등)은 팝업이 아니다 */
+    if (cs.overflowY === "auto" || cs.overflowY === "scroll") return false;
+    var bm = (cs.backgroundColor || "").match(/rgba?\(([^)]+)\)/);
+    if (bm){ var bp = bm[1].split(","); if (bp.length < 4 || parseFloat(bp[3]) >= 0.97) return false; }
+    if (cs.backgroundImage && cs.backgroundImage !== "none") return false;
     var r = el.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
+    if (Math.abs(r.left) > vw * 0.05 || Math.abs(r.top) > vh * 0.05) return false;   // 화면 밖에 숨겨 둔 패널
     return r.width >= vw * 0.95 && r.height >= vh * 0.9 && vis(el);
   }
   function opaque(cs){
@@ -32117,28 +32123,53 @@ body.fg-on .jm-progs .jm-prog,body.fg-on .jm-quick .jm-qbtn{position:relative}
   function inBar(el){ return !!(el.closest && el.closest(".jvp70-bar")); }
   /* 그 팝업의 원래 닫기 동작 — 찾지 못하면 하단 닫기를 붙이지 않는다(강제 확인 창 보호) */
   function findCloser(ov, card){
+    /* ① 원래 있던 글자 「닫기」 버튼(× 와 하는 일이 다를 수 있어 이것을 먼저) */
+    var tx = card.querySelectorAll("button,a,span");
+    for (var t0 = 0; t0 < tx.length; t0++){
+      var te = tx[t0];
+      if (!inBar(te) && te.children.length === 0 && /^\s*닫기\s*$/.test(te.textContent || "") && vis(te) && (te.tagName !== "SPAN" || te.onclick || te.getAttribute("onclick")))
+        return { el: te, run: function(el){ return function(){ el.click(); }; }(te) };
+    }
     var q = card.querySelectorAll('.mdl-x,.semp-x,[aria-label="닫기"],[aria-label="close"],[aria-label="Close"],[title="닫기"]');
-    for (var i = 0; i < q.length; i++) if (!inBar(q[i]) && vis(q[i])) return function(el){ return function(){ el.click(); }; }(q[i]);
+    for (var i = 0; i < q.length; i++) if (!inBar(q[i]) && vis(q[i])) return { el: q[i], run: function(el){ return function(){ el.click(); }; }(q[i]) };
     var all = card.querySelectorAll("button,span,a,div,i");
     for (var k = 0; k < all.length; k++){
       var e = all[k];
       if (inBar(e) || e.children.length > 1 || !vis(e) || e.offsetWidth > 260) continue;
       var t = (e.textContent || "").trim();
-      if (X_RE.test(t) && (e.onclick || e.getAttribute("onclick") || e.tagName === "BUTTON" || e.tagName === "A"))
-        return function(el){ return function(){ el.click(); }; }(e);
+      if (/^\s*(×|✕|✖|╳)\s*$/.test(t) && (e.onclick || e.getAttribute("onclick") || e.tagName === "BUTTON" || e.tagName === "A"))
+        return { el: e, run: function(el){ return function(){ el.click(); }; }(e) };
     }
-    var bg = ov.querySelector(":scope > .mdl-bg");
-    /* 배경 클릭은 페이지 전체에서 막혀 있으므로(캡처 단계) 배경의 닫기 함수를 직접 부른다 */
-    if (bg && typeof bg.onclick === "function") return function(){ bg.onclick.call(bg, { target: bg, currentTarget: bg, type: "click", stopPropagation: function(){}, preventDefault: function(){} }); };
-    if (ov.getAttribute("onclick") || ov.onclick) return function(){ ov.click(); };
+    /* ③ 닫는 함수를 부르는 버튼(예: 「확인」 → closeFreeNotice()) — 다른 일을 하는 버튼은 쓰지 않는다 */
+    var cb = card.querySelectorAll("button[onclick],a[onclick]");
+    for (var m = 0; m < cb.length; m++){
+      var ce = cb[m], oc = ce.getAttribute("onclick") || "";
+      if (!inBar(ce) && vis(ce) && /^\s*(close[A-Za-z0-9_]*|[A-Za-z0-9_]*Close[A-Za-z0-9_]*|closeM)\s*\([^)]*\)\s*;?\s*$/.test(oc))
+        return { el: ce, run: function(el){ return function(){ el.click(); }; }(ce) };
+    }
+    /* 배경(.mdl-bg)은 쓰지 않는다 — 이 화면은 「× · 닫기 버튼으로만 닫는다」는 원칙이고,
+       ×·닫기를 숨긴 강제 단계 팝업(카드 등록 필수 등)을 하단 닫기로 우회하면 안 된다 */
+    if (ov.getAttribute("onclick") || ov.onclick) return { el: ov, run: function(){ ov.click(); } };
     return null;
+  }
+  function closerOk(c, ov){
+    if (!c || !c.el || !c.el.isConnected) return false;
+    if (c.el === ov) return true;
+    if (c.el.classList.contains("jvp70-hide")){
+      if (c.el.style.display === "none" || !/^\s*닫기\s*$/.test(c.el.textContent || "")) return false;
+      return vis(c.el.parentElement);
+    }
+    return vis(c.el);
   }
   function findToday(card){
     var boxes = card.querySelectorAll('input[type="checkbox"]');
     for (var i = 0; i < boxes.length; i++){
       var b = boxes[i]; if (inBar(b)) continue;
       var lab = b.closest("label") || b.parentElement;
-      if (lab && TODAY_RE.test(lab.textContent || "")) return { box: b, wrap: lab, text: (lab.textContent || "").trim().replace(/\s+/g, " ") };
+      if (lab && TODAY_RE.test(lab.textContent || "")){
+        var safe = lab.tagName === "LABEL" || lab.querySelectorAll("button,a,input,select,textarea").length === 1;
+        return { box: b, wrap: safe ? lab : null, text: (lab.textContent || "").trim().replace(/\s+/g, " ") };
+      }
     }
     var btns = card.querySelectorAll("button,a");
     for (var j = 0; j < btns.length; j++){
@@ -32163,12 +32194,22 @@ body.fg-on .jm-progs .jm-prog,body.fg-on .jm-quick .jm-qbtn{position:relative}
     }
     var bar = card.querySelector(":scope > .jvp70-bar");
     var td = findToday(card);
-    if (bar){   // 다시 열릴 때 — 상태만 맞춘다
-      var px = bar.querySelector(".jvp70-today input");
-      if (px && bar._jvpBox) px.checked = !!bar._jvpBox.checked;
-      card.appendChild(bar);   // 내용이 새로 그려져도 늘 맨 아래
-      return true;
+    if (bar){
+      /* 우리가 숨긴 「닫기」가 다른 글자(예: 돌아가기)로 바뀌었으면 다시 보이게 한다 */
+      var hs = card.querySelectorAll('[data-jvp-h="1"]');
+      for (var h = 0; h < hs.length; h++) if (!/^\s*닫기\s*$/.test(hs[h].textContent || "")){ hs[h].classList.remove("jvp70-hide"); hs[h].removeAttribute("data-jvp-h"); }
+      var stale = (bar._jvpCloser && !closerOk(bar._jvpCloser, ov)) || (bar._jvpBox && !bar._jvpBox.isConnected) || (td && td.box && td.box !== bar._jvpBox);
+      if (!stale){   // 다시 열릴 때 — 상태만 맞춘다
+        var px = bar.querySelector(".jvp70-today input");
+        if (px && bar._jvpBox) px.checked = !!bar._jvpBox.checked;
+        if (card.lastElementChild !== bar) card.appendChild(bar);   // 내용이 새로 그려져도 늘 맨 아래
+        return true;
+      }
+      bar.remove(); bar = null;   // 내용이 새로 그려져 원래 닫기·체크칸이 바뀜 → 다시 만든다
     }
+    /* 가로로 늘어놓는 카드(가로 flex·여러 칸 grid)는 줄을 붙이면 모양이 깨지므로 높이만 맞춘다 */
+    var lcs = getComputedStyle(card);
+    if ((lcs.display.indexOf("flex") >= 0 && lcs.flexDirection.indexOf("column") < 0) || (lcs.display.indexOf("grid") >= 0 && (lcs.gridTemplateColumns || "").trim().split(/\s+/).length > 1)) return true;
     /* 팝업 스스로 바닥 버튼 줄을 갖춘 경우(카드가 넘치지 않고, 아래쪽에 닫기·확인·다음에 같은 버튼이 이미 보임)는
        높이만 맞추고 줄을 덧붙이지 않는다 — 같은 버튼이 두 번 보이지 않게 */
     if (card.scrollHeight <= card.clientHeight + 4){
@@ -32190,18 +32231,20 @@ body.fg-on .jm-progs .jm-prog,body.fg-on .jm-quick .jm-qbtn{position:relative}
       });
       lb.appendChild(cb); lb.appendChild(document.createTextNode(/안\s*보기/.test(td.text) ? "오늘 하루 안 보기" : "오늘 하루 보지 않기"));
       bar.appendChild(lb); bar._jvpBox = td.box;
-      (td.wrap && td.wrap !== card ? td.wrap : td.box).classList.add("jvp70-hide");
+      if (td.wrap && td.wrap !== card) td.wrap.classList.add("jvp70-hide");
     } else if (td && td.btn){
       var tb = document.createElement("button"); tb.type = "button"; tb.className = "jvp70-todaybtn"; tb.textContent = td.text;
       tb.addEventListener("click", function(){ td.btn.click(); });
       bar.appendChild(tb);
     }
     if (closer){
-      /* 원래 있던 글자 「닫기」 버튼은 숨긴다(× 아이콘은 그대로) — 아래 큰 닫기가 같은 일을 한다 */
+      bar._jvpCloser = closer;
+      /* 원래 있던 글자 「닫기」 버튼은 숨긴다(× 아이콘은 그대로) — 아래 큰 닫기가 그 버튼을 그대로 누른다 */
       var olds = card.querySelectorAll("button,a,span");
-      for (var z = 0; z < olds.length; z++){ var oe = olds[z]; if (!inBar(oe) && oe.children.length === 0 && /^\s*닫기\s*$/.test(oe.textContent || "") && vis(oe)) oe.classList.add("jvp70-hide"); }
+      for (var z = 0; z < olds.length; z++){ var oe = olds[z]; if (!inBar(oe) && oe.children.length === 0 && /^\s*닫기\s*$/.test(oe.textContent || "") && vis(oe)){ oe.classList.add("jvp70-hide"); oe.setAttribute("data-jvp-h", "1"); } }
       var b = document.createElement("button"); b.type = "button"; b.className = "jvp70-close"; b.textContent = "닫기";
-      b.addEventListener("click", function(e){ e.stopPropagation(); closer(); });
+      /* 누르는 순간에도 원래 닫기가 살아 있는지 확인(그사이 강제 단계로 바뀐 경우 막음) */
+      b.addEventListener("click", function(e){ e.stopPropagation(); if (closerOk(closer, ov)) closer.run(); else { b.style.display = "none"; queue(ov); } });
       bar.appendChild(b);
     }
     /* 카드의 안쪽 여백만큼 끌어내 카드 폭·바닥에 딱 붙인다 */
@@ -32237,11 +32280,12 @@ body.fg-on .jm-progs .jm-prog,body.fg-on .jm-quick .jm-qbtn{position:relative}
         var m = ms[i];
         if (m.type === "attributes"){
           var t = m.target;
-          if (t.nodeType === 1 && !inBar(t) && (t.id || t.classList.contains("modal") || t.parentElement === document.body)) queue(t);
+          if (t.nodeType === 1 && !(t._jvpNF && Date.now() - t._jvpNF < 10000) && (t.id || t.classList.contains("modal") || t.parentElement === document.body) && !inBar(t)) queue(t);
         } else {
           for (var j = 0; j < m.addedNodes.length; j++){
             var n = m.addedNodes[j]; if (n.nodeType !== 1 || n.classList.contains("jvp70-bar")) continue;
-            queue(n);
+            /* 새 팝업은 body 바로 아래에 붙는다 — 화면 안쪽에 새로 그려지는 일반 내용은 하나하나 보지 않는다(속도) */
+            if (n.parentElement === document.body || n.matches('.modal,[role="dialog"],[aria-modal="true"]')) queue(n);
             /* 열린 팝업 안에 내용이 나중에 채워지는 경우 — 그 팝업(가장 바깥 칸)을 다시 맞춘다 */
             var o = n.closest('.modal,[role="dialog"],[aria-modal="true"]');
             if (!o){ o = n; while (o.parentElement && o.parentElement !== document.body) o = o.parentElement; }
