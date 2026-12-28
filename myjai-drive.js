@@ -551,7 +551,7 @@
     var b=shell();
     if(om&&om.terms){   /* ★ [2026-12-26] 전환 뒤 이용약관 동의 전 */
       b.innerHTML='<div class="mjd-card" style="text-align:center;padding:28px 18px"><p class="mjd-h">이용약관 동의가 필요합니다</p><p class="mjd-p">회사로 전환된 뒤 이용약관에 동의하면 자료실을 쓸 수 있습니다.<br>회사 전용 화면으로 가면 동의 창이 나옵니다.</p><button type="button" class="mjd-btn" id="mjdTm" style="margin-top:14px">동의하러 가기</button> <button type="button" class="mjd-btn" id="mjdSoonX" style="margin-top:14px">닫기</button></div>';
-      $('mjdSoonX').onclick=close;$('mjdTm').onclick=function(){location.href=/^[a-z0-9-]{2,30}$/.test(om.oid||'')?'/'+om.oid:'/';};return;}
+      $('mjdSoonX').onclick=close;$('mjdTm').onclick=function(){location.href=/^[a-z0-9-]{2,30}$/.test(om.oid||'')?'/'+om.oid+'?consent=1':'/';};return;}
     b.innerHTML='<div class="mjd-card" style="text-align:center;padding:28px 18px"><p style="font-size:34px;margin:0">📁</p>'
       +'<p class="mjd-h" style="margin-top:8px">회사 드라이브 연결을 기다리고 있어요</p>'
       +'<p class="mjd-p">이 자료실은 <b>회사 구글 드라이브</b>의 본인 폴더에 저장돼요.<br>회사 전체관리자가 회사 드라이브를 연결하면 바로 쓰실 수 있어요. 개인 구글 연결은 필요 없습니다.</p>'

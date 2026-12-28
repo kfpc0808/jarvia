@@ -287,7 +287,7 @@ async function watchAuth(svc) {
   S.A = A;
   A.on(async (u) => {
     if (!u) {   // 로그아웃 — 일반 첫 화면이 아니라 이 입구의 로그인 화면에 머묾
-      cover(false); ["oe-cs", "oe-nt", "oe-pn", "oe-pm", "oe-hubw", "oe-hub", "oe-hub2"].forEach((id) => { const x = $(id); if (x) x.remove(); }); H.d = null; H.th = null;
+      cover(false); ["oe-cs", "oe-nt", "oe-pn", "oe-pm", "oe-hubw", "oe-hub", "oe-hub2"].forEach((id) => { const x = $(id); if (x) x.remove(); }); H.d = null; H.th = null; H.me = null; try { sessionStorage.removeItem(CS_LATER); } catch (_) { /* 무시 */ }
       if (S.hadUser) { S.hadUser = false; setTimeout(() => { try { if (typeof window.nav === "function") window.nav("login"); } catch (_) { /* 무시 */ } }, 60); }
       return;
     }
@@ -331,7 +331,7 @@ async function afterEntry() {
   let me = null; try { me = await call("orgMember", { action: "me" }); } catch (_) { me = null; }
   if (!(me && me.success && me.member)) return;
   H.me = me; hubBtn(hubCount(me)); setTimeout(() => hubBtn(hubCount(me)), 1500); setTimeout(() => hubBtn(hubCount(me)), 4000);   // 자비아 본문이 상단을 늦게 다시 그리는 경우까지
-  if (me.needConsent && me.consent) consentModal(me);
+  if (me.needConsent && me.consent) { if (!csLater()) consentModal(me); csAsk = false; }
   else popChain(me);
 }
 /* 회사가 남긴 화면 안내(소속 정정 반려 등 — 2026-12-14 C-16) — 확인을 누르면 다시 안 뜸 */
@@ -347,24 +347,40 @@ function noticeModal(me, next) {
   $("oe-nt-x").textContent = me.notices.map((x) => x.text).join("\n\n");
   $("oe-nt-ok").onclick = async () => { w.remove(); try { await call("orgMember", { action: "seen", ids: me.notices.map((x) => x.id) }); } catch (_) { /* 다음 로그인 때 다시 보임 */ } if (next) next(); };
 }
+/* ★ [2026-12-28] 동의 항목마다 원문 위에 제목·요약 — 게시된 약관 제29조의4·5와 대조해 쓴 것(약관이 바뀌면 함께 고칠 것) */
+const csSum = (t, sub, rows) => `<div class="oe-cs-sum"><h4>${t}</h4>${sub ? `<p>${sub}</p>` : ""}<dl>${rows.map((r) => `<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join("")}</dl></div>`;
+/* ★ [2026-12-28] 「닫기(나중에 하기)」 — 닫으면 이번 접속 동안은 다시 띄우지 않고 다음 접속 때 다시 묻는다. 동의 전에는 서버가 회사 드라이브·우리 회사를 막고 리더 화면·집계에서도 빠짐.
+   고객입력·자료실의 「동의하러 가기」는 주소에 ?consent=1 을 붙여 오므로 닫았던 것과 상관없이 띄움 */
+const CS_LATER = "jv_consent_later";
+let csAsk = /[?&]consent=1(&|$)/.test(location.search);
+const csLater = () => { try { return !csAsk && sessionStorage.getItem(CS_LATER) === "1"; } catch (_) { return false; } };
 function consentModal(me) {
   if ($("oe-cs")) return;
   const T = me.consent.terms || null;   // ★ [2026-12-26] 전환된 기존 회원 — 이용약관 재동의(부칙 5). 동의 전에는 고객 자료를 저장할 수 없음
   const svc = me.svcName || me.orgName || "";
   const w = document.createElement("div"); w.id = "oe-cs"; w.className = "oe-cs"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true");
-  w.innerHTML = `<div class="oe-cs-box"><div class="oe-cs-hd" id="oe-cs-hd"></div><h3 id="oe-cs-t"></h3>
-    <p class="oe-cs-lead" id="oe-cs-l"></p><div class="oe-cs-txt" id="oe-cs-x"></div>
-    <label class="oe-cs-ck"><input type="checkbox" id="oe-cs-ck"> 위 내용을 확인했고 동의합니다</label>
-    ${T ? `<div class="oe-cs-txt" id="oe-cs-t2" tabindex="0" style="max-height:30vh;overflow:auto;-webkit-overflow-scrolling:touch;margin-bottom:6px"></div>
+  w.innerHTML = `<div class="oe-cs-box"><div class="oe-cs-xw"><button type="button" class="oe-cs-x" id="oe-cs-close" aria-label="닫기">✕</button></div><div class="oe-cs-hd" id="oe-cs-hd"></div><h3 id="oe-cs-t"></h3>
+    <p class="oe-cs-lead" id="oe-cs-l" style="text-align:center"></p>
+    ${csSum((T ? "1. " : "") + "회사 관리자와 리더의 화면에는 고객명·연락처·AI 대화가 보이지 않습니다", "업무에 필요한 이용 현황, 업무일지, 실적, 목표 등은 회사와 공유합니다.", [
+      ["공유하는 것", "접속일·이용 횟수, 학습·업무일지 현황, 실적·목표"], ["안 보이는 것", "고객 이름·연락처·메모, AI 대화 내용, 결제·포인트"], ["보는 사람", "회사 전체관리자, 내 조직의 리더와 상위 리더"]])}
+    <div class="oe-cs-org">원문</div><div class="oe-cs-txt" id="oe-cs-x" tabindex="0" style="max-height:22vh;overflow:auto;-webkit-overflow-scrolling:touch;margin-bottom:8px"></div>
+    <label class="oe-cs-ck"><input type="checkbox" id="oe-cs-ck"> 이용 현황 제공에 동의합니다</label>
+    ${T ? `${csSum("2. 고객 자료는 회사의 드라이브에 안전하게 저장됩니다", "", [
+      ["저장 위치", "내 구글이 아니라 회사가 관리하는 구글 드라이브"], ["예전 자료", "옮기지 않습니다. 내 구글 드라이브에 그대로 있습니다"], ["AI 이용", "AI가 답할 때 자료 내용이 AI 회사(국외 포함)에 전달되어 처리될 수 있습니다"],
+      ["소속 해제 후", "회사 드라이브의 자료는 회사에 남아 볼 수 없습니다. 자비아 계정은 유지되고 이용료 등은 달라질 수 있습니다"]])}
+    <div class="oe-cs-org">원문 (이용약관)</div><div class="oe-cs-txt" id="oe-cs-t2" tabindex="0" style="max-height:22vh;overflow:auto;-webkit-overflow-scrolling:touch;margin-bottom:6px"></div>
     <button type="button" id="oe-cs-all" style="border:0;background:none;color:#1D4ED8;font:inherit;font-size:14px;font-weight:600;text-decoration:underline;padding:6px 0 10px;cursor:pointer">이용약관 전체 보기</button>
     <label class="oe-cs-ck" style="align-items:flex-start"><input type="checkbox" id="oe-cs-ck2" style="margin-top:4px;flex:none"> <span>자비아 이용약관에 동의합니다 (제29조의4 고객 자료 저장, 제29조의5 단체 서비스 이용 포함)</span></label>` : ""}
+    <p class="oe-cs-note">요약은 이해를 돕기 위한 것이며, 정확한 내용은 원문을 따릅니다.</p>
     <button type="button" class="btn btn-full" id="oe-cs-ok" disabled>동의하고 시작</button>
+    <button type="button" class="oe-cs-later" id="oe-cs-later">닫기 (나중에 하기)</button>
+    <p class="oe-cs-note" style="text-align:center;margin:8px 0 0">닫아도 자비아의 다른 기능은 쓸 수 있습니다. 고객입력·고객 자료실·「우리 회사」는 동의한 뒤에 쓸 수 있고, 다음에 접속하면 이 창이 다시 나옵니다.</p>
     <button type="button" class="oe-cs-out" id="oe-cs-out">동의하지 않고 로그아웃</button>
-    ${T ? `<p style="margin:12px 0 0;font-size:14px;line-height:1.65;color:#4B5563;text-align:center;word-break:keep-all">동의하지 않으시면 고객센터(<a href="tel:02-567-9295" style="color:#1D4ED8;white-space:nowrap">02-567-9295</a>)에 전환 취소를 요청해 주세요. 취소되면 개인 회원으로 계속 이용하실 수 있습니다.</p>` : ""}</div>`;
+    ${T ? `<p style="margin:12px 0 0;font-size:14px;line-height:1.65;color:#4B5563;text-align:center;word-break:keep-all">단체로 이용하지 않으시려면 고객센터(<a href="tel:02-567-9295" style="color:#1D4ED8;white-space:nowrap">02-567-9295</a>)에 전환 취소를 요청해 주세요. 취소되면 개인 회원으로 계속 이용하실 수 있습니다.</p>` : ""}</div>`;
   document.body.appendChild(w);
   if (me.logoUrl) { const i = new Image(); i.src = me.logoUrl; i.alt = svc; $("oe-cs-hd").appendChild(i); } else $("oe-cs-hd").textContent = svc;
   $("oe-cs-t").textContent = svc + " 이용 안내";
-  $("oe-cs-l").textContent = (me.orgName || "회사") + "는 소속 구성원의 서비스 활용을 돕기 위해 " + svc + "를 운영합니다. 계속 이용하려면 아래 내용을 확인하고 동의해 주세요. 한 번 동의하면 다시 묻지 않습니다.";
+  $("oe-cs-l").textContent = "동의할 내용은 " + (T ? 2 : 1) + "가지입니다. 한 번 동의하면 다시 묻지 않습니다.";
   $("oe-cs-x").textContent = me.consent.text;
   const chk = () => { $("oe-cs-ok").disabled = !($("oe-cs-ck").checked && (!T || $("oe-cs-ck2").checked)); };
   $("oe-cs-ck").onchange = chk;
@@ -380,6 +396,8 @@ function consentModal(me) {
     toast((r && r.error) || "기록하지 못했습니다. 잠시 후 다시 시도해 주세요.", "error");
     if (r && r.stale) setTimeout(() => location.reload(), 1500);
   };
+  const later = () => { try { sessionStorage.setItem(CS_LATER, "1"); } catch (_) { /* 무시 */ } w.remove(); };
+  $("oe-cs-close").onclick = later; $("oe-cs-later").onclick = later;
   $("oe-cs-out").onclick = async () => { try { if (S.A) await S.A.out(); } catch (_) { /* 무시 */ } w.remove(); };
 }
 
@@ -435,6 +453,7 @@ function popMsgs(me) {
 }
 /* 우리 회사 창 */
 async function hubOpen() {
+  if (H.me && H.me.needConsent && H.me.consent) { consentModal(H.me); return; }   // ★ [2026-12-28] 동의 전 — 「우리 회사」를 누르면 동의 창
   let w = $("oe-hubw");
   if (!w) {
     w = document.createElement("div"); w.id = "oe-hubw"; w.className = "oe-cs"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true");
@@ -754,6 +773,12 @@ html.jv-oe .oe-hdr-t{font-size:17px;font-weight:800;letter-spacing:-.2px;white-s
 .oe-cs-box h3{text-align:center;font-size:19px;margin:6px 0 10px;color:#0F2440;word-break:keep-all}
 .oe-cs-lead{font-size:14px;line-height:1.7;color:#374151;margin:0 0 12px;word-break:keep-all}
 .oe-cs-txt{white-space:pre-wrap;font-size:13px;line-height:1.75;color:#374151;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:12px 14px;margin-bottom:14px;word-break:keep-all}
+.oe-cs-xw{position:sticky;top:4px;height:44px;margin:-16px -14px -28px;z-index:2;text-align:right;pointer-events:none}.oe-cs-x{pointer-events:auto;width:44px;height:44px;margin:0;border:0;border-radius:50%;background:rgba(255,255,255,.94);color:#4B5563;font-size:18px;line-height:44px;cursor:pointer;font-family:inherit;padding:0}
+.oe-cs-later{display:block;width:100%;margin-top:8px;min-height:46px;border:1px solid #CBD5E1;border-radius:10px;background:#fff;color:#374151;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit}
+.oe-cs-sum{border:1px solid #BFD3EE;background:#EEF5FD;border-radius:12px;padding:14px 16px;margin:18px 0 8px;word-break:keep-all}
+.oe-cs-sum h4{margin:0;font-size:17px;line-height:1.5;font-weight:800;color:#0B3D73}.oe-cs-sum p{margin:4px 0 0;font-size:14.5px;line-height:1.6;color:#1F3B5C}
+.oe-cs-sum dl{margin:10px 0 0}.oe-cs-sum dl div{display:grid;grid-template-columns:88px minmax(0,1fr);gap:4px 10px;padding:4px 0;font-size:14.5px;line-height:1.6}.oe-cs-sum dt{font-weight:700;color:#0F2440}.oe-cs-sum dd{margin:0;color:#1F2937}
+.oe-cs-org{font-size:13px;font-weight:700;color:#6B7280;margin:0 0 4px}.oe-cs-note{font-size:13px;line-height:1.6;color:#6B7280;margin:14px 0 10px;word-break:keep-all}
 .oe-cs-ck{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600;margin-bottom:12px;cursor:pointer}
 .oe-cs-out{display:block;margin:10px auto 0;background:none;border:0;color:#6B7280;font-size:13px;text-decoration:underline;cursor:pointer;font-family:inherit}
 .oe-hub{position:relative;flex:none;height:32px;padding:0 12px;border-radius:16px;border:1px solid #fff;background:#fff;color:#0F2440;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;font-family:inherit}
