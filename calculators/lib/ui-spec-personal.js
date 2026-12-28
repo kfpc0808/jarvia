@@ -442,23 +442,33 @@
     lumpSumVsPensionTax: {
       id: 'lumpSumVsPensionTax', bundle: 'personal', icon: '⚖️',
       title: '일시금·연금 세금비교계산기',
-      lead: '퇴직금을 한 번에 받을지 연금으로 나눠 받을지, 세금 차이를 비교합니다.',
-      note: '연금으로 10년 이하 수령 시 퇴직소득세의 70%, 10년 초과 수령 시 60%가 적용됩니다. 퇴직소득세 자체는 근속연수·퇴직급여에 따라 별도로 산출해야 하며, 퇴직금계산기에서 확인할 수 있습니다.',
+      lead: '퇴직금을 한 번에 받을지 연금으로 나눠 받을지, 수령 계획에 따른 세금 차이를 비교합니다.',
+      note: '연금으로 받으면 실제로 연금을 받은 연차에 따라 퇴직소득세가 줄어듭니다. 1~10년 차에 받는 금액은 70%, 11~20년 차는 60%, 21년 차부터는 50%만 냅니다(소득세법 제129조). 해마다 꺼낼 수 있는 한도(계좌 평가액 ÷ (11 − 연금수령연차) × 120%)를 넘는 금액은 줄어들지 않습니다. 연금계좌에 퇴직금만 있고 운용수익이 없다고 보고 계산하며, 운용수익에 붙는 연금소득세는 포함하지 않습니다. 퇴직소득세는 퇴직소득세계산기에서 먼저 계산해 넣어 주세요.',
       groups: [{ label: '퇴직급여', fields: [
         { k: 'severancePay', label: '퇴직금 총액', unit: '원', type: 'money', required: true, ph: '예) 100,000,000', quick: [10000000, 50000000] },
-        { k: 'retirementIncomeTax', label: '퇴직소득세', hint: '퇴직금계산기 결과', unit: '원', type: 'money', def: 0, ph: '예) 5,000,000' }
+        { k: 'retirementIncomeTax', label: '퇴직소득세(지방소득세 포함)', hint: '퇴직소득세계산기 결과', unit: '원', type: 'money', required: true, ph: '예) 5,000,000' }
+      ]}, { label: '수령 계획', fields: [
+        { k: 'receiveYears', label: '연금으로 받을 기간', unit: '년', type: 'num', def: 10 },
+        { k: 'lumpSumFirst', label: '연금계좌에 넣지 않고 바로 받을 금액', unit: '원', type: 'money', def: 0 },
+        { k: 'extraWithdrawalYear1', label: '연금 개시 첫해에 더 꺼낼 금액', unit: '원', type: 'money', def: 0 },
+        { k: 'receiptYearIndexStart', label: '연금 개시 첫해의 연금수령연차', hint: '보통 1. 2013년 3월 1일 전에 가입한 계좌는 6부터', unit: '년차', type: 'num', def: 1 }
       ]}],
       outputs: {
-        main: { k: 'saving_over10y', label: '연금 10년 초과 수령 시 절감액', fmt: 'won' },
+        main: { k: 'planSaving', label: '수령 계획대로 받을 때 줄어드는 세금', fmt: 'won' },
         sub: [
-          { k: 'lumpSumTax', label: '일시금 세금', fmt: 'won' },
-          { k: 'pensionTax_over10y', label: '연금 세금 (10년 초과)', fmt: 'won' }
+          { k: 'lumpSumTax', label: '한 번에 받을 때 세금', fmt: 'won' },
+          { k: 'planTax', label: '수령 계획대로 받을 때 세금', fmt: 'won' }
         ],
         rows: [
           { k: 'severancePay', label: '퇴직금 총액' },
-          { k: 'pensionTax_within10y', label: '연금 세금 (10년 이하)' },
-          { k: 'saving_within10y', label: '10년 이하 절감액' },
-          { k: 'saving_over10y', label: '10년 초과 절감액', sum: true }
+          { k: 'transferAmount', label: '연금계좌에 넣는 금액' },
+          { k: 'immediateTax', label: '바로 받는 금액의 세금' },
+          { k: 'taxYears1to10', label: '1~10년 차 세금 합계' },
+          { k: 'taxYears11to20', label: '11~20년 차 세금 합계' },
+          { k: 'taxYears21plus', label: '21년 차 이후 세금 합계' },
+          { k: 'overLimitAmount', label: '한도를 넘겨 꺼내는 금액' },
+          { k: 'firstYearLimit', label: '첫해 연금수령한도' },
+          { k: 'planTax', label: '수령 계획대로 받을 때 세금', sum: true }
         ]
       }
     },
