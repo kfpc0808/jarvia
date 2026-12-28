@@ -9,7 +9,7 @@ const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":
 const fmt = (n) => Number(n || 0).toLocaleString("ko-KR");
 const fd = (s) => { if (!s) return "-"; const t = String(s), ms = /T.*Z$/.test(t) ? Date.parse(t) : NaN; return (ms ? new Date(ms + 9 * 3600e3).toISOString() : t).slice(0, 16).replace("T", " "); };   /* ★ [2026-12-24] 서버 시각(UTC)을 한국 시각으로 */
 const RK = { company: "회사 전체관리자" };
-const ACT = { demo_until: "체험 기간 변경", demo_end: "체험 끝내기", demo_account: "체험 계정 변경", drive_connect: "회사 드라이브 연결", drive_disconnect: "회사 드라이브 연결 끊기", org_create: "단체 생성", org_update: "정보 수정", titles_save: "직함 목록 저장", roster_commit: "명단 확정", admin_create: "계정 발급", admin_reset: "비밀번호 재발급", admin_status: "계정 상태 변경", admin_rename: "발급 이름 수정", leader_set: "리더 자리 지정", stats_run: "이용 집계 실행", pw_change: "비밀번호 변경(회사)", admin_profile: "관리자 정보 등록·휴대폰 인증", consent_company_terms: "운영 규정 동의", consent_privacy_ack: "열람 책임 확인" };
+const ACT = { inq_send: "본사에 보낸 글", inq_reply: "본사 답변", inq_status: "문의 상태 변경", demo_until: "체험 기간 변경", demo_end: "체험 끝내기", demo_account: "체험 계정 변경", drive_connect: "회사 드라이브 연결", drive_disconnect: "회사 드라이브 연결 끊기", org_create: "단체 생성", org_update: "정보 수정", titles_save: "직함 목록 저장", roster_commit: "명단 확정", admin_create: "계정 발급", admin_reset: "비밀번호 재발급", admin_status: "계정 상태 변경", admin_rename: "발급 이름 수정", leader_set: "리더 자리 지정", stats_run: "이용 집계 실행", pw_change: "비밀번호 변경(회사)", admin_profile: "관리자 정보 등록·휴대폰 인증", consent_company_terms: "운영 규정 동의", consent_privacy_ack: "열람 책임 확인" };
 const ACC = { view_member: "구성원 상세", report_member: "활용 리포트", hq_open: "본사 단체 열기", hq_open_leaders: "본사 리더스 열람" };
 /* ★ [2026-12-23] 체험용 단체 — 엑셀용과 영업용(다른 회사에 보여 주는 것) */
 const DEMOS = [
@@ -29,13 +29,79 @@ export async function mountOrg(o) {
   O.root = o.root; O.toast = o.toast || ((m) => alert(m));
   O.call = (data) => o.httpsCallable(o.functions, "orgAdmin", { timeout: 300000 })(data);
   O.drive = (data) => o.httpsCallable(o.functions, "orgDrive", { timeout: 60000 })(data);   /* ★ [2026-12-23] 회사 드라이브 상태 */
+  O.inq = (data) => o.httpsCallable(o.functions, "orgInquiry", { timeout: 120000 })(data);   /* ★ [2026-12-28] 단체 문의함 */
   if (!O.ready) { O.ready = true; injectCss(); }
   O.view = "list"; await renderList();
 }
 
+/* ═════ ★ [2026-12-28] 단체 문의함 — 단체 전체관리자가 보낸 오류·개선 제안·사용 문의 (서버 org/inq.js · orgInquiry) ═════ */
+const Q = { list: [], f: "", id: "", files: [], up: 0 };
+const QS = { new: ["접수", "red"], doing: ["확인 중", "org"], done: ["완료", "grn"] };
+const qKb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + "MB" : Math.max(1, Math.round(n / 1024)) + "KB");
+async function inq(action, d) { const r = (await O.inq(Object.assign({ action }, d || {}))).data || {}; if (!r.success) throw new Error(r.error || "처리하지 못했습니다."); return r; }
+async function qCount() { try { const n = (await inq("hq_count")).n, b = $o("og-iqn"); if (b) { b.textContent = n; b.hidden = !n; } if (window.badgeSet) window.badgeSet("p-org", n); } catch (e) { console.warn("[단체 문의함]", e.message); } }
+async function renderInq() {
+  O.view = "inq"; Q.id = "";
+  O.root.innerHTML = `<div id="org-app"><div class="og-h"><button class="og-btn sec" id="og-back">← 단체 목록</button><h2>✉ 단체 문의함</h2></div>
+   <p class="og-lead">단체의 회사 전체관리자가 보낸 오류·개선 제안·사용 문의입니다. 답변은 그 회사 관리자 화면에 바로 보입니다(이름은 「자비아 본사」로 표시). 첨부파일은 완료 90일 뒤 자동으로 지워집니다.</p>
+   <div class="og-row" id="iq-fs" style="margin-bottom:10px"></div><div id="iq-l" class="og-empty">불러오는 중…</div></div>`;
+  $o("og-back").onclick = () => { O.view = "list"; renderList(); };
+  try { Q.list = (await inq("hq_list")).list; } catch (e) { const l = $o("iq-l"); if (l) l.textContent = "불러오지 못했습니다: " + e.message; return; }
+  qPaint(); qCount();
+}
+function qPaint() {
+  const l = $o("iq-l"); if (!l) return; const cnt = (k) => Q.list.filter((x) => !k || x.status === k).length;
+  $o("iq-fs").innerHTML = [["", "전체"], ["new", "접수"], ["doing", "확인 중"], ["done", "완료"]].map(([k, t]) => `<button class="og-btn sm ${Q.f === k ? "" : "sec"}" data-qf="${k}">${t} ${cnt(k)}</button>`).join("");
+  $o("iq-fs").querySelectorAll("[data-qf]").forEach((b) => (b.onclick = () => { Q.f = b.dataset.qf; qPaint(); }));
+  const v = Q.list.filter((x) => !Q.f || x.status === Q.f); l.className = v.length ? "og-box" : "og-empty";
+  l.innerHTML = v.length ? v.map((x) => `<button class="iq-r" data-q="${esc(x.id)}"><span class="og-tag ${QS[x.status][1]}">${QS[x.status][0]}</span><b>${esc(x.title)}${x.unread ? ' <i>● 새 글</i>' : ""}</b><span>${esc(x.orgName)} · ${esc(x.kindKo)}${x.files ? " · 첨부 " + x.files : ""} · ${fd(x.updatedAt)}</span></button>`).join("") : "글이 없습니다.";
+  l.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => qOpen(b.dataset.q)));
+}
+async function qOpen(id, item) {
+  if (!item) { try { item = (await inq("hq_get", { id })).item; } catch (e) { return O.toast(e.message, "error"); } qCount(); }
+  if (Q.id !== id) { Q.id = id; Q.files = []; }
+  O.root.innerHTML = `<div id="org-app"><div class="og-h"><button class="og-btn sec" id="og-back">← 문의함</button><h2>${esc(item.title)}</h2></div>
+   <div class="og-meta" style="margin:0 0 10px"><span class="og-tag ${QS[item.status][1]}">${QS[item.status][0]}</span> ${esc(item.orgName)} · ${esc(item.kindKo)} · ${esc(item.byName)} · ${fd(item.at)}</div>
+   ${item.msgs.map((m) => `<div class="og-box iq-m ${m.from === "hq" ? "hq" : ""}"><div class="og-meta" style="margin:0 0 4px"><b>${m.from === "hq" ? "자비아 본사 · " : ""}${esc(m.name)}</b> · ${fd(m.at)}</div><div class="iq-t">${esc(m.text)}</div>
+     ${m.files.length ? `<div class="og-chips" style="margin-top:8px">${m.files.map((f) => (f.gone ? `<span class="og-chip">📎 ${esc(f.name)} (보관 기간 지남)</span>` : `<button class="og-chip" style="cursor:pointer" data-fg="${esc(f.id)}">📎 ${esc(f.name)} · ${qKb(f.size)}</button>`)).join("")}</div>` : ""}</div>`).join("")}
+   <div class="og-box" id="iq-d"><b>답변</b><textarea id="iq-x" rows="5" maxlength="3000" style="margin-top:8px" placeholder="회사 관리자 화면에 그대로 보입니다."></textarea>
+    <div class="og-row" style="margin-top:8px"><button class="og-btn sec sm" id="iq-pick">📎 파일 고르기</button><span class="og-meta" style="margin:0">사진·PDF·엑셀 5개, 하나에 10MB · 화면 캡처는 Ctrl+V</span></div><input type="file" id="iq-f" multiple accept="image/*,.pdf,.xlsx,.xls" hidden><div class="og-chips" id="iq-fl" style="margin-top:8px"></div>
+    <div class="og-act">${item.status === "done" ? "" : `<button class="og-btn sec" data-qs="${item.status === "new" ? "doing" : "done"}">${item.status === "new" ? "확인 중으로" : "답변 없이 완료"}</button>`}<button class="og-btn sec" data-qr="doing">답변하고 확인 중</button><button class="og-btn" data-qr="done">답변하고 완료</button></div></div></div>`;
+  $o("og-back").onclick = renderInq; qFiles();
+  $o("iq-pick").onclick = () => $o("iq-f").click(); $o("iq-f").onchange = (e) => { qAdd(e.target.files); e.target.value = ""; };
+  $o("iq-d").onpaste = (e) => { const f = [...((e.clipboardData && e.clipboardData.files) || [])]; if (f.length) { e.preventDefault(); qAdd(f); } };
+  $o("iq-d").ondragover = (e) => e.preventDefault(); $o("iq-d").ondrop = (e) => { e.preventDefault(); qAdd(e.dataTransfer.files); };
+  O.root.querySelectorAll("[data-fg]").forEach((b) => (b.onclick = () => qGet(b)));
+  O.root.querySelectorAll("[data-qs]").forEach((b) => (b.onclick = async () => { busy(b, true); try { const r = await inq("hq_status", { id, status: b.dataset.qs }); O.toast("바꿨습니다.", "success"); qOpen(id, r.item); qCount(); } catch (e) { O.toast(e.message, "error"); busy(b, false); } }));
+  O.root.querySelectorAll("[data-qr]").forEach((b) => (b.onclick = async () => {
+    const text = $o("iq-x").value.trim(); if (Q.up) return O.toast("첨부를 올리는 중입니다.", "error"); if (!text && !Q.files.length) return O.toast("답변을 넣어 주세요.", "error");
+    busy(b, true); try { const r = await inq("hq_reply", { id, text, status: b.dataset.qr, files: Q.files.map((f) => f.id) }); Q.files = []; O.toast("답변을 보냈습니다.", "success"); qOpen(id, r.item); qCount(); } catch (e) { O.toast(e.message, "error"); busy(b, false); }
+  }));
+}
+function qFiles() { const el = $o("iq-fl"); if (!el) return; el.innerHTML = Q.files.map((f, i) => `<span class="og-chip">📎 ${esc(f.name)} <small>${qKb(f.size)}</small> <button data-fx="${i}" aria-label="첨부 빼기" style="border:0;background:none;color:#B42318;cursor:pointer">✕</button></span>`).join("") + (Q.up ? '<span class="og-chip">올리는 중…</span>' : ""); el.querySelectorAll("[data-fx]").forEach((b) => (b.onclick = () => { Q.files.splice(+b.dataset.fx, 1); qFiles(); })); }
+async function qAdd(fs) {
+  const id = Q.id;
+  for (const f of [...fs]) {
+    if (Q.files.length + Q.up >= 5) { O.toast("첨부는 한 번에 5개까지입니다.", "error"); break; }
+    if (f.size > 10 * 1048576) { O.toast("파일은 하나에 10MB까지 올릴 수 있습니다.", "error"); continue; }
+    Q.up++; qFiles();
+    try { const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = no; r.readAsDataURL(f); }); const r = await inq("file_put", { id, name: f.name, b64 }); if (Q.id === id) Q.files.push(r.file); }
+    catch (e) { O.toast(e.message || "올리지 못했습니다.", "error"); } finally { Q.up--; qFiles(); }
+  }
+}
+async function qGet(b) {
+  if (b.dataset.on) return; b.dataset.on = "1"; const t = b.textContent; b.textContent = "여는 중…";
+  try {
+    const r = await inq("file_get", { fileId: b.dataset.fg }), bin = atob(r.b64), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+    const u = URL.createObjectURL(new Blob([a], { type: r.type }));
+    if (/^image\//.test(r.type)) { const im = document.createElement("img"); im.src = u; im.alt = r.name; im.className = "iq-i"; b.closest(".iq-m").appendChild(im); }
+    else { delete b.dataset.on; const x = document.createElement("a"); x.href = u; x.download = r.name; document.body.appendChild(x); x.click(); x.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+  } catch (e) { delete b.dataset.on; O.toast(e.message, "error"); } finally { b.textContent = t; }
+}
+
 /* ═════ 목록 ═════ */
 async function renderList() {
-  O.root.innerHTML = `<div id="org-app"><div class="og-h"><h2>🏢 단체가입회사</h2><button class="og-btn" id="og-new">+ 새 단체 등록</button></div>
+  O.root.innerHTML = `<div id="org-app"><div class="og-h"><h2>🏢 단체가입회사</h2><button class="og-btn sec" id="og-iq">✉ 단체 문의함 <span class="og-tag red" id="og-iqn" hidden></span></button><button class="og-btn" id="og-new">+ 새 단체 등록</button></div>
   <p class="og-lead">회사 단위로 자비아를 쓰는 단체(B2B)를 등록하고 조직표·명단·단체 관리자 계정을 관리합니다. 명단은 <b>사번·소속·직급·직책만</b> 저장합니다. 이름은 가입 때 본인 확인용 지문으로만 바꿔 두고 이름 자체는 저장하지 않습니다.</p>
   <div id="og-list" class="og-empty">불러오는 중…</div>
   <div class="og-box" style="margin-top:16px" id="og-dc"><b>업체에 체험판 보내기 · 한국생명</b> <span class="og-meta">업체마다 따로 만들어 서로의 내용이 보이지 않습니다 · 기간이 지나면 저절로 닫힙니다</span>
@@ -48,6 +114,7 @@ async function renderList() {
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="og-btn" data-db="${d.id}">체험 자료 만들기 · 다시 만들기</button><button class="og-btn sec" data-dw="${d.id}">체험 자료 전부 지우기</button></div>
     <div id="og-dr-${d.id}" class="og-meta" style="margin-top:10px;line-height:1.8"></div></div>`).join("")}</div>`;
   $o("og-new").onclick = () => openNew();
+  $o("og-iq").onclick = renderInq; qCount();   /* ★ [2026-12-28] */
   O.root.querySelectorAll("[data-db]").forEach((x) => (x.onclick = async (e) => {
     const id = x.dataset.db, D = DEMOS.find((d) => d.id === id), out = $o("og-dr-" + id);
     if (!confirm(`${D.name}를 새로 만듭니다. 이미 있으면 가상 자료를 오늘 기준으로 다시 만들며, 체험 계정 비밀번호는 그대로 유지됩니다. 진행할까요?`)) return;
@@ -718,6 +785,8 @@ function injectCss() {
 #org-app .og-cm b{color:#1F2A37;margin-left:3px}#org-app .og-cm b.og-low{color:#B54708}#org-app .og-cm b.og-neg{color:#B42318}
 #org-app .og-cd{font-size:12px;color:#8592A3;margin-top:8px}
 #org-app .og-tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid #E3E8EF;margin:10px 0 14px}
+#org-app .iq-r{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;border:0;border-bottom:1px solid #EEF1F5;background:none;padding:12px 2px;font:inherit;font-size:13.5px;text-align:left;cursor:pointer}#org-app .iq-r:hover{background:#F6F8FB}#org-app .iq-r b{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}#org-app .iq-r i{font-style:normal;color:#B42318;font-size:12px}#org-app .iq-r span:last-child{font-size:12.5px;color:#5B6878}
+#org-app .iq-m.hq{background:#F4F8FF;border-color:#C7D7FE}#org-app .iq-t{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.7}#org-app .iq-i{display:block;max-width:100%;border:1px solid #E3E8EF;border-radius:8px;margin-top:10px}
 #org-app .og-tabs button{border:0;background:none;padding:9px 12px;font-size:13.5px;font-weight:600;color:#5B6878;cursor:pointer;border-bottom:2px solid transparent;font-family:inherit}
 #org-app .og-tabs button.on{color:#1E3A8A;border-bottom-color:#1E3A8A}
 #org-app .og-box{background:#fff;border:1px solid #E3E8EF;border-radius:10px;padding:16px;margin-bottom:12px;min-width:0}

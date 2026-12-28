@@ -6937,8 +6937,8 @@ window.fccBridge={
     try{
       if(!isOwnerView||!fcUid)return null;
       const snap=await getDocs(query(collection(db,'fc_clients'),where('fcAuthUid','==',fcUid)));
-      const idx={},_bi={};
-      snap.forEach(d=>{const x=d.data();if(!x.name)return;const k=window.fcbK(x.name,x.birthDate,x.birthMmdd);if(!idx[k])idx[k]={id:d.id,contracts:[],status:x.status||'',rels:x.rels||[],needs:x.needs||[],nextContact:x.nextContact||'',keyman:!!x.keyman};/* ★ [2026-09-10] 서버 속성 · [2026-09-19] keyman 추가 */(x.contracts||[]).forEach(ct=>idx[k].contracts.push({product:ct.productName||'',expiry:ct.maturityDate||'',ptype:FCB_CODE2PT[ct.insType]||ct.insType||''}));_bi[d.id]=idx[k];});
+      const idx={},_bi={},_since=fcOrgSince();   /* ★ [2026-12-28] 회사 이용 시작 전 고객은 이름으로 찾지 않음 */
+      snap.forEach(d=>{const x=d.data();if(!x.name)return;if(_since>0&&fcDocMs(d,x)<_since)return;const k=window.fcbK(x.name,x.birthDate,x.birthMmdd);if(!idx[k])idx[k]={id:d.id,contracts:[],status:x.status||'',rels:x.rels||[],needs:x.needs||[],nextContact:x.nextContact||'',keyman:!!x.keyman};/* ★ [2026-09-10] 서버 속성 · [2026-09-19] keyman 추가 */(x.contracts||[]).forEach(ct=>idx[k].contracts.push({product:ct.productName||'',expiry:ct.maturityDate||'',ptype:FCB_CODE2PT[ct.insType]||ct.insType||''}));_bi[d.id]=idx[k];});
       Object.defineProperty(idx,'__byId',{value:_bi,enumerable:false});   /* ★ [2026-10-30] fccId 열쇠 — 연도 없는 서버 문서도 찾도록 */
       return idx;
     }catch(_e){return null;}
@@ -6950,7 +6950,7 @@ window.fccBridge={
       const _since=fcOrgSince();   /* ★ [2026-12-26] */
       const snap=await getDocs(query(collection(db,'fc_clients'),where('fcAuthUid','==',fcUid)));
       const list=[],idx={},_bi={};
-      snap.forEach(d=>{const x=d.data();const cts=(x.contracts||[]).map(ct=>({product:ct.productName||'',expiry:ct.maturityDate||'',ptype:FCB_CODE2PT[ct.insType]||ct.insType||'',yearly:!!ct.yearly,insurer:ct.insurer||'',premium:ct.premium||''}));list.push({id:d.id,name:x.name||'',birthDate:x.birthDate||'',birthMmdd:window.fcbMd(x.birthDate,x.birthMmdd),mgTitle:x.mgTitle||'',kakaoName:x.kakaoName||'',keyman:!!x.keyman,mjMem:x.mjMem===true,old:_since>0&&fcDocMs(d,x)<_since,contracts:cts});   /* ★ [2026-12-07] mjMem: MyJai 기억 있음 — 자동 중복 정리 제외 */if(!x.name)return;const k=window.fcbK(x.name,x.birthDate,x.birthMmdd);if(!idx[k]){idx[k]={id:d.id,mgTitle:x.mgTitle||'',keyman:!!x.keyman,contracts:[]};}cts.forEach(c2=>idx[k].contracts.push(c2));_bi[d.id]=idx[k];});
+      snap.forEach(d=>{const x=d.data();const cts=(x.contracts||[]).map(ct=>({product:ct.productName||'',expiry:ct.maturityDate||'',ptype:FCB_CODE2PT[ct.insType]||ct.insType||'',yearly:!!ct.yearly,insurer:ct.insurer||'',premium:ct.premium||''}));list.push({id:d.id,name:x.name||'',birthDate:x.birthDate||'',birthMmdd:window.fcbMd(x.birthDate,x.birthMmdd),mgTitle:x.mgTitle||'',kakaoName:x.kakaoName||'',keyman:!!x.keyman,mjMem:x.mjMem===true,old:_since>0&&fcDocMs(d,x)<_since,contracts:cts});   /* ★ [2026-12-07] mjMem: MyJai 기억 있음 — 자동 중복 정리 제외 */if(!x.name)return;if(_since>0&&fcDocMs(d,x)<_since)return;   /* ★ [2026-12-28] 이름 색인에는 회사 고객만 */const k=window.fcbK(x.name,x.birthDate,x.birthMmdd);if(!idx[k]){idx[k]={id:d.id,mgTitle:x.mgTitle||'',keyman:!!x.keyman,contracts:[]};}cts.forEach(c2=>idx[k].contracts.push(c2));_bi[d.id]=idx[k];});
       Object.defineProperty(idx,'__byId',{value:_bi,enumerable:false});   /* ★ [2026-10-30] fccId 열쇠 */   /* ★ [2026-09-19] keyman 반환 — 기기 편입 시 반영 */
       return {list:list,idx:idx};
     }catch(_e){return null;}
@@ -6965,7 +6965,7 @@ window.fccBridge={
       const _since=fcOrgSince(),_old={};   /* ★ [2026-12-26] */
       const nameAny={};
       const byName={};   /* ★ [2026-09-02] 이름 유일성 — 이름만으로 기존 문서를 찾는 색인 */
-      snap.forEach(d=>{const x=d.data();byId[d.id]={contracts:x.contracts||[]};if(_since>0&&fcDocMs(d,x)<_since)_old[d.id]=1;if(x.name)nameAny[x.name]=1;const k=window.fcbK(x.name,x.birthDate,x.birthMmdd);if(!byKey[k])byKey[k]={id:d.id,contracts:x.contracts||[]};const nk=String(x.name||'').replace(/\s+/g,'');if(nk){if(!byName[nk])byName[nk]={id:d.id,contracts:x.contracts||[],n:0};byName[nk].n++;}});
+      snap.forEach(d=>{const x=d.data();if(_since>0&&fcDocMs(d,x)<_since){_old[d.id]=1;return;}   /* ★ [2026-12-28] 회사 이용 시작 전 고객과는 이름이 같아도 잇지 않고 고치지도 않음 — 회사 고객은 새 문서로 */byId[d.id]={contracts:x.contracts||[]};if(x.name)nameAny[x.name]=1;const k=window.fcbK(x.name,x.birthDate,x.birthMmdd);if(!byKey[k])byKey[k]={id:d.id,contracts:x.contracts||[]};const nk=String(x.name||'').replace(/\s+/g,'');if(nk){if(!byName[nk])byName[nk]={id:d.id,contracts:x.contracts||[],n:0};byName[nk].n++;}});
       const outIds=[];
       /* ★ [2026-08-29] writeBatch 200건 묶음 — 기존에는 건당 await updateDoc/setDoc 순차 호출이라
          2,000명이면 왕복 2,000회(수 분)였고, 함수 전체가 try/catch 하나여서 한 건만 실패해도
@@ -7061,7 +7061,9 @@ window.fccBridge={
   },
   /* ★ remove (2026-07-18): 지도(비모듈)에서 fc_clients 삭제 — 양방향 완전 삭제 동기 */
   remove:async function(id){
-    try{if(!isOwnerView||!fcUid||!id)return false;await deleteDoc(doc(db,'fc_clients',id));try{localStorage.setItem('fcc_changed_at',String(Date.now()));}catch(_e){}return true;}catch(e){console.warn('fccBridge.remove',e);return false;}   /* ★ [2026-08-31] 삭제도 변경 신호 */
+    try{if(!isOwnerView||!fcUid||!id)return false;
+      const _since=fcOrgSince();if(_since>0){const _d=await getDoc(doc(db,'fc_clients',id));if(_d.exists()&&fcDocMs(_d,_d.data())<_since)return true;}   /* ★ [2026-12-28] 회사 카드를 지워도 회사 이용 시작 전 기록은 남김 */
+      await deleteDoc(doc(db,'fc_clients',id));try{window.__mpcSrvDrop&&window.__mpcSrvDrop([id]);}catch(_e){}try{localStorage.setItem('fcc_changed_at',String(Date.now()));}catch(_e){}return true;}catch(e){console.warn('fccBridge.remove',e);return false;}   /* ★ [2026-08-31] 삭제도 변경 신호 */
   },
   /* ★ removeMany (2026-09-02): 대량 삭제 전용 배치 삭제. upsert와 동일하게 writeBatch 200건 단위.
      기존에는 건당 deleteDoc 순차 호출이라 2,000명 전체삭제 시 왕복 2,000회(수 분)였고,
@@ -7081,7 +7083,7 @@ window.fccBridge={
         try{await bb.commit();out.ok=out.ok.concat(chunk);}
         catch(e){console.warn('fccBridge.removeMany batch',e);out.fail=out.fail.concat(chunk);}
       }
-      if(out.ok.length)try{localStorage.setItem('fcc_changed_at',String(Date.now()));}catch(_e){}
+      if(out.ok.length)try{localStorage.setItem('fcc_changed_at',String(Date.now()));window.__mpcSrvDrop&&window.__mpcSrvDrop(out.ok);}catch(_e){}
       return out;
     }catch(e){console.warn('fccBridge.removeMany',e);return out;}
   }
@@ -13398,8 +13400,8 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return
       try{window.__ownerCustBadgeRefresh&&window.__ownerCustBadgeRefresh();}catch(_e){}
     },1000);
   }
-  function custPut(o,keepTs){try{if(!keepTs)o.updatedAt=Date.now();}catch(_e){}try{if(o&&o.id&&window.mpcHayDrop)window.mpcHayDrop(o.id);}catch(_e){}   /* ★ [2026-08-26] 저장 시 검색 색인 무효화 */return new Promise(function(res,rej){var r=cst("readwrite").put(o);r.onsuccess=function(){res();try{_mpcBadgeSoon();}catch(_e){}};r.onerror=function(){rej(r.error);};});}
-  function custDel(id){try{if(window.mpcHayDrop)window.mpcHayDrop(id);}catch(_e){}   /* ★ [2026-08-26] 삭제 시 색인 제거 */return new Promise(function(res){var r=cst("readwrite").delete(id);r.onsuccess=r.onerror=function(){res();try{_mpcBadgeSoon();}catch(_e){}};});}
+  function custPut(o,keepTs){try{if(!keepTs)o.updatedAt=Date.now();}catch(_e){}try{if(o&&o.id&&window.mpcHayDrop)window.mpcHayDrop(o.id);}catch(_e){}   /* ★ [2026-08-26] 저장 시 검색 색인 무효화 */return new Promise(function(res,rej){var r=cst("readwrite").put(o);r.onsuccess=function(){res();try{_mpcBadgeSoon();mpcDiffSoon();}catch(_e){}};r.onerror=function(){rej(r.error);};});}
+  function custDel(id){try{if(window.mpcHayDrop)window.mpcHayDrop(id);}catch(_e){}   /* ★ [2026-08-26] 삭제 시 색인 제거 */return new Promise(function(res){var r=cst("readwrite").delete(id);r.onsuccess=r.onerror=function(){res();try{_mpcBadgeSoon();mpcDiffSoon();}catch(_e){}};});}
   /* ★ [2026-11-06] 기기 저장소 연결(cdb)이 비어 있으면 다시 연결한 뒤 저장·삭제한다.
      열기 실패(8초 초과·차단)나 연결 해제 뒤에 드라이브 병합이 저장을 시도하면 cst() 의 cdb.transaction 에서
      "Cannot read properties of null" → 드라이브 확인 실패로 보이던 경로 차단. 연결이 있으면 종전과 완전히 같다(동기 동작 유지). */
@@ -13765,6 +13767,7 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return
     idxP.catch(function(){return null;}).then(function(pd){
       var byId={},byKey={};
       if(pd&&pd.list)pd.list.forEach(function(d){
+        if(d.old)return;   /* ★ [2026-12-28] 회사 이용 시작 전 기록은 지우지 않음 */
         byId[d.id]=1;
         var k=window.fcbK(d.name,d.birthDate,d.birthMmdd);   /* ★ [2026-10-30] 월일만 있는 문서는 '이름|mm월일' — 생일 없는 '이름|' 과 섞지 않음 */
         if(!byKey[k])byKey[k]=[];
@@ -15456,10 +15459,10 @@ function mpcRenderList(){var rows=$("mpcListRows"),lctl=$("mpcLctl");if(!rows)re
       /* ⓪ 중복 자동 정리 (2026-07-18): ⑤단계 결함으로 생성된 빈 고아 문서(무생일·무계약·무호칭 + 동명의 생일 문서 존재) 삭제.
          고아에 링크된 지도 카드는 — 데이터 없고 동명·생일 카드가 따로 있으면 카드도 삭제(편입 부산물), 데이터 있으면 링크만 해제해 재연결 유도 */
       (function(){
-        var nwb={};pd.list.forEach(function(d){if(d.birthDate||d.birthMmdd)nwb[d.name]=1;});   /* ★ [2026-10-30] 월일만 있는 문서도 생일 보유 */
+        var nwb={};pd.list.forEach(function(d){if(!d.old&&(d.birthDate||d.birthMmdd))nwb[d.name]=1;});   /* ★ [2026-12-28] 회사 이용 시작 전 고객은 중복 판정에서 뺌 */   /* ★ [2026-10-30] 월일만 있는 문서도 생일 보유 */
         var delDoc={};
         pd.list.forEach(function(d){
-          if(d.birthDate||d.birthMmdd)return;if((d.contracts||[]).length)return;if(d.mgTitle)return;if(d.mjMem)return;   /* ★ [2026-12-07] MyJai 기억이 있는 고객은 자동 정리하지 않는다 */
+          if(d.old||d.birthDate||d.birthMmdd)return;if((d.contracts||[]).length)return;if(d.mgTitle)return;if(d.mjMem)return;   /* ★ [2026-12-07] MyJai 기억이 있는 고객은 자동 정리하지 않는다 */
           if(nwb[d.name])delDoc[d.id]=1;});
         var delIds=Object.keys(delDoc);
         if(!delIds.length)return;
@@ -15494,6 +15497,8 @@ function mpcRenderList(){var rows=$("mpcListRows"),lctl=$("mpcLctl");if(!rows)re
           custDel(E.id);custPut(D);dirty=true;mergedN++;});
         if(mergedN)toast("같은 고객으로 확인된 카드 "+mergedN+"건을 병합했어요");
       })();
+      /* ★ [2026-12-28] 예전 고객 기록에 이어져 있던 회사 카드는 이음을 풀어 ⑤에서 새 문서로 등록 — 예전 생일·계약이 넘어오거나 예전 기록이 바뀌지 않게 */
+      (function(){var od={},n=0;pd.list.forEach(function(d){if(d.old)od[d.id]=1;});customers.forEach(function(c){if(c.fccId&&od[c.fccId]){c.fccId="";custPut(c);n++;}});if(n)dirty=true;})();
       mpcFccIdx=pd.idx;var byId={};pd.list.forEach(function(d){byId[d.id]=d;});
       /* ① 링크 없는 지도 고객 ← 이름+생일 1회 매칭으로 fccId 부여 (기존 데이터 마이그레이션) */
       customers.forEach(function(c){if(!c.fccId&&c.name&&c.birthDate){var k=c.name+"|"+c.birthDate;if(!pd.idx[k]){var _m1=window.fcbMd(c.birthDate);if(_m1)k=c.name+"|mm"+_m1;}if(pd.idx[k]){c.fccId=pd.idx[k].id;firstLink[c.id]=1;custPut(c);dirty=true;}}});
@@ -16355,7 +16360,7 @@ function mpcRenderList(){var rows=$("mpcListRows"),lctl=$("mpcLctl");if(!rows)re
       return f?{id:f.id,mt:f.modifiedTime||""}:{id:null,mt:""};
     })();
   }
-  function mpcGdStampNow(){mpcGdStampSet("");}   /* 저장 직후에는 꼬리표를 비운다 — 다음 열기 때 한 번 내려받아 확실히 맞춘다. (저장 직후 메타를 읽어 기록하면 그 사이 다른 기기가 저장한 판을 내 것으로 오인할 수 있다) */
+  function mpcGdStampNow(){mpcGdStampSet("");try{mpcDiffSoon();}catch(_e){}}   /* 저장 직후에는 꼬리표를 비운다 — 다음 열기 때 한 번 내려받아 확실히 맞춘다. (저장 직후 메타를 읽어 기록하면 그 사이 다른 기기가 저장한 판을 내 것으로 오인할 수 있다) */
   function mpcGdOn(){try{return !!(window.ccStorage&&window.ccStorage.connected&&window.ccStorage.connected());}catch(_e){return false;}}   /* 통합 (2026-07-15) */
   function mpcGdFind(cb){var q=encodeURIComponent("name='"+GD_CUST_FILE+"' and trashed=false");gdApi("GET","https://www.googleapis.com/drive/v3/files?q="+q+"&spaces=drive&fields=files(id,name,modifiedTime)").then(function(r){return r.json();}).then(function(d){var f=(d.files&&d.files[0])||null;gdCustFileId=f?f.id:null;cb(f);}).catch(function(){cb(null);});}
   function mpcGdUpload(jsonStr,cb){if(gdCustFileId){gdApi("PATCH","https://www.googleapis.com/upload/drive/v3/files/"+gdCustFileId+"?uploadType=media",{"Content-Type":"application/json"},jsonStr).then(function(r){return r.json();}).then(function(d){cb&&cb(d&&d.id);}).catch(function(){cb&&cb(null);});}else{var b="mcb"+Date.now();var meta={name:GD_CUST_FILE,mimeType:"application/json"};var body="--"+b+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(meta)+"\r\n--"+b+"\r\nContent-Type: application/json\r\n\r\n"+jsonStr+"\r\n--"+b+"--";gdApi("POST","https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",{"Content-Type":"multipart/related; boundary="+b},body).then(function(r){return r.json();}).then(function(d){gdCustFileId=d&&d.id;cb&&cb(gdCustFileId);}).catch(function(){cb&&cb(null);});}}
@@ -16466,23 +16471,35 @@ function mpcRenderList(){var rows=$("mpcListRows"),lctl=$("mpcLctl");if(!rows)re
      숫자가 아니라 이름을 낸다. 컨설턴트가 "3985명"을 보고 당황하는 대신 "서버에 없는 고객: 홍길동" 을 보고 조치한다.
      serverList: pullDocs() 결과. customers: 드라이브 병합 후 기기 상태(=드라이브+미백업분). */
   var mpcDiff=null;
-  function mpcDiffCompute(serverList){
+  /* ★ [2026-12-28] 등록·삭제 직후에도 숫자를 다시 계산 — 서버를 다시 읽지 않고 마지막 대조 명단 + 그 뒤 등록(fccId)·삭제로 맞춘다. 드라이브 저장이 끝나기 전에는 표시하지 않음 */
+  var mpcSrvList=null,mpcDiffKey="",_mpcDiffT=null;
+  function mpcDiffKeyNow(){var n=0;(customers||[]).forEach(function(c){if(c.fccId)n++;});return (customers||[]).length+":"+n+":"+(mpcSrvList||[]).length;}
+  function mpcDiffSoon(){if(!mpcSrvList)return;clearTimeout(_mpcDiffT);_mpcDiffT=setTimeout(function(){try{if(mpcSyncBusy||mpTblBusy||mpcDiffKeyNow()===mpcDiffKey)return;mpcUpdateCount();}catch(_e){}},700);}
+  window.__mpcSrvDrop=function(ids){if(!mpcSrvList)return;var x={};(ids||[]).forEach(function(i){x[i]=1;});mpcSrvList=mpcSrvList.filter(function(d){return !x[d.id];});};
+  function mpcDiffCompute(serverList,noDraw){
+    mpcSrvList=serverList||[];
     try{
       var dn={},sn={};
       customers.forEach(function(c){var k=mpcNameNorm(c.name);if(k)dn[k]=c.name;});
       var _lk={};customers.forEach(function(c){if(c.fccId)_lk[c.fccId]=1;});
       (serverList||[]).forEach(function(d){if(d.old&&!_lk[d.id])return;   /* ★ [2026-12-26] 회사 이용 시작 전 고객은 대조에서 뺌 */
         var k=mpcNameNorm(d.name);if(k)sn[k]=d.name;});
-      var linked={};customers.forEach(function(c){if(c.fccId){var k=mpcNameNorm(c.name);if(k)linked[k]=1;}});   /* pd.list 는 ⑤등록 전 스냅샷 — fccId 가 있으면 서버에 있는 것 */
+      var linked={};customers.forEach(function(c){if(c.fccId){var k=mpcNameNorm(c.name);if(k){linked[k]=1;sn[k]=c.name;}}});   /* pd.list 는 ⑤등록 전 스냅샷 — fccId 가 있으면 서버에 있는 것 */
       var onlyD=Object.keys(dn).filter(function(k){return !sn[k]&&!linked[k];}).map(function(k){return dn[k];});
       var onlyS=Object.keys(sn).filter(function(k){return !dn[k];}).map(function(k){return sn[k];});
       mpcDiff={drive:Object.keys(dn).length,server:Object.keys(sn).length,onlyDrive:onlyD,onlyServer:onlyS,at:Date.now()};
       window.__mpcDiff=mpcDiff;
     }catch(_e){mpcDiff=null;}
-    mpcDiffRender();
+    mpcDiffKey=mpcDiffKeyNow();
+    if(!noDraw)mpcDiffRender();
   }
   function mpcDiffHtml(){
     if(!mpcDiff)return "";
+    if(mpcSrvList&&mpcDiffKeyNow()!==mpcDiffKey){
+      var _dy=false;try{_dy=localStorage.getItem("mpc_dirty")==="1";}catch(_e){}
+      if(_dy||mpcSyncBusy||mpTblBusy)return "";
+      mpcDiffCompute(mpcSrvList,true);if(!mpcDiff)return "";
+    }
     var ok=!mpcDiff.onlyDrive.length&&!mpcDiff.onlyServer.length;
     if(ok)return ' <span style="color:#0F6E56;font-size:11px;font-weight:600">· 드라이브 '+mpcDiff.drive+' = 서버 '+mpcDiff.server+' ✓</span>';
     return ' <span onclick="mpcDiffShow()" style="color:#A32D2D;font-size:11px;font-weight:700;cursor:pointer;text-decoration:underline">· 드라이브 '+mpcDiff.drive+' / 서버 '+mpcDiff.server+' — '+(mpcDiff.onlyDrive.length+mpcDiff.onlyServer.length)+'명 불일치 (보기)</span>';
