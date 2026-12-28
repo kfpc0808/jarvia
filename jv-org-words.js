@@ -38,7 +38,8 @@
   window.jvOrgWords = words;
   function isOrg() { try { return !!(window.jvOrgMember && window.jvOrgMember()); } catch (e) { return false; } }
   /* 본인 개인 자료 화면(자산관리·캘린더·비밀번호 금고·문서함·나의 장소)은 정말로 본인 구글에 암호화 저장되므로 문구를 바꾸지 않는다 */
-  var MINE = "#ccVaultZone,#ccVaultModal,#ccaView,#cclView,#cpwView,#cdcView,[id^=cca],[id^=ccl],[id^=cpw],[id^=cdc],#mpIntro,#mpHelpSheet,#mpBackupTxt,#ccSetVault";
+  var MINE = "#ccVaultZone,#ccVaultModal,#ccaView,#cclView,#cpwView,#cdcView,[id^=cca],[id^=ccl],[id^=cpw],[id^=cdc],#mpIntro,#mpHelpSheet,#mpBackupTxt,#ccSetVault"
+    + ",.oe-cs,.oe-ctext,#jv-left,#terms-body";   /* ★ [2026-12-28] 동의 창·회사 안내 창·약관 원문은 적힌 그대로 — 「내 구글 드라이브에 그대로」가 「회사 구글」로, 약관 제29조의3 ①까지 바뀌어 보이던 것 */
   function mine(p) { try { return !!(p && p.closest && p.closest(MINE)); } catch (e) { return false; } }
   function skip(p) { return !p || /^(SCRIPT|STYLE|TEXTAREA|OPTION)$/.test(p.nodeName) || p.isContentEditable || mine(p); }
   function one(n) { if (skip(n.parentNode)) return; var v = n.nodeValue, w = words(v); if (w !== v) n.nodeValue = w; }
