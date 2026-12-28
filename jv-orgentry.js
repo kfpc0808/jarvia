@@ -462,7 +462,7 @@ async function hubOpen() {
       <button type="button" id="oe-hb-us" class="oe-hb-us"><span class="oe-hb-ld-i">📈</span><span class="oe-hb-ld-t"><b>내 이용현황</b><small>회사·리더가 보는 내 이용 정보를 그대로 확인</small></span><span class="oe-hb-ld-a">›</span></button>
       <div class="oe-hb-tabs"><button type="button" data-ht="notice">공지</button><button type="button" data-ht="talk">질문·메시지</button><button type="button" data-ht="me">내 소속</button></div><div id="oe-hb-b" class="oe-hb-b"></div></div>`;
     document.body.appendChild(w);
-    $("oe-hb-x").onclick = () => w.remove(); w.addEventListener("click", (e) => { if (e.target === w) w.remove(); });
+    $("oe-hb-x").onclick = () => w.remove(); let dn = null; w.addEventListener("mousedown", (e) => { dn = e.target; }, true); w.addEventListener("click", (e) => { if (e.target === w && dn === w) w.remove(); });   /* ★ [2026-12-28] 창 안에서 끌어 바깥에서 놓아도 닫히지 않게 */
     $("oe-hb-us").onclick = () => usOpen();
     w.querySelectorAll("[data-ht]").forEach((b) => (b.onclick = () => { H.tab = b.dataset.ht; H.th = null; hubDraw(); }));
   }

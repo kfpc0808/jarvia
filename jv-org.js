@@ -429,7 +429,7 @@ function resetDlg(uid, go) {
   const q = (id) => w.querySelector("#" + id); const close = () => w.remove();
   const kind = () => (w.querySelector("input[name=rs-k]:checked") || {}).value;
   w.querySelectorAll("input[name=rs-k]").forEach((r) => (r.onchange = () => { const nw = kind() === "new"; q("rs-nmw").style.display = nw ? "" : "none"; q("rs-go").textContent = nw ? "담당자 변경·재발급" : "재발급"; if (nw) q("rs-nm").focus(); }));
-  q("rs-x").onclick = close; w.onclick = (e) => { if (e.target === w) close(); };
+  q("rs-x").onclick = close; let dn = null; w.onmousedown = (e) => { dn = e.target; }; w.onclick = (e) => { if (e.target === w && dn === w) close(); };   /* ★ [2026-12-28] 끌어서 바깥에 놓아도 닫히지 않게 */
   q("rs-go").onclick = async () => {
     const nw = kind() === "new"; const nm = q("rs-nm").value.trim();
     if (nw && nm.length < 2) { O.toast("새 담당자 이름을 넣어 주세요.", "error"); q("rs-nm").focus(); return; }
@@ -547,7 +547,7 @@ function leaderDlg(x, done) {
   w.querySelectorAll("button[data-tt]").forEach((c) => (c.onclick = () => { L[cur].title = c.dataset.tt; draw(); }));
   w.querySelector("[data-add]").onclick = () => { if (L.length >= 10) { O.toast("최대 10자리까지입니다.", "error"); return; } L.push({ unitId: "", title: "" }); cur = L.length - 1; draw(); };
   w.querySelectorAll("button[data-rb]").forEach((c) => (c.onclick = (e) => { e.preventDefault(); f("rb").value = c.dataset.rb; })); w.querySelectorAll("button[data-rh]").forEach((c) => (c.onclick = (e) => { e.preventDefault(); f("rh").value = c.dataset.rh; }));
-  w.querySelector("[data-x]").onclick = close; w.onclick = (e) => { if (e.target === w) close(); };
+  w.querySelector("[data-x]").onclick = close; let dn = null; w.onmousedown = (e) => { dn = e.target; }; w.onclick = (e) => { if (e.target === w && dn === w) close(); };   /* ★ [2026-12-28] 끌어서 바깥에 놓아도 닫히지 않게 */
   const send = async (list, btn, msg) => {
     const q = { reqBy: f("rb").value.trim(), reqAt: f("ra").value, reqHow: f("rh").value.trim() };
     if (!q.reqBy || !q.reqHow || !q.reqAt) { O.toast("요청한 사람·요청 방법·요청일을 넣어 주세요.", "error"); (q.reqBy ? (q.reqHow ? f("ra") : f("rh")) : f("rb")).focus(); return; }
