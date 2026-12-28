@@ -23520,7 +23520,25 @@ let crSchedReports = {};   // ★ [2026-07-21] 일정 표 ↔ 실제 생성 문�
 let crSchedPublished = {}; // ★ [2026-07-28] 일정 표 ↔ 게시 완료 문서(case_reports) 조인 맵 — 산출물 버튼용
 let crSchedJoinFailed = false;   // ★ [2026-08-04] 생성 현황 조인 실패 여부 — 실패 시 행을 '대기'로 오표시하지 않기 위함
 try { crSchedRunning = JSON.parse(localStorage.getItem('crSchedRunning') || '{}'); } catch (e) { crSchedRunning = {}; }
-function crSaveSchedRunning() { try { localStorage.setItem('crSchedRunning', JSON.stringify(crSchedRunning)); } catch (e) {} }
+/* ★ [2026-12-28] 추적 시작 시각 — 서버에 보고서가 없는 채로 3분 넘게 남은 추적은 지운다(삭제·실패 후 8초 새로고침이 계속되던 문제) */
+let crSchedRunningAt = {};
+try { crSchedRunningAt = JSON.parse(localStorage.getItem('crSchedRunningAt') || '{}'); } catch (e) { crSchedRunningAt = {}; }
+function crSaveSchedRunning() {
+  Object.keys(crSchedRunningAt).forEach(k => { if (!crSchedRunning[k]) delete crSchedRunningAt[k]; });
+  try { localStorage.setItem('crSchedRunning', JSON.stringify(crSchedRunning)); localStorage.setItem('crSchedRunningAt', JSON.stringify(crSchedRunningAt)); } catch (e) {}
+}
+function crDropStaleRunning() {
+  if (crSchedJoinFailed) return;   // 조인 실패 시에는 판단하지 않는다
+  const now = Date.now(); let ch = false;
+  const upIds = new Set(Object.values(crSchedReports).map(u => u && u._id).filter(Boolean));
+  Object.keys(crSchedRunning).forEach(sid => {
+    const rid = crSchedRunning[sid];
+    const has = crSchedReports['sid:' + sid] || upIds.has(rid) || crSchedPublished[rid] || crSchedPublished['sid:' + sid];
+    const at = Number(crSchedRunningAt[sid] || 0);
+    if (!has && (!at || now - at > 180000)) { delete crSchedRunning[sid]; ch = true; console.warn('[CR] 서버에 없는 진행 추적 정리:', sid, rid); }
+  });
+  if (ch) crSaveSchedRunning();
+}
 let crCurrentClientType = null;
 let crCurrentReportId = null;
 let crProgressUnsub = null;  // Firestore listener
@@ -23881,6 +23899,7 @@ async function loadCrSchedule() {
         if (dk && !crSchedPublished[dk]) crSchedPublished[dk] = p;         // ③ 날짜+토픽
       });
     } catch (pe) { console.warn('[CR] 게시분 조인 실패(관리 버튼으로 대체):', pe.message); }
+    crDropStaleRunning();   // ★ [2026-12-28]
 
     // 월별 필터 옵션 채우기
     const months = [...new Set(crScheduleData.map(d => (d.date || '').slice(0,7)))].sort();
@@ -24069,6 +24088,9 @@ async function crDeleteCompletely(opts) {
     const d = data.deleted || {};
     const docCnt = Object.values(d.docs || {}).reduce((a, b) => a + b, 0);
     toast(`\uC644\uC804 \uC0AD\uC81C \uC644\uB8CC (\uBB38\uC11C ${docCnt}\uAC74, \uD30C\uC77C ${d.storageFiles || 0}\uAC74)`, 'success');
+    /* ★ [2026-12-28] 삭제한 일정·보고서의 진행 추적도 지운다 */
+    Object.keys(crSchedRunning).forEach(k => { if ((o.scheduleId && k === o.scheduleId) || (o.reportId && crSchedRunning[k] === o.reportId)) delete crSchedRunning[k]; });
+    crSaveSchedRunning();
     setTimeout(() => { loadCrTopicPool(); loadCrSchedule(); }, 1000);
   } catch (err) {
     toast('\uC0AD\uC81C \uC2E4\uD328: ' + err.message, 'error');
@@ -24914,6 +24936,7 @@ async function startCaseReportGeneration() {
     // [v6.4] 일정 행 발 생성이면 해당 행을 '진행중'으로 추적 (새로고침에도 유지)
     if (crCurrentScheduleId) {
       crSchedRunning[crCurrentScheduleId] = data.reportId;
+      crSchedRunningAt[crCurrentScheduleId] = Date.now();   // ★ [2026-12-28]
       crSaveSchedRunning();
       if (typeof crRenderSchedule === 'function') crRenderSchedule();
     }
