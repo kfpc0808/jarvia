@@ -712,6 +712,26 @@ function chatDraw() {
 }
 
 /* ═════ 일반 입구(jarvia.co.kr) — 단체 구성원이 들어오면 전용 입구로 (A-3) ═════ */
+/* ★ [2026-12-29] 일반 주소로 로그인한 단체 구성원 — 전용 주소를 알려 주고 「확인」을 누르면 로그인된 채로 옮겨 감(전용 화면이 소속을 다시 확인).
+   · 주소 뒤에 붙은 값(알림톡 버튼의 ?page=… 등)은 그대로 가져감 · 다른 팝업보다 위에 뜸 */
+function moveNotice(svc, go) {
+  if ($("jv-move")) return;
+  const addr = location.host + go;
+  const w = document.createElement("div"); w.id = "jv-move"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); w.setAttribute("aria-labelledby", "jv-move-t");
+  w.innerHTML = `<style>#jv-move{position:fixed;inset:0;z-index:2147483400;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px;font-family:inherit}
+#jv-move,#jv-move *{box-sizing:border-box}#jv-move .b{background:#fff;border-radius:18px;width:100%;max-width:420px;max-height:70vh;max-height:70dvh;overflow-y:auto;padding:24px 20px 20px;color:#1F2937;font-size:16px;line-height:1.65;word-break:keep-all;overflow-wrap:anywhere;text-align:left}
+#jv-move h3{margin:0 0 10px;font-size:20px;line-height:1.4;font-weight:800;color:#15294A}#jv-move p{margin:0 0 12px}
+#jv-move .a{display:flex;align-items:center;gap:8px;background:#F1F5FB;border:1px solid #C9D6F2;border-radius:12px;padding:8px 8px 8px 14px;margin:0 0 12px}#jv-move .a b{flex:1;min-width:0;font-size:17px;color:#15294A;user-select:all}
+#jv-move .a button{flex:none;min-height:44px;padding:0 14px;border:1px solid #9FB3D9;border-radius:9px;background:#fff;color:#15294A;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer}
+#jv-move .s{font-size:14px;color:#5B6878;margin:0}#jv-move .go{display:block;width:100%;min-height:50px;margin-top:18px;border:0;border-radius:12px;background:#15294A;color:#fff;font-size:16px;font-weight:800;font-family:inherit;cursor:pointer}#jv-move .go:disabled{opacity:.6}</style>
+<div class="b"><h3 id="jv-move-t"></h3><p>앞으로는 아래 주소에서 로그인해 주세요.</p><div class="a"><b></b><button type="button" class="c">주소 복사</button></div><p class="s">즐겨찾기에 넣어 두시면 편합니다. 확인을 누르면 다시 로그인하지 않고 바로 이동합니다.</p><button type="button" class="go">확인</button></div>`;
+  w.querySelector("h3").textContent = svc + " 전용 화면으로 이동합니다";
+  w.querySelector(".a b").textContent = addr;
+  const c = w.querySelector(".c"), g = w.querySelector(".go");
+  c.onclick = async () => { try { await navigator.clipboard.writeText("https://" + addr); c.textContent = "복사됨"; } catch (_) { c.textContent = "길게 눌러 복사"; } };
+  g.onclick = () => { g.disabled = true; g.textContent = "이동하는 중…"; location.href = go + location.search + location.hash; };
+  document.body.appendChild(w); g.focus();
+}
 async function generalWatch() {
   let A;
   if (window.__jvOrgAuthStub) A = window.__jvOrgAuthStub;   // 화면 시험용
@@ -729,10 +749,10 @@ async function generalWatch() {
     let r = null; try { r = await call("orgMember", { action: "entry" }); } catch (_) { r = null; }
     if (!r || !r.success || !r.member) return;
     let svc = ""; try { const b = await call("orgBrand", { org: r.orgId }); if (b && b.success) svc = b.svcName || b.name || ""; } catch (_) { /* 무시 */ }
-    try { await A.out(); } catch (_) { /* 무시 */ }
     const go = ORGS.includes(r.orgId) ? "/" + r.orgId : "";
-    toast((svc || "회사") + " 구성원은 전용 화면에서 로그인해 주세요." + (go ? " 잠시 후 이동합니다." : ""), "warning");
-    if (go) setTimeout(() => { location.href = go; }, 1800);
+    if (go) return moveNotice(svc || "회사", go);   // ★ [2026-12-29] 로그아웃시키지 않고 안내 창 → 확인 → 로그인된 채로 전용 화면
+    try { await A.out(); } catch (_) { /* 무시 */ }
+    toast((svc || "회사") + " 구성원은 전용 화면에서 로그인해 주세요.", "warning");
   });
 }
 
