@@ -111,6 +111,13 @@ function admWrap() {
   t();
 }
 
+/* ★ [2026-12-29] 로그인 전 화면의 빈 상단에 회사 로고 — 로그인하면 원래 상단(paintHeader)이 같은 자리에 같은 로고를 보여 줌. 로고가 없는 단체는 예전대로 비움 */
+const whiteLogo = (u) => u.replace(/_logo\.png(?=$|\?)/, "_logo_w.png");
+function topLogo(svc) {
+  const h = $("app-header"), u = S.brand && S.brand.logoUrl; if (!h || !u || $("oe-top")) return;
+  const d = document.createElement("div"); d.id = "oe-top"; const i = new Image(); i.alt = svc;
+  i.onerror = () => { i.onerror = null; i.src = u; }; i.src = whiteLogo(u); d.appendChild(i); h.insertAdjacentElement("afterend", d);
+}
 async function init() {
   if (ORG) admWrap();
   // ① 회사 로고·서비스명
@@ -121,6 +128,7 @@ async function init() {
   document.title = svc;
   if (lg) { lg.textContent = ""; if (S.brand.logoUrl) { const i = new Image(); i.src = S.brand.logoUrl; i.alt = svc; i.className = "oe-logo"; lg.appendChild(i); } else lg.textContent = svc; }
   if (ls) ls.textContent = svc + " 구성원 전용 로그인";
+  topLogo(svc);   // ★ [2026-12-29] 로그인·가입 화면 맨 위 왼쪽 회사 로고
   const card = lg && lg.closest(".auth-card");
   if (card && !card.querySelector(".oe-note")) { const n = document.createElement("p"); n.className = "oe-note"; n.textContent = "처음이시면 「회원가입」에서 회사 사번으로 가입해 주세요."; card.appendChild(n); }
   // ② 회원가입 화면
@@ -321,7 +329,8 @@ function paintHeader() {
   if (dv) dv.style.display = "none";
   if (t) { t.textContent = svc; t.style.display = ""; t.classList.add("oe-hdr-t"); }
   if (img && b.logoUrl) {
-    if (img.getAttribute("src") !== b.logoUrl) img.src = b.logoUrl;
+    const wl = whiteLogo(b.logoUrl);   // ★ [2026-12-29] 상단은 남색이라 흰 로고(이름_logo_w.png)를 씀 — 없으면 원래 로고
+    if (img.dataset.oeLogo !== wl) { img.dataset.oeLogo = wl; img.onerror = () => { img.onerror = null; img.src = b.logoUrl; }; img.src = wl; }
     img.alt = svc; img.style.display = "inline-block"; img.style.opacity = "1"; img.classList.add("oe-hdr-img");
     document.documentElement.classList.add("oe-haslogo");
   }
@@ -770,6 +779,7 @@ html.jv-oe #app-header.hdr-guest,html.jv-oe #site-footer,html.jv-oe #rg-ref-ban,
 .oe-boot{position:fixed;left:0;right:0;top:42%;z-index:5;display:flex;flex-direction:column;align-items:center;gap:14px;padding:0 16px;font-size:16px;font-weight:600;color:#3A4A63;text-align:center;word-break:keep-all;pointer-events:none}
 .oe-boot i{width:34px;height:34px;border-radius:50%;border:3px solid #D5DCE6;border-top-color:#1B3A5C;animation:oeBoot .9s linear infinite}
 @keyframes oeBoot{to{transform:rotate(360deg)}}
+#oe-top{display:none;position:fixed;top:0;left:0;right:0;height:60px;z-index:100;background:#0F2440;align-items:center;padding:0 24px;box-sizing:border-box}#app-header.hdr-guest+#oe-top{display:flex}#oe-top img{height:38px;max-width:190px;object-fit:contain}@media(max-width:640px){#oe-top{padding:0 12px}#oe-top img{height:32px;max-width:150px}}
 .oe-logo{display:block;max-width:240px;max-height:64px;margin:0 auto}
 .oe-box{background:#F5F8FC;border:1px solid #D7E3F2;border-radius:10px;padding:12px 14px;margin:4px 0 14px}
 .oe-box>label{display:block;font-weight:600;margin-bottom:6px}.oe-box>label i{color:var(--danger,#C0392B);font-style:normal}
@@ -784,7 +794,7 @@ html.jv-oe #app-header.hdr-guest,html.jv-oe #site-footer,html.jv-oe #rg-ref-ban,
 .oe-ctext{white-space:pre-wrap;font-size:12px;line-height:1.7;color:#374151;background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:10px 12px;margin:-4px 0 10px 26px;word-break:keep-all}
 @media(max-width:480px){.oe-ctext{margin-left:0}}
 .oe-note{margin-top:10px;font-size:12px;color:#6B7280;text-align:center;line-height:1.6;word-break:keep-all}
-html.jv-oe #hdr-logo-img.oe-hdr-img{height:38px!important;max-width:150px;order:-1;margin-right:8px}
+html.jv-oe #hdr-logo-img.oe-hdr-img{height:38px!important;max-width:190px;object-fit:contain;order:-1;margin-right:8px}
 html.jv-oe .oe-hdr-t{font-size:17px;font-weight:800;letter-spacing:-.2px;white-space:nowrap}
 @media(max-width:640px){html.jv-oe.oe-haslogo #hdr-logo-text{display:none!important}html.jv-oe #hdr-logo-img.oe-hdr-img{height:32px!important;max-width:120px;margin-right:0}}
 .oe-cs{position:fixed;inset:0;z-index:2147483100;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px}
