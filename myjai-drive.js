@@ -1048,7 +1048,8 @@
     };
   }
   function consentCard(){return consentOk()?('<div class="mjd-card"><p class="mjd-h">✍️ 개인정보 동의서 받기</p><p class="mjd-p">고객 앞에서 이 화면으로 바로 서명받으면 동의서가 이 고객 폴더에 저장돼요. 종이로 받으셨다면 사진을 「기타」로 올려 주세요.</p>'
-    +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="mjd-btn gold" id="mjdCsGo" style="flex:1.4;min-width:150px;width:auto">화면에서 서명받기</button><button type="button" class="mjd-btn line" id="mjdCsDl" style="flex:1;min-width:120px;width:auto">빈 양식 받기</button></div></div>'):'';}
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="mjd-btn gold" id="mjdCsGo" style="flex:1.4;min-width:150px;width:auto">화면에서 서명받기</button><button type="button" class="mjd-btn line" id="mjdCsDl" style="flex:1;min-width:120px;width:auto">빈 양식 받기</button></div></div>'):('<div class="mjd-card"><p class="mjd-h">📝 개인정보 동의서</p><p class="mjd-p">고객 자료를 올리기 전에 개인정보 수집·AI 활용 동의를 먼저 받아 주세요.</p>'
+    +'<button type="button" class="mjd-btn line" id="mjdCsSoon" style="margin-top:10px">동의서 양식</button></div>');}   /* ★ [2027-01-02] 양식 공개 전에는 버튼만 두고 준비 중 안내 */
 
   /* 고객 한 명 — 자료 올리기 */
   async function openCust(cid){
@@ -1078,6 +1079,7 @@
       +'<div class="mjd-card"><p class="mjd-h" style="font-size:14px">올린 자료</p><div id="mjdFiles"><p class="mjd-acc">불러오는 중…</p></div>'
       +(e&&e.card?'<p style="margin:10px 0 0"><a class="mjd-link" style="color:#1B3A5C" target="_blank" rel="noopener" href="https://docs.google.com/document/d/'+esc(e.card)+'/edit">고객카드 열기 ›</a></p>':'')+'</div>';
     $('mjdBackList').onclick=function(){ui.cid=null;renderMain();};
+    if($('mjdCsSoon'))$('mjdCsSoon').onclick=function(){alertBox('동의서 양식을 준비하고 있어요','양식은 준비되는 대로 이 자리에서 제공해 드릴게요. 그때까지는 소속 회사에서 쓰시는 개인정보 동의서로 먼저 동의를 받은 뒤 자료를 올려 주세요.');};   /* ★ [2027-01-02] */
     if($('mjdCsGo')){$('mjdCsGo').onclick=function(){consentOpen(c);};$('mjdCsDl').onclick=function(){consentBlank(c);};}   /* ★ [2026-12-19] */
     var setKind=function(k){ui.kind=k;Array.prototype.forEach.call(document.querySelectorAll('#mjdKinds button'),function(x){x.classList.toggle('on',x.getAttribute('data-k')===k);});
       var o=KIND[k]||{};var w=$('mjdOrgW');if(w)w.style.display=o.org?'':'none';var l=$('mjdOrgL');if(l)l.textContent=o.org?(o.org+' (필수)'):'';var i=$('mjdOrg');if(i)i.placeholder=o.orgPh||'';
