@@ -191,15 +191,15 @@ function ask(q) { log('ai'); if (window.jvBizQaGo) window.jvBizQaGo(q); else new
 /* ── 7단계 본문 ── */
 var ARW = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8A93A3" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
 var tag = function (t) { return t ? '<i class="s7-tag">' + esc(t) + '</i>' : ''; };
-var cur = -1, more = false, io = null;
+var cur = -1, last = 0, more = false, io = null;
 function draw() {
   var box = $('jvS7'); if (!box) return;
-  var h = '<section class="s7-box" aria-label="판매프로세스 7단계"><div class="s7-hd"><h2>지금 어느 단계이신가요?</h2><p>지금 필요한 곳을 누르세요. 순서는 상관없습니다</p></div><div class="s7-steps">';
+  var h = '<section class="s7-box" aria-label="세일즈 프로세스 7단계"><div class="s7-hd"><h2>세일즈 프로세스 7단계</h2><button type="button" class="s7-fd" data-fold="1" aria-expanded="' + (cur >= 0) + '">' + (cur >= 0 ? '접기' : '펼치기') + '<i' + (cur >= 0 ? ' class="up"' : '') + '></i></button><p>단계를 누르면 할 일이 나옵니다. 순서는 상관없습니다</p></div><div class="s7-steps">';
   STEPS.forEach(function (s, k) { h += '<button type="button" class="s7-st' + (k === cur ? ' on' : '') + '" data-step="' + k + '" aria-expanded="' + (k === cur) + '"><i>' + (k + 1) + '</i><span><b>' + s.name + '</b>' + (s.sub ? '<small>' + s.sub + '</small>' : '') + '</span></button>'; });
   h += '</div>';
   if (cur >= 0) {
     var c = STEPS[cur], ms = c.more.filter(function (m) { return exists(m[1]); });
-    h += '<div class="s7-pn" id="s7pn"><div class="s7-ph"><b>' + esc(c.pain) + '</b><button type="button" data-fold="1">접기</button></div><div class="s7-ts">';
+    h += '<div class="s7-pn" id="s7pn"><div class="s7-ph"><b>' + esc(c.pain) + '</b></div><div class="s7-ts">';
     c.tasks.forEach(function (t, k) { if (exists(t[3])) h += '<button type="button" class="s7-t" data-task="' + k + '"><span class="s7-tx"><span class="s7-do"><b>' + esc(t[0]) + '</b>' + tag(t[5]) + '</span><span class="s7-fn">' + esc(t[1]) + '</span><span class="s7-why">' + esc(t[2]) + '</span></span>' + ARW + '</button>'; });
     h += '</div>';
     h += linked() ? '<button type="button" class="s7-ai" data-ai="1"><span>자비아 AI에게 맡기기</span><b>“' + esc(c.ai) + '”</b></button>'
@@ -214,11 +214,14 @@ function draw() {
 function onClick(e) {
   var b = e.target.closest('button'); if (!b) return; var d = b.dataset, c = STEPS[cur];
   if (d.step != null) {
-    var k = +d.step; cur = k === cur ? -1 : k; more = false; put(K_OPEN, { i: cur, d: day() });
+    var k = +d.step; last = k; cur = k === cur ? -1 : k; more = false; put(K_OPEN, { i: cur, d: day() });
     if (cur >= 0) { log('step' + (cur + 1)); if (cur < 2 || cur === 6) state().catch(function () {}); }
     draw(); var n = $('jvS7').querySelector('[data-step="' + k + '"]'); if (n) n.focus({ preventScroll: true }); return;
   }
-  if (d.fold) { cur = -1; more = false; put(K_OPEN, { i: -1, d: day() }); draw(); return; }
+  if (d.fold) {   /* 제목 오른쪽 접기·펼치기 — 펼치면 마지막에 보던 단계 */
+    if (cur >= 0) { last = cur; cur = -1; } else { cur = last; log('step' + (cur + 1)); if (cur < 2 || cur === 6) state().catch(function () {}); }
+    more = false; put(K_OPEN, { i: cur, d: day() }); draw(); var fb = $('jvS7').querySelector('.s7-fd'); if (fb) fb.focus({ preventScroll: true }); return;
+  }
   if (d.more) { more = !more; draw(); var mb = $('jvS7').querySelector('.s7-mb'); if (mb) mb.focus({ preventScroll: true }); return; }
   if (d.conn) { conn(); return; }
   if (d.ai) { ask(c.ai); return; }
@@ -334,6 +337,7 @@ var CSS = `
 .s7-box{background:#fff;border:1px solid #DDE2EA;border-radius:16px;padding:18px 20px 20px;display:flex;flex-direction:column;gap:14px}
 .s7-hd{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap}
 .s7-hd h2{margin:0;font-size:19px;line-height:1.35;font-weight:900;letter-spacing:-.025em;color:#13253F}
+.s7-hd h2{flex:0 1 auto}.s7-fd{order:2;margin-left:auto;display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 4px 0 10px;border:0;background:none;font:inherit;font-size:13.5px;font-weight:700;color:#3D5A85;white-space:nowrap;cursor:pointer}.s7-fd i{width:7px;height:7px;margin-top:-4px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}.s7-fd i.up{margin-top:3px;transform:rotate(225deg)}
 .s7-hd p{margin:0;font-size:13px;line-height:1.4;font-weight:600;color:#5F6877}
 .s7-steps{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .s7-st{display:flex;align-items:center;justify-content:center;gap:9px;min-width:0;min-height:60px;padding:8px 4px;border-radius:12px;border:1.5px solid #B9C3D1;background:#fff;color:#141B2A}
@@ -347,7 +351,6 @@ var CSS = `
 .s7-pn{background:#F5F7FA;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
 .s7-ph{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .s7-ph b{font-size:18px;line-height:1.35;font-weight:900;letter-spacing:-.03em;color:#13253F}
-.s7-ph button{flex:none;border:0;background:none;min-height:36px;padding:4px 8px;font-size:13px;font-weight:700;color:#5F6877}
 .s7-ts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .s7-t{display:flex;align-items:center;gap:12px;min-width:0;min-height:92px;padding:12px 14px;border:1px solid #DDE2EA;border-radius:12px;background:#fff;text-align:left;color:#141B2A}
 .s7-t:hover{border-color:#1A3154}.s7-t svg{flex:none}
@@ -413,12 +416,12 @@ html.s7-lock,html.s7-lock body{overflow:hidden}
 body.s7-on.s7-see #rptFab,body.s7-on.s7-see #kkFab,body.s7-on.s7-see #emFab,body.s7-on.s7-see #myjaiFab{display:none!important}
 }
 @media(max-width:640px){
-.s7-box{padding:12px 7px 10px;gap:9px}.s7-hd{padding:0 6px}.s7-hd h2{font-size:16px}.s7-hd p{font-size:12.5px;font-weight:400}
+.s7-box{padding:12px 7px 10px;gap:9px}.s7-hd{padding:0 6px}.s7-hd h2{font-size:16px}.s7-hd p{order:3;flex:1 1 100%;font-size:12.5px;font-weight:400}.s7-fd{order:2;min-height:30px;font-size:12.5px}
 .s7-steps{position:relative;gap:0}.s7-steps::before{content:"";position:absolute;left:24px;right:24px;top:20px;height:2px;background:#DDE2EA}
 .s7-st,.s7-st.on{position:relative;flex-direction:column;gap:3px;min-height:72px;padding:6px 0 4px;border:0;border-radius:10px;background:none;color:#141B2A;justify-content:flex-start}
 .s7-st i{box-sizing:border-box;width:30px;height:30px;border:2px solid #B9C3D1;background:#fff;font-size:14px}.s7-st.on i{background:#1A3154;border-color:#1A3154;color:#E8C47C}
 .s7-st span{align-items:center;gap:0}.s7-st b{font-size:12px;letter-spacing:-.07em}.s7-st small,.s7-st.on small{font-size:10.5px;color:#7A5A17}
-.s7-pn{padding:13px 10px 6px;gap:8px;border-radius:12px}.s7-ph{padding:0 3px}.s7-ph b{font-size:16px}.s7-ph button{display:none}
+.s7-pn{padding:13px 10px 6px;gap:8px;border-radius:12px}.s7-ph{padding:0 3px}.s7-ph b{font-size:16px}
 .s7-ts{grid-template-columns:minmax(0,1fr);gap:8px}.s7-t{gap:10px;min-height:60px;padding:9px 12px}.s7-do b{font-size:15.5px}.s7-fn{font-size:12.5px;font-weight:600}.s7-why{display:none}
 .s7-ai{flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;min-height:58px;padding:9px 12px}.s7-ai span{font-size:12px}.s7-ai b{font-size:14px}
 .s7-cn{flex-direction:column;align-items:stretch;gap:8px;padding:13px 12px 12px}
