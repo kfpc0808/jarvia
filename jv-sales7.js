@@ -20,7 +20,7 @@ var L = '법인', I = '이너서클';
 var STEPS = [
   { name: '고객발굴', sub: '', pain: '만날 사람이 떠오르지 않나요?', ai: '지난주에 내 자료를 여러 번 본 고객 알려줘',
     tasks: [['새 고객 등록하기', '고객 입력', '등록해야 챙길 수 있습니다', 'sheet:reg'], ['내 자료를 본 사람 찾기', '고객 반응', '관심 있는 분부터 만납니다', 'q:reaction', 'react'], ['내 이름 알리기', '나의 플랫폼', '만나지 않을 때도 나를 알립니다', 'p:myplatform']],
-    more: [['고객 현황(지도)', 'p:custmap'], ['월간 영업전략', 'q:strategy'], ['정부지원사업 조회', 'p:bizsupport', L], ['병원/신규개원 찾기', 'p:hospital', L]] },
+    more: [['소개 메모', 'u:referral-memo.html'], ['고객 현황(지도)', 'p:custmap'], ['월간 영업전략', 'q:strategy'], ['정부지원사업 조회', 'p:bizsupport', L], ['병원/신규개원 찾기', 'p:hospital', L]] },
   { name: '약속잡기', sub: 'TA', pain: '연락할 명분이 없나요?', ai: '오늘 전화할 고객 3명 골라줘',
     tasks: [['오늘 연락할 고객 보기', '고객 생일·상령일', '연락할 이유가 분명합니다', 'q:fcc', 'birth'], ['전화할 말 고르기', '오늘의 영업주제', '첫마디를 바로 씁니다', 'p:salestalk'], ['고객별로 자료 보내기', '고객 데일리 리포트', '부담 없이 자주 만납니다', 'f:daily', 'cust']],
     more: [['고객 레터', 'f:letter'], ['아침독서', 'p:morningread'], ['모닝 컨센서스', 'q:consensus'], ['실시간 자료실', 'q:signals'], ['세무예규·판례 영업주제', 'p:taxtopic']] },
@@ -37,7 +37,7 @@ var STEPS = [
     tasks: [['반론에 답하기', '업무용 상담Q&A', '고객의 걱정에 맞춰 답합니다', 'q:bizqa'], ['비슷한 사례 보기', '클로징(개인·법인)', '상담 흐름을 미리 그려 봅니다', 'c:case_report'], ['제안서 고치기', '제안서생성(대화형)', '바뀐 조건을 바로 반영합니다', 'p:proposal']],
     more: [['계산기', 'sheet:calc'], ['약관분석', 'p:policy'], ['오늘의 영업주제', 'p:salestalk'], ['전문가 상담', 'f:expert', I]] },
   { name: '관리·소개', sub: '', pain: '계약 후 연락이 뜸해졌나요?', ai: '계약한 ○○○ 고객에게 보낼 감사 문구 써줘',
-    tasks: [['꾸준히 자료 보내기', '리포트 예약 발송', '잊지 않고 챙깁니다', 'f:schedule', 'cust'], ['상령일·만기 챙기기', '상령일·만기 안내 알림톡', '먼저 알려 주는 담당자가 됩니다', 'f:autosend', 'birth'], ['소개해 준 분 기록하기', '고객 입력(소개자)', '소개가 다음 고객으로 이어집니다', 'sheet:reg']],
+    tasks: [['고객 보장현황 드리기', '고객 보장현황', '가입한 보험을 한 장으로 드립니다', 'u:ff-sheet.html?view=cov'], ['꾸준히 자료 보내기', '리포트 예약 발송', '잊지 않고 챙깁니다', 'f:schedule', 'cust'], ['상령일·만기 챙기기', '상령일·만기 안내 알림톡', '먼저 알려 주는 담당자가 됩니다', 'f:autosend', 'birth'], ['소개받은 분 챙기기', '소개 메모', '소개가 다음 고객으로 이어집니다', 'u:referral-memo.html']],
     more: [['고객 반응', 'q:reaction', '', 'react'], ['아침독서', 'p:morningread'], ['마이PB 재무검진', 'p:mypb'], ['정부지원사업 알림', 'p:bizsupport', L], ['KMI 건강검진', 'f:kmi']] }
 ];
 var REG_Q = '고객 등록해줘. 이름 ○○○, 1974년 3월 5일생, 직장인';
@@ -352,6 +352,8 @@ var CSS = `
 .s7-ph{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .s7-ph b{font-size:18px;line-height:1.35;font-weight:900;letter-spacing:-.03em;color:#13253F}
 .s7-ts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.s7-ts:has(>:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1060px){.s7-ts:has(>:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}}
 .s7-t{display:flex;align-items:center;gap:12px;min-width:0;min-height:92px;padding:12px 14px;border:1px solid #DDE2EA;border-radius:12px;background:#fff;text-align:left;color:#141B2A}
 .s7-t:hover{border-color:#1A3154}.s7-t svg{flex:none}
 .s7-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
@@ -422,7 +424,7 @@ body.s7-on.s7-see #rptFab,body.s7-on.s7-see #kkFab,body.s7-on.s7-see #emFab,body
 .s7-st i{box-sizing:border-box;width:30px;height:30px;border:2px solid #B9C3D1;background:#fff;font-size:14px}.s7-st.on i{background:#1A3154;border-color:#1A3154;color:#E8C47C}
 .s7-st span{align-items:center;gap:0}.s7-st b{font-size:12px;letter-spacing:-.07em}.s7-st small,.s7-st.on small{font-size:10.5px;color:#7A5A17}
 .s7-pn{padding:13px 10px 6px;gap:8px;border-radius:12px}.s7-ph{padding:0 3px}.s7-ph b{font-size:16px}
-.s7-ts{grid-template-columns:minmax(0,1fr);gap:8px}.s7-t{gap:10px;min-height:60px;padding:9px 12px}.s7-do b{font-size:15.5px}.s7-fn{font-size:12.5px;font-weight:600}.s7-why{display:none}
+.s7-ts{grid-template-columns:minmax(0,1fr);gap:8px}.s7-ts:has(>:nth-child(4)){grid-template-columns:minmax(0,1fr)}.s7-t{gap:10px;min-height:60px;padding:9px 12px}.s7-do b{font-size:15.5px}.s7-fn{font-size:12.5px;font-weight:600}.s7-why{display:none}
 .s7-ai{flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;min-height:58px;padding:9px 12px}.s7-ai span{font-size:12px}.s7-ai b{font-size:14px}
 .s7-cn{flex-direction:column;align-items:stretch;gap:8px;padding:13px 12px 12px}
 .s7-mr{gap:6px;padding-bottom:4px}.s7-mb{width:100%;min-height:44px}
