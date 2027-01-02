@@ -9,7 +9,22 @@
  * · 서버 함수 ttMeta 는 읽기 전용(「열람」으로 기록하지 않음) · 3초까지만 기다리고 늦으면 원본(기본 그림·「세무 점검 안내」)
  * 배포: 이 파일을 netlify/edge-functions/taxtopic.js 로 두고 netlify.toml [[edge_functions]] path="/topic.html" function="taxtopic"
  */
-const META_URL = "https://asia-northeast3-jarvia-platform.cloudfunctions.net/ttMeta";
+/* ★ [2027-01-02] 통합 서버(briefingOg)에 먼저 묻고, 오류가 나면 남은 시간 안에서 예전 서버(ttMeta)에 묻는다. 전체 대기 한도는 종전과 같다 */
+const META_URLS = ["https://briefingog-cvmdsjgzxa-du.a.run.app/meta/tt", "https://asia-northeast3-jarvia-platform.cloudfunctions.net/ttMeta"];
+async function askMeta(data, limitMs) {
+  const end = Date.now() + limitMs;
+  for (const u of META_URLS) {
+    const left = end - Date.now();
+    if (left < 100) break;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), left);
+    try {
+      const res = await fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data }), signal: ctl.signal });
+      if (res.ok) { const j = await res.json(); if (j && j.result) return j.result; }
+    } catch (_e) { /* 다음 서버 또는 원본 그대로 */ } finally { clearTimeout(timer); }
+  }
+  return null;
+}
 const SITE = "https://mypb.kr";
 const BOT_RE = /kakaotalk-scrap|kakaostory|facebookexternalhit|facebot|twitterbot|slackbot|discordbot|telegrambot|linkedinbot|whatsapp|line\/|naver|yeti|daum|bot|crawler|spider|scrap|preview/i;
 
@@ -19,19 +34,7 @@ export default async function handler(request, context) {
   const ua = request.headers.get("user-agent") || "";
   if (!/^[A-Za-z0-9_-]{20,40}$/.test(k) || !BOT_RE.test(ua)) return context.next();
 
-  let meta = null;
-  try {
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 3000);
-    const res = await fetch(META_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ data: { k } }),
-      signal: ctl.signal,
-    });
-    if (res.ok) { const j = await res.json(); meta = j && j.result; }
-    clearTimeout(timer);
-  } catch (_e) { /* 실패하면 원본 그대로 */ }
+  const meta = await askMeta({ k }, 3000);   /* 실패하면 null → 종전처럼 원본(기본 그림·제목) */
 
   const response = await context.next();
   if (!meta || !meta.tid) return response;
